@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WebAPI.Authentication;
@@ -12,6 +13,9 @@ namespace WebAPI.Controllers;
 public class PoiController : ControllerBase
 {
     private const double DefaultRadiusMeters = 30;
+    private const string LatitudeError = "Vĩ độ phải nằm trong khoảng -90 đến 90.";
+    private const string LongitudeError = "Kinh độ phải nằm trong khoảng -180 đến 180.";
+    private const string RadiusError = "Bán kính không được là số âm.";
     private const double NearRadiusPaddingMeters = 50;
     private const int DefaultPoiPriority = 1;
     private const long MaxPoiImageBytes = 2 * 1024 * 1024;
@@ -262,9 +266,9 @@ public class PoiController : ControllerBase
     public record PoiCreateDto(
         string Name,
         string Description,
-        double Latitude,
-        double Longitude,
-        double RadiusMeters
+        [Range(-90d, 90d, ErrorMessage = LatitudeError)] double Latitude,
+        [Range(-180d, 180d, ErrorMessage = LongitudeError)] double Longitude,
+        [Range(0d, double.MaxValue, ErrorMessage = RadiusError)] double RadiusMeters
     );
 
     public class PoiDto
@@ -293,8 +297,8 @@ public class PoiController : ControllerBase
         int Id,
         string Name,
         string Description,
-        double Latitude,
-        double Longitude,
-        double RadiusMeters
+        [Range(-90d, 90d, ErrorMessage = LatitudeError)] double Latitude,
+        [Range(-180d, 180d, ErrorMessage = LongitudeError)] double Longitude,
+        [Range(0d, double.MaxValue, ErrorMessage = RadiusError)] double RadiusMeters
     );
 }
