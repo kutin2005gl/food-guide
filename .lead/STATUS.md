@@ -6,9 +6,9 @@ Cập nhật: 2026-11-30
 ## Tasks
 | ID | Roadmap | Task | Agent | Model | Status | Branch |
 |---|---|---|---|---|---|---|
-| 00 | 0.1 | Commit/stash UI dở, tạo `main` | Lead | – | đang làm | `ui-redesign` → `main` |
-| 01 | 0.2 | Untrack DB + ngrok.exe, seed languages | Codex | gpt-6.2-sol (medium) | đã giao | `codex/untrack-db-ngrok` |
-| 02 | 0.3 | Xoá Counter/Weather | Codex | gpt-6.2-sol (low) | đã giao | `codex/remove-template-pages` |
+| 00 | 0.1 | Commit/stash UI dở, tạo `main` | Lead | – | xong (PR #1) | `feat/dashboard-redesign` |
+| 01 | 0.2 | Untrack DB + ngrok.exe, seed languages | Codex | gpt-6.2-sol (medium) | đang review | `codex/untrack-db-ngrok` |
+| 02 | 0.3 | Xoá Counter/Weather | Codex | gpt-6.2-sol (low) | xong, chờ PR | `codex/remove-template-pages` |
 | 03 | 0.4 | URL hard-code → config | Codex | gpt-6.2-sol (high) | đã giao | `codex/config-urls` |
 
 01, 02, 03 có scope không trùng file nên chạy song song. README cập nhật sau khi merge cả ba (chưa giao).
@@ -37,10 +37,15 @@ Merge commit `git rm --cached` vào checkout chính sẽ xoá file DB trên đĩ
 
 DB và `ngrok.exe` vẫn nằm trong git history; xử lý tuỳ câu trả lời về repo mới.
 
+## Git workflow (owner yêu cầu 2026-11-30)
+- Mỗi task một branch từ `develop`, PR vào `develop` trên `kutin2005gl/food-guide` (remote `foodguide`). Lead review rồi merge PR.
+- `develop`/`main` bắt đầu từ commit import `07961d6`, không có DB và `ngrok.exe`. History cũ còn ở branch local `legacy/main`, `ui-redesign`.
+- Codex sandbox không `git commit` được (`index.lock` bị từ chối) → lead commit sau khi review.
+- DB đã backup: `D:\DoAnTMATackup-db-2026-11-30\FoodGuide.db` (integrity ok).
+
 ## Decisions
 - Source of truth: `D:\DoAnTMAT\feature_update\ThuyetMinhAmThuc`.
 - Commit UI không kèm file DB.
-- `main` là branch local mới, tạo từ `ui-redesign` sau khi commit. Không push.
 
 ## Owner đã trả lời (2026-11-30)
 - Model: Codex `gpt-6.2-sol`, agy `gemini-4-hydrogen`; lead chọn effort. agy: task nhỏ, mỗi task một session mới.
@@ -50,6 +55,7 @@ DB và `ngrok.exe` vẫn nằm trong git history; xử lý tuỳ câu trả lờ
 - Audio queue (2.4): làm TTS thật (một số máy không hỗ trợ TTS). Ưu tiên engine miễn phí; engine tốn tiền phải hỏi owner.
 - Quy trình DB khi merge task 01: lead tự quyết → thực hiện có backup.
 
+- GitHub: owner yêu cầu repo mới private → đã tạo `kutin2005gl/food-guide` (trống). Đã push `main` + `develop` với history sạch. Repo cũ giữ nguyên.
+
 ## Questions for owner
-- GitHub: giữ repo cũ hay tạo repo mới sạch (owner sẽ trả lời sau khi nghe đề xuất).
 - Git history có commit của `minh2255`; cần biết phần của người đó trước khi viết CV.

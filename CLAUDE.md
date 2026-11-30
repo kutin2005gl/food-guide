@@ -37,13 +37,13 @@ Before the first delegation, smoke-test both: `codex exec "say hi"` and `agy -p 
 
 ## Delegation protocol
 1. **One task = one git worktree + branch**, so workers never touch the same files:
-   `git worktree add ../wt-<agent>-<slug> -b <agent>/<slug>` (agent = `codex` or `agy`).
+   `git worktree add ../wt-<agent>-<slug> -b <agent>/<slug> foodguide/develop` (agent = `codex` or `agy`).
    Codex and agy may run **in parallel** only if their tasks touch disjoint files.
 2. Write the brief to `.lead/tasks/<NN>-<slug>.md` first (tracked in git), then pass it: `"Read .lead/tasks/<NN>-<slug>.md and do it. Follow AGENTS.md."` Copy the task file into the worktree if it was created after the branch.
    A brief contains: **Goal · Context (files to read) · Exact scope (files allowed to change) · Out of scope · Acceptance criteria (commands that must pass) · Report format**.
 3. Workers must end with a report: files changed, commands run + results, open issues. Save it as `.lead/reports/<NN>-<slug>.md`.
-4. **Review every diff yourself** (`git -C ../wt-... diff main...HEAD`). Check: scope respected, builds (`dotnet build`), tests pass (`dotnet test`), no secrets, no hard-coded URLs, Vietnamese UI text kept, no unrelated reformatting.
-5. Verdict: **merge** (`git merge --no-ff`), or **send back** with a numbered list of fixes (max 2 rounds, then fix it yourself). Remove the worktree after merging.
+4. **Review every diff yourself** (`git -C ../wt-... diff foodguide/develop...HEAD`). Check: scope respected, builds (`dotnet build`), tests pass (`dotnet test`), no secrets, no hard-coded URLs, Vietnamese UI text kept, no unrelated reformatting.
+5. Every task gets its own branch from `develop` and a **pull request into `develop`** on `kutin2005gl/food-guide` (remote `foodguide`). Verdict: **merge** the PR (merge commit, `gh pr merge --merge`), or **send back** with a numbered list of fixes (max 2 rounds, then fix it yourself). Remove the worktree after merging. Never push to `develop` or `main` directly.
 6. Keep `.lead/STATUS.md` up to date: phase, task table (id, agent, status, branch), decisions made, questions for the owner.
 
 ## Standards
