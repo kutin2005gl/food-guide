@@ -17,6 +17,7 @@ Cập nhật: 2026-12-01
 | 08 | docs | README: auth, user-secrets, test | agy | gemini-4-hydrogen-medium | xong (report 08) | `agy/readme-auth` |
 | 09 | env | Test app Android với API mới | Lead | – | xong (report 09) | `lead/android-api-test` |
 | 10 | 2.3 | Quét QR ghi thừa 2 event | Lead | – | xong (report 10) | `lead/qr-double-events` |
+| 11 | 2.2 | GitHub Actions build + test, badge | Lead | – | xong (report 11) | `lead/ci-workflow` |
 | 12 | 2.4 | TTS thật phía server (Azure Speech) | Codex | gpt-6.2-sol (high) | đang làm, worktree `../wt-codex-tts` | `codex/server-tts` |
 
 ## Git workflow (owner yêu cầu)
