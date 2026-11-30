@@ -103,8 +103,7 @@ flowchart LR
 │   ├── Migrations/
 │   ├── Models/                # Entities and DTOs
 │   ├── Services/              # Translation, audio queue
-│   ├── wwwroot/               # Audio files and images
-│   └── FoodGuide.db           # SQLite database
+│   └── wwwroot/               # Audio files and images
 ├── WebAdmin/
 │   ├── Components/            # Blazor layout and pages
 │   ├── Services/              # User session
@@ -120,7 +119,7 @@ flowchart LR
 - .NET 10 SDK for the Web API and admin dashboard.
 - .NET 9 SDK with the .NET MAUI workload for the visitor app (for example, through Visual Studio).
 - An Android device or emulator to try the Android features.
-- [ngrok](https://ngrok.com/) for testing on a physical phone.
+- [ngrok](https://ngrok.com/) (optional separate download) for testing on a physical phone.
 
 Run all commands from the repository root.
 
@@ -144,7 +143,7 @@ Open <http://localhost:5110> and sign in.
 
 #### Accounts
 
-The `admin` account seeded by the migrations cannot be used to sign in: its seeded password is rejected on a new database, and the account is locked in the included `FoodGuide.db`. If you have no other credentials, create an account with `POST /api/Auth/register` in Swagger UI, replacing the password:
+The `admin` account seeded by the migrations cannot be used to sign in because its seeded password is rejected on a new database. If you have no other credentials, create an account with `POST /api/Auth/register` in Swagger UI, replacing the password:
 
 ```json
 {
@@ -160,11 +159,11 @@ For a stall owner, use `"role": "Staff"` and set `poiId` to the POI they manage.
 
 #### Using a new database
 
-If you delete `WebAPI/FoodGuide.db`, the API creates a new one with three sample POIs and their Vietnamese and English narration. It contains **no supported languages**, so add them on the language settings page (codes `vi`, `en`, `zh`, `ko`, `ja`, `fr`) before using auto-translation.
+The database is not included in the repository. On first run (or if you delete `WebAPI/FoodGuide.db`), the API creates a new one with three sample POIs, their Vietnamese and English narration, and six supported languages (`vi`, `en`, `zh`, `ko`, `ja`, `fr`).
 
 ### Step 3: Expose the API with ngrok
 
-Needed for a physical Android device and for opening QR links from a phone.
+Optional, needed when testing on a physical Android device or opening QR links from a phone. Download [ngrok](https://ngrok.com/) separately and run:
 
 ```powershell
 ngrok http 5000
@@ -172,35 +171,35 @@ ngrok http 5000
 
 Copy the HTTPS forwarding URL, then:
 
-1. Set `BaseUrl` in [AppConfig.cs](mobile-app/FoodGuideApp/Services/AppConfig.cs).
-2. Set `PublicBaseUrl` in [appsettings.json](WebAPI/appsettings.json).
+1. Build the visitor app with `-p:ApiBaseUrl=<your-ngrok-url>` (or set `ApiBaseUrl` in `mobile-app/FoodGuideApp/FoodGuideApp.csproj.user`).
+2. Set `PublicBaseUrl` for the Web API using an environment variable (`PublicBaseUrl=<your-ngrok-url>`) or user secrets (`dotnet user-secrets set PublicBaseUrl <your-ngrok-url> --project WebAPI`). User secrets load only in the `Development` environment, which the `WebAPI` launch profile in [launchSettings.json](WebAPI/Properties/launchSettings.json) sets.
 3. Restart the API and rebuild the app.
 
 Both values should point to your own tunnel.
 
 ### Step 4: Run the visitor app
 
-Set `BaseUrl` in [AppConfig.cs](mobile-app/FoodGuideApp/Services/AppConfig.cs) for your target:
+The API base URL is embedded at build time via the `ApiBaseUrl` MSBuild property in [FoodGuideApp.csproj](mobile-app/FoodGuideApp/FoodGuideApp.csproj):
 
-| Target | API base URL |
+| Target | Default API base URL |
 | --- | --- |
 | Windows on the development machine | `http://localhost:5000` |
 | Android emulator | `http://10.0.2.2:5000` |
-| Physical Android device | Your ngrok HTTPS URL |
+| Physical Android device | Override with `-p:ApiBaseUrl=<your-ngrok-url>` or `FoodGuideApp.csproj.user` |
 
 Open [FoodGuideApp.slnx](mobile-app/FoodGuideApp.slnx), select a target, and run. Grant location permission for geofence narration and camera permission for QR scanning.
 
 ## 7. Configuration
 
-| Setting | File | Purpose |
+| Setting | Where | Purpose |
 | --- | --- | --- |
-| `BaseUrl` | `mobile-app/FoodGuideApp/Services/AppConfig.cs` | API address used by the app |
-| `PublicBaseUrl` | `WebAPI/appsettings.json` | Public address encoded in QR codes. If empty, the request host is used |
-| `AppDownloadUrl` | `WebAPI/appsettings.json` | Download link on the landing page |
-| `ConnectionStrings:DefaultConnection` | `WebAPI/appsettings.json` | SQLite database location |
-| API address for the dashboard | `WebAdmin/Program.cs` | Defaults to `http://localhost:5000` |
+| `ApiBaseUrl` (MSBuild property) | [FoodGuideApp.csproj](mobile-app/FoodGuideApp/FoodGuideApp.csproj) (override via `-p:ApiBaseUrl=...` or `FoodGuideApp.csproj.user`) | API address embedded in the app at build time (`http://10.0.2.2:5000` on Android, `http://localhost:5000` on Windows by default) |
+| `PublicBaseUrl` | [WebAPI/appsettings.json](WebAPI/appsettings.json) (override via env var `PublicBaseUrl` or `dotnet user-secrets` in `Development`) | Public address encoded in QR codes. Empty by default (falls back to the request origin) |
+| `AppDownloadUrl` | [WebAPI/appsettings.json](WebAPI/appsettings.json) (override via env var `AppDownloadUrl` or `dotnet user-secrets` in `Development`) | Download link on the landing page. Empty by default (falls back to `#`) |
+| `ConnectionStrings:DefaultConnection` | [WebAPI/appsettings.json](WebAPI/appsettings.json) | SQLite database location |
+| `Api:BaseUrl` | [WebAdmin/appsettings.json](WebAdmin/appsettings.json) (override via env var `Api__BaseUrl`) | API address used by the dashboard (defaults to `http://localhost:5000`) |
 
-`ApiConfig.cs` and the `AzureTts` settings are present in the repository but are not used by the current code.
+The `AzureTts` settings in [WebAPI/appsettings.json](WebAPI/appsettings.json) are present in the repository but are not used by the current code.
 
 ## 8. API reference
 
@@ -300,9 +299,9 @@ Screenshots are not yet included. To try the main flow:
 
 | Problem | What to check |
 | --- | --- |
-| App shows no POIs or old data | The API is running and `BaseUrl` matches your target. The app falls back to cached POIs when the API is unreachable |
+| App shows no POIs or old data | The API is running and the app was built with an `ApiBaseUrl` matching your target. The app falls back to cached POIs when the API is unreachable |
 | QR code opens the wrong address | `PublicBaseUrl` matches the current ngrok URL; restart the API |
-| Dashboard cannot load data | The API is on port 5000, or update `WebAdmin/Program.cs` |
+| Dashboard cannot load data | The API is on port 5000, or update `Api:BaseUrl` in [WebAdmin/appsettings.json](WebAdmin/appsettings.json) (or set `Api__BaseUrl`) |
 | Cannot sign in | See [Accounts](#accounts) |
 | Auto-translation returns the original text | The machine needs internet access; the translation service may be unavailable |
 | No narration in a language | Install that language's text-to-speech voice on the device |
@@ -313,7 +312,7 @@ Screenshots are not yet included. To try the main flow:
 
 - The API has no authentication or authorization. Anyone who can reach it can change data and create accounts, including admin accounts. Exposing it through ngrok makes this public.
 - CORS allows any origin.
-- API and dashboard addresses are hard-coded in source or settings files.
+- The visitor app's `ApiBaseUrl` is embedded at build time, so changing it requires rebuilding the app.
 - The server does not generate audio files; narration relies on device or browser text-to-speech.
 - The server-side audio queue uses a placeholder processor.
 - Each QR scan in the app records two additional monitoring events.
@@ -322,7 +321,6 @@ Screenshots are not yet included. To try the main flow:
 **Suggested next steps**
 
 - Add token-based authentication and role checks to the API.
-- Move addresses into per-environment configuration.
 - Connect a real TTS engine to the server queue, or remove it.
 - Update the vulnerable dependency.
 - Add automated tests and app screenshots.
