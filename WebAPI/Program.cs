@@ -7,6 +7,7 @@ using Microsoft.OpenApi.Models;
 using WebAPI.Authentication;
 using WebAPI.Data;
 using WebAPI.Services;
+using WebAPI.Services.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,7 +26,15 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddDashboardAuthentication();
 builder.Services.AddHttpClient();
 builder.Services.AddSingleton<TranslateService>();
-builder.Services.AddSingleton<IMultiUserAudioQueueService, MultiUserAudioQueueService>();
+builder.Services.AddHttpClient(AzureSpeechProvider.ClientName)
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+    .RedactLoggedHeaders(_ => true);
+builder.Services.AddSingleton<ITtsProvider>(services => new AzureSpeechProvider(
+    services.GetRequiredService<IHttpClientFactory>(),
+    services.GetRequiredService<IConfiguration>()["AzureTts:Region"]?.Trim(),
+    services.GetRequiredService<IConfiguration>()["AzureTts:Key"],
+    services.GetRequiredService<ILogger<AzureSpeechProvider>>()));
+builder.Services.AddSingleton<IAudioCacheService, AudioCacheService>();
 
 // Dùng SQLite cho dev
 builder.Services.AddDbContext<AppDbContext>(options =>
