@@ -91,7 +91,7 @@ public class MonitoringController : ControllerBase
     private async Task<List<MonitoringEventRow>> LoadEventsAsync(DateTime? startUtc, DateTime endExclusiveUtc)
     {
         // Danh sách các event type chúng ta thực sự quan tâm để đếm
-        var targetEvents = new[] { "app_open", "open_app", "qr_scan", "scan_qr", "qr", "qr_monitoring_increment", "listen", "poi_listen", "audio_play", "tts_play", "play_audio" };
+        var targetEvents = new[] { "app_open", "open_app", "qr_scan", "scan_qr", "qr", "listen", "poi_listen", "audio_play", "tts_play", "play_audio" };
 
         // 1. Lấy từ AppUsageEvents
         var usageQuery = _db.AppUsageEvents.AsNoTracking()
