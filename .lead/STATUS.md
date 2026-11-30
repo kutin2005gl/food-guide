@@ -1,6 +1,6 @@
 # Lead status
 
-Phase: 2 (chất lượng), đang làm
+Phase: 2 (chất lượng) xong
 Cập nhật: 2026-12-01
 
 ## Tasks
@@ -18,7 +18,7 @@ Cập nhật: 2026-12-01
 | 09 | env | Test app Android với API mới | Lead | – | xong (report 09) | `lead/android-api-test` |
 | 10 | 2.3 | Quét QR ghi thừa 2 event | Lead | – | xong (report 10) | `lead/qr-double-events` |
 | 11 | 2.2 | GitHub Actions build + test, badge | Lead | – | xong (report 11) | `lead/ci-workflow` |
-| 12 | 2.4 | TTS thật phía server (Azure Speech) | Codex | gpt-6.2-sol (high) | đang làm, worktree `../wt-codex-tts` | `codex/server-tts` |
+| 12 | 2.4 | TTS thật phía server (Azure Speech) | Codex | gpt-6.2-sol (high) | xong (report 12), chưa thử với key Azure thật | `codex/server-tts` |
 | 13 | 2.1 | Test CRUD POI, validate toạ độ | Lead | – | xong (report 13) | `lead/poi-validation` |
 
 ## Git workflow (owner yêu cầu)
@@ -27,9 +27,10 @@ Cập nhật: 2026-12-01
 - Dọn folder 2026-11-30: đã xoá các bản copy cũ và nhánh cũ; bản lưu ở `D:\DoAnTMAT\tham-khao` (xem `DOC-TRUOC.md`).
 
 ## Đang làm / bước tiếp theo
-- Phase 2: 2.2 GitHub Actions, 2.3 bug QR ghi thừa event, 2.4 TTS thật phía server; rà phần còn thiếu của 2.1. Xong Phase 2 thì dừng, gửi tóm tắt, không tự sang Phase 3.
-- Backlog từ task 09 (report 09): deep link crash, thẻ ngôn ngữ không bấm được, dịch thiếu, TTS lỗi vẫn báo phát xong, toạ độ POI không hợp lệ.
-- Folder `../wt-codex-auth` còn sót (không còn là worktree); chờ owner xoá tay.
+- Phase 2 xong (2.1–2.4). Dừng ở đây; không tự sang Phase 3 trước khi owner đồng ý.
+- Chờ owner: key Azure Speech (gói free F0) để thử TTS thật.
+- Backlog: deep link crash, thẻ ngôn ngữ không bấm được, dịch thiếu, TTS trên máy lỗi vẫn báo phát xong, app chưa phát audio từ server, POI id 6 có latitude 160 trong database thật.
+- Folder rỗng/bị khoá `../wt-*` còn sót (không còn là worktree); xoá khi hết bị khoá.
 
 ## Web đang chạy cho owner (2026-12-01, lead mở)
 - Database thật: API http://localhost:5200 (`D:\DoAnTMATunpi-new`, cwd `WebAPI/` của folder chính), dashboard http://localhost:5210 (`D:\DoAnTMATundmin`). Không tự tắt khi owner đang xem.
@@ -72,4 +73,4 @@ Cập nhật: 2026-12-01
 - Auto-compact 250k (`D:\DoAnTMAT\.claude\settings.local.json`).
 
 ## Questions for owner
-- (không có)
+- Key Azure Speech để bật TTS server (owner tự tạo resource, không gửi key vào chat hay repo).

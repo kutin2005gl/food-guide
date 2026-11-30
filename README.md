@@ -105,7 +105,7 @@ flowchart LR
 │   ├── Data/                  # EF Core DbContext and seeders
 │   ├── Migrations/
 │   ├── Models/                # Entities and DTOs
-│   ├── Services/              # Translation, audio queue
+│   ├── Services/              # Translation, text-to-speech
 │   └── wwwroot/               # Audio files and images
 ├── WebAdmin/
 │   ├── Components/            # Blazor layout and pages
@@ -212,7 +212,16 @@ dotnet test tests/WebAPI.Tests
 | `Cors:AllowedOrigins` | [WebAPI/appsettings.json](WebAPI/appsettings.json) (override via env var `Cors__AllowedOrigins__0`, etc.) | Allowed absolute HTTP/HTTPS origins for CORS (defaults to `["http://localhost:5110"]`) |
 | `Api:BaseUrl` | [WebAdmin/appsettings.json](WebAdmin/appsettings.json) (override via env var `Api__BaseUrl`) | API address used by the dashboard (defaults to `http://localhost:5000`) |
 
-The `AzureTts` settings in [WebAPI/appsettings.json](WebAPI/appsettings.json) are present in the repository but are not used by the current code.
+### Server text-to-speech
+
+The API can create MP3 narration with Azure AI Speech, for devices that have no voice for a language. Create a Speech resource (the free F0 tier is enough for local use), then store its key outside the repository:
+
+```powershell
+dotnet user-secrets set "AzureTts:Key" "<key>" --project WebAPI/WebAPI.csproj
+dotnet user-secrets set "AzureTts:Region" "<region>" --project WebAPI/WebAPI.csproj
+```
+
+Outside `Development`, use the env vars `AzureTts__Key` and `AzureTts__Region`. The region defaults to `eastasia`. Voices can be changed with `AzureTts:Voices:{language}` (defaults exist for `vi`, `en`, `zh`, `ko`, `ja`, `fr`). Files are cached in `WebAPI/wwwroot/audio/tts-cache/` and are created again only when the text or voice changes. Without a key, the audio endpoints return `503`.
 
 ## 8. API reference
 
@@ -224,7 +233,7 @@ Protected endpoints require a JWT bearer token from `POST /api/Auth/login`. The 
 
 | Access | Endpoints |
 | --- | --- |
-| Public | Login (`POST /api/Auth/login`), POI reads, tour and language lists, translations by POI, QR reads, `/p/{poiId}`, analytics and usage event ingestion, static files, Swagger |
+| Public | Login (`POST /api/Auth/login`), POI reads, tour and language lists, translations by POI, narration audio, QR reads, `/p/{poiId}`, analytics and usage event ingestion, static files, Swagger |
 | Admin or Staff (assigned POI only) | POI update and image upload, translation save and delete, TTS generation, audio queue enqueue |
 | Admin only | POI create and delete, tour and language writes, account management (`/api/Auth/register`, `/api/Auth/users`, `/api/Auth/users/{id}/toggle`), analytics, monitoring and usage reports, translation statistics, audio queue status |
 
@@ -250,7 +259,8 @@ Protected endpoints require a JWT bearer token from `POST /api/Auth/login`. The 
 | | `GET /api/Qr/{poiId}/metadata` | All QR links for a POI |
 | Landing | `GET /p/{poiId}` | Public POI page |
 | TTS | `POST /api/Tts/generate` | Save the narration text for a POI and language (creates no audio file) |
-| Audio queue | `POST /api/AudioQueue/enqueue`, `GET /api/AudioQueue/status` | Server-side queue (placeholder processor) |
+| Audio | `GET /api/Audio/{poiId}/{language}` | MP3 narration of the stored translation (needs the Azure Speech key) |
+| Audio queue | `POST /api/AudioQueue/enqueue`, `GET /api/AudioQueue/status` | Generate and cache audio for a text; count pending jobs |
 | Analytics | `POST /api/Analytics/event` | Record an anonymous event |
 | | `GET /api/Analytics/{report}` | Reports: `summary`, `active-users`, `top-pois`, `avg-duration`, `heatmap`, `routes`, `trend`, `events` |
 | Usage | `POST /api/Usage/events`, `GET /api/Usage/summary` | App opens and QR scans |
@@ -336,11 +346,10 @@ Screenshots are not yet included. To try the main flow:
 **Current limitations**
 
 - The visitor app's `ApiBaseUrl` is embedded at build time, so changing it requires rebuilding the app.
-- The server does not generate audio files; narration relies on device or browser text-to-speech.
-- The server-side audio queue uses a placeholder processor.
-- Each QR scan in the app records two additional monitoring events.
+- The visitor app and the landing page still use device or browser text-to-speech; they do not play the server audio yet.
+- Server text-to-speech needs your own Azure Speech key.
 
 **Suggested next steps**
 
-- Connect a real TTS engine to the server queue, or remove it.
+- Play the server audio in the visitor app when the device has no voice for the language.
 - Add app screenshots.
