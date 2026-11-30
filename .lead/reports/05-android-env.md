@@ -1,0 +1,16 @@
+## Report: 05
+- Summary: Android environment works. Agent: Lead (no worker).
+- Files changed: `.lead/` only.
+- Installed in `D:\Android`: JDK, SDK platform 35, build-tools 35.0.0, platform-tools, emulator 37.3.10, system image `android-35;google_apis;x86_64`. AVD `foodguide_api35` (Pixel 5, 1536 MB) in `D:\Android\avd`.
+- Results:
+  - `emulator -accel-check`: WHPX installed and usable (no admin change needed).
+  - `dotnet build mobile-app/FoodGuideApp/FoodGuideApp.csproj -f net9.0-android -m:2 -p:AndroidSdkDirectory=D:/Android/sdk -p:JavaSdkDirectory=D:/Android/jdk`: 0 error, 25 warning, ~6 min.
+  - Headless boot ~99 s; install and launch OK; POI list loads from `http://10.0.2.2:5000/api/poi`; home map shows 3 markers.
+- Run (Git Bash):
+  - `export ANDROID_SDK_ROOT=D:/Android/sdk ANDROID_AVD_HOME=D:/Android/avd JAVA_HOME=D:/Android/jdk`
+  - `D:/Android/sdk/emulator/emulator.exe -avd foodguide_api35` (add `-no-window -gpu swiftshader_indirect` for headless)
+  - `D:/Android/sdk/platform-tools/adb.exe install -r <...>-Signed.apk`
+- Open issues:
+  - Map tiles are blank: `tile.openstreetmap.org` does not resolve on the emulator or on the host (DNS/network of this machine), while `unpkg.com` resolves.
+  - Not tested: GPS tracking, QR scan, audio, Tour and Settings tabs, POI detail.
+  - RAM is tight (7.8 GB total, ~0.5 GB free before the build): close other apps before using the emulator.
