@@ -4,6 +4,7 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
+		<UserSecretsId>WebAPI-79ea7f5b-c94e-4859-b235-e8c1a0d8ecb6</UserSecretsId>
 	</PropertyGroup>
 
 	<ItemGroup>
