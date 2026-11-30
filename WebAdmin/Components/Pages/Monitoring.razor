@@ -1,0 +1,372 @@
+@page "/monitoring"
+@rendermode InteractiveServer
+@inject IHttpClientFactory HttpFactory
+
+<PageTitle>Monitoring hệ thống</PageTitle>
+
+<div class="monitoring-page">
+    <section class="monitoring-header">
+        <div>
+            <p class="eyebrow">WebAdmin</p>
+            <h1>Monitoring hệ thống</h1>
+            <p class="header-subtitle">Theo dõi thiết bị, lượt mở app, quét QR và lượt nghe thuyết minh POI theo thời gian gần nhất.</p>
+        </div>
+        <div class="header-actions">
+            @if (summary != null)
+            {
+                <span class="generated-time">Cập nhật: @summary.GeneratedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+            }
+            <button class="refresh-button" @onclick="LoadAsync" disabled="@isLoading">
+                <i class="bi bi-arrow-clockwise"></i>
+                @(isLoading ? "Đang tải..." : "Làm mới")
+            </button>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert alert-danger">@error</div>
+    }
+
+    @if (summary == null || weekly == null)
+    {
+        <div class="loading-panel">
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            Đang tải dữ liệu monitoring...
+        </div>
+    }
+    else
+    {
+        <section class="metric-grid" aria-label="Tổng quan hiện tại">
+            @foreach (var metric in GetMetrics())
+            {
+                <div class="metric-card accent-@metric.Accent">
+                    <div class="metric-icon"><i class="bi @metric.Icon"></i></div>
+                    <div class="metric-title">@metric.Title</div>
+                    <div class="metric-value">@metric.Value.ToString("N0")</div>
+                    <p class="metric-caption">@metric.Caption</p>
+                </div>
+            }
+        </section>
+
+        <section class="dashboard-section">
+            <div class="section-title-row">
+                <div>
+                    <h2>Thống kê tuần này</h2>
+                    <p>@weekly.WeekStart.ToString("dd/MM/yyyy") - @weekly.WeekEnd.ToString("dd/MM/yyyy")</p>
+                </div>
+            </div>
+
+            <div class="chart-layout">
+                <div class="chart-card">
+                    <div class="chart-heading">
+                        <h3>Thiết bị theo ngày</h3>
+                        <span>Cột càng cao nghĩa là càng nhiều thiết bị sử dụng app.</span>
+                    </div>
+                    <div class="device-bars">
+                        @foreach (var day in weekly.Days)
+                        {
+                            var height = GetBarHeight(day.UniqueDevices, MaxDevices);
+                            <div class="bar-item">
+                                <div class="bar-track">
+                                    <div class="bar-fill" style="height:@height%"></div>
+                                    <span>@day.UniqueDevices</span>
+                                </div>
+                                <strong>@day.Label</strong>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="chart-card">
+                    <div class="chart-heading">
+                        <h3>Mở app / QR / Nghe POI</h3>
+                        <span>So sánh các hành động chính trong tuần.</span>
+                    </div>
+                    <div class="multi-bars">
+                        @foreach (var day in weekly.Days)
+                        {
+                            <div class="multi-row">
+                                <div class="multi-label">@day.Label</div>
+                                <div class="multi-series">
+                                    <div class="series-line">
+                                        <span>Mở app</span>
+                                        <div class="series-track"><div class="series-fill app-open" style="width:@GetBarHeight(day.AppOpens, MaxInteractions)%"></div></div>
+                                        <strong>@day.AppOpens</strong>
+                                    </div>
+                                    <div class="series-line">
+                                        <span>Quét QR</span>
+                                        <div class="series-track"><div class="series-fill qr-scan" style="width:@GetBarHeight(day.QrScans, MaxInteractions)%"></div></div>
+                                        <strong>@day.QrScans</strong>
+                                    </div>
+                                    <div class="series-line">
+                                        <span>Nghe POI</span>
+                                        <div class="series-track"><div class="series-fill poi-listen" style="width:@GetBarHeight(day.PoiListens, MaxInteractions)%"></div></div>
+                                        <strong>@day.PoiListens</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="dashboard-section">
+            <div class="section-title-row">
+                <div>
+                    <h2>Heatmap sử dụng app</h2>
+                    <p>Màu càng đậm nghĩa là càng nhiều thiết bị hoạt động trong ngày đó.</p>
+                </div>
+            </div>
+
+            <div class="heatmap-grid">
+                @foreach (var day in weekly.Days)
+                {
+                    var intensity = GetHeatmapIntensity(day.UniqueDevices, MaxDevices);
+                    <div class="heatmap-cell heat-@intensity">
+                        <span>@day.Label</span>
+                        <strong>@day.UniqueDevices</strong>
+                        <small>@day.TotalEvents lượt sử dụng</small>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="table-section">
+            <div class="section-title-row">
+                <div>
+                    <h2>Chi tiết theo ngày</h2>
+                    <p>Dữ liệu được lấy từ API monitoring hiện có.</p>
+                </div>
+                <div class="detail-date-filter">
+                    <label>
+                        <span>Chọn ngày</span>
+                        <select class="form-select" @bind="SelectedDetailDateKey">
+                            @foreach (var day in DetailDateOptions)
+                            {
+                                <option value="@GetDateKey(day.Date)">@day.Label - @day.Date.ToString("dd/MM/yyyy")</option>
+                            }
+                        </select>
+                    </label>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table monitoring-table">
+                    <thead>
+                        <tr>
+                            <th>Ngày</th>
+                            <th>Thiết bị</th>
+                            <th>Lượt mở app</th>
+                            <th>Lượt quét QR</th>
+                            <th>Lượt nghe POI</th>
+                            <th>Tổng lượt</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var day in FilteredDetailDays)
+                        {
+                            <tr>
+                                <td><strong>@day.Label</strong><span>@day.Date.ToString("dd/MM/yyyy")</span></td>
+                                <td>@day.UniqueDevices</td>
+                                <td>@day.AppOpens</td>
+                                <td>@day.QrScans</td>
+                                <td>@day.PoiListens</td>
+                                <td>@day.TotalEvents</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+</div>
+
+@code {
+    private MonitoringSummary? summary;
+    private MonitoringWeekly? weekly;
+    private string? error;
+    private bool isLoading;
+    private string selectedDetailDateKey = string.Empty;
+
+    private int MaxDevices => Math.Max(weekly?.Days.Count > 0 ? weekly.Days.Max(d => d.UniqueDevices) : 0, 1);
+    private int MaxInteractions => Math.Max(weekly?.Days.Count > 0 ? weekly.Days.Max(d => Math.Max(d.AppOpens, Math.Max(d.QrScans, d.PoiListens))) : 0, 1);
+    private IEnumerable<MonitoringWeeklyDay> DetailDateOptions => BuildDetailMonthDays();
+    private IEnumerable<MonitoringWeeklyDay> FilteredDetailDays => DetailDateOptions.Where(day => GetDateKey(day.Date) == SelectedDetailDateKey);
+
+    private string SelectedDetailDateKey
+    {
+        get => selectedDetailDateKey;
+        set => selectedDetailDateKey = value;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        error = null;
+
+        try
+        {
+            var http = HttpFactory.CreateClient("WebAPI");
+            var summaryTask = http.GetFromJsonAsync<MonitoringSummary>("/api/monitoring/summary");
+            var weeklyTask = http.GetFromJsonAsync<MonitoringWeekly>("/api/monitoring/weekly");
+
+            summary = await summaryTask;
+            weekly = await weeklyTask;
+            EnsureSelectedDetailDate();
+        }
+        catch (Exception ex)
+        {
+            error = $"Không tải được dữ liệu monitoring: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private static int GetBarHeight(int value, int max)
+    {
+        if (value <= 0)
+        {
+            return 0;
+        }
+
+        return Math.Clamp((int)Math.Round(value * 100m / Math.Max(max, 1)), 8, 100);
+    }
+
+    private static int GetHeatmapIntensity(int value, int max)
+    {
+        if (value <= 0)
+        {
+            return 0;
+        }
+
+        var ratio = value / (decimal)Math.Max(max, 1);
+        return ratio switch
+        {
+            <= 0.25m => 1,
+            <= 0.5m => 2,
+            <= 0.75m => 3,
+            _ => 4
+        };
+    }
+
+    private static string GetDateKey(DateTime date) => date.ToString("yyyy-MM-dd");
+
+    private List<MonitoringWeeklyDay> BuildDetailMonthDays()
+    {
+        if (weekly == null)
+        {
+            return [];
+        }
+
+        var month = weekly.Days.FirstOrDefault(day => GetDateKey(day.Date) == selectedDetailDateKey)?.Date
+            ?? DateTime.Now.Date;
+        var sourceDays = weekly.Days
+            .GroupBy(day => day.Date.Date)
+            .ToDictionary(group => group.Key, group => group.First());
+
+        return Enumerable.Range(1, DateTime.DaysInMonth(month.Year, month.Month))
+            .Select(dayNumber =>
+            {
+                var date = new DateTime(month.Year, month.Month, dayNumber);
+                sourceDays.TryGetValue(date.Date, out var source);
+
+                return source ?? new MonitoringWeeklyDay
+                {
+                    Date = date,
+                    DayOfWeek = (int)date.DayOfWeek,
+                    Label = GetWeekdayLabel(date.DayOfWeek)
+                };
+            })
+            .ToList();
+    }
+
+    private void EnsureSelectedDetailDate()
+    {
+        if (weekly?.Days.Count > 0 != true)
+        {
+            selectedDetailDateKey = string.Empty;
+            return;
+        }
+
+        if (weekly.Days.Any(day => GetDateKey(day.Date) == selectedDetailDateKey))
+        {
+            return;
+        }
+
+        var todayKey = GetDateKey(DateTime.Now.Date);
+        selectedDetailDateKey = weekly.Days.Any(day => GetDateKey(day.Date) == todayKey)
+            ? todayKey
+            : GetDateKey(weekly.Days[0].Date);
+    }
+
+    private static string GetWeekdayLabel(DayOfWeek dayOfWeek)
+        => dayOfWeek switch
+        {
+            DayOfWeek.Monday => "Thứ 2",
+            DayOfWeek.Tuesday => "Thứ 3",
+            DayOfWeek.Wednesday => "Thứ 4",
+            DayOfWeek.Thursday => "Thứ 5",
+            DayOfWeek.Friday => "Thứ 6",
+            DayOfWeek.Saturday => "Thứ 7",
+            _ => "Chủ nhật"
+        };
+
+    private IEnumerable<MetricItem> GetMetrics()
+    {
+        if (summary == null)
+        {
+            return [];
+        }
+
+        return
+        [
+            new("Tổng thiết bị", summary.TotalDevices, "Tất cả guest session đã ghi nhận", "violet", "bi-hdd-network"),
+            new("Đang dùng", summary.ActiveDevicesNow, "Thiết bị hoạt động 10 giây gần nhất", "blue", "bi-broadcast-pin"),
+            new("Thiết bị hôm nay", summary.ActiveDevicesToday, "Guest session có hoạt động hôm nay", "green", "bi-phone"),
+            new("Lượt mở app", summary.TotalAppOpens, "Tổng số lần mở ứng dụng", "orange", "bi-box-arrow-in-right"),
+            new("Quét QR", summary.TotalQrScans, "Tổng lượt quét mã QR", "cyan", "bi-qr-code-scan"),
+            new("Nghe POI", summary.TotalPoiListens, "Tổng lượt nghe thuyết minh", "rose", "bi-volume-up")
+        ];
+    }
+
+    public class MonitoringSummary
+    {
+        public int TotalDevices { get; set; }
+        public int ActiveDevicesNow { get; set; }
+        public int ActiveDevicesToday { get; set; }
+        public int TotalAppOpens { get; set; }
+        public int TotalQrScans { get; set; }
+        public int TotalPoiListens { get; set; }
+        public int TotalEvents { get; set; }
+        public DateTime GeneratedAtUtc { get; set; }
+    }
+
+    public class MonitoringWeekly
+    {
+        public DateTime WeekStart { get; set; }
+        public DateTime WeekEnd { get; set; }
+        public List<MonitoringWeeklyDay> Days { get; set; } = new();
+    }
+
+    public class MonitoringWeeklyDay
+    {
+        public DateTime Date { get; set; }
+        public int DayOfWeek { get; set; }
+        public string Label { get; set; } = string.Empty;
+        public int UniqueDevices { get; set; }
+        public int AppOpens { get; set; }
+        public int QrScans { get; set; }
+        public int PoiListens { get; set; }
+        public int TotalEvents { get; set; }
+    }
+
+    private sealed record MetricItem(string Title, int Value, string Caption, string Accent, string Icon);
+}
