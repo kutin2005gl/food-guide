@@ -46,6 +46,12 @@ Before the first delegation, smoke-test both: `codex exec "say hi"` and `agy -p 
 5. Every task gets its own branch from `develop` and a **pull request into `develop`** on `kutin2005gl/food-guide` (remote `foodguide`). Verdict: **merge** the PR (merge commit, `gh pr merge --merge`), or **send back** with a numbered list of fixes (max 2 rounds, then fix it yourself). Remove the worktree after merging. Never push to `develop` or `main` directly.
 6. Keep `.lead/STATUS.md` up to date: phase, task table (id, agent, status, branch), decisions made, questions for the owner.
 
+## Context handoff (survive /clear and auto-compact)
+- `.lead/STATUS.md` is your memory. Update it after **every** task: current phase, task table, decisions, what is in progress (worktree + agent + next step), open questions.
+- Never keep important state only in the conversation. If it is not in `.lead/`, assume it will be lost.
+- After finishing each task, if the conversation is long, tell the owner: "Có thể /compact hoặc /clear an toàn bây giờ."
+- On a fresh session: read `CLAUDE.md` + `.lead/STATUS.md`, run `git worktree list` and `git status`, then continue the next pending step without asking again for decisions already recorded.
+
 ## Standards
 - Conventional commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`), small and focused.
 - Every backend fix gets a test. No new warnings. Keep the solution building on a clean clone.

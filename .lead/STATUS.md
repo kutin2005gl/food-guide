@@ -11,17 +11,26 @@ Cập nhật: 2026-11-30
 | 02 | 0.3 | Xoá Counter/Weather | Codex | gpt-6.2-sol (low) | xong, PR #4 | `codex/remove-template-pages` |
 | 03 | 0.4 | URL hard-code → config | Codex | gpt-6.2-sol (high) | xong, PR #5 | `codex/config-urls` |
 | 04 | 0.x | Cập nhật README | agy | gemini-4-hydrogen-medium | xong, PR #6 | `agy/readme-phase0` |
-| 05 | env | Cài Android SDK + emulator | Lead | – | owner đã đồng ý (phương án A) | – |
+| 05 | env | Cài Android SDK + emulator | Lead | – | JDK + SDK 35 xong; đang tải emulator + system image | `D:\Android` |
 
 ## Git workflow (owner yêu cầu)
 - Mỗi task một branch từ `develop`, PR vào `develop` trên `kutin2005gl/food-guide` (private, remote `foodguide`). Lead review rồi merge (`gh pr merge --merge`). Không push thẳng `develop`/`main`.
 - `main` = commit import `07961d6` (không có DB, `ngrok.exe`). History cũ: branch local `legacy/main`, `ui-redesign`; repo cũ `origin` không đụng.
 - `legacy/main` có thêm commit local `68a3d54` (brief 04 commit nhầm, đã cherry-pick sang branch đúng). Không cần sửa.
 
-## Database (quan trọng)
-- Folder chính đang track `WebAPI/FoodGuide.db*` ở `legacy/main`; `develop` không track. Checkout sẽ bị từ chối hoặc xoá file.
-- Quy trình: tắt WebAPI/WebAdmin → backup `FoodGuide.db*` → `git restore` 3 file DB → `git switch develop` → chép backup lại → chạy API, kiểm tra 4 POI / 6 ngôn ngữ / 2 tour → bật lại app.
-- Backup đã có: `D:\DoAnTMAT\backup-db-2026-11-30\FoodGuide.db` (4 POI, 24 translations, 2 tours, 6 languages, 3 users). Backup lại ngay trước khi chuyển.
+## Đang làm / bước tiếp theo
+- Task 05: sau khi tải xong → `emulator -accel-check`, tạo AVD, build app Android với `-p:AndroidSdkDirectory=D:/Android/sdk -p:JavaSdkDirectory=D:/Android/jdk`. Log: `D:\Android\*.log`.
+- Chờ owner cho phép sang Phase 1 (security).
+- Không còn worktree nào đang chạy task.
+
+## Database
+- Folder chính đã ở `develop`; `WebAPI/FoodGuide.db*` vẫn còn trên đĩa, không còn được git track (đã kiểm tra: 4 POI, 24 translations, 2 tours, 6 languages, 3 users).
+- Checkout `legacy/main` / `ui-redesign` sẽ đụng file DB → backup trước.
+- Backup: `D:\DoAnTMATackup-db-2026-11-30\` (có `raw-before-switch\`).
+- API 5001 (DB tạm), proxy 5000, dashboard 5110 đang chạy từ một session Claude khác; không tự tắt.
+
+## Kiểm chứng Phase 0 (2026-11-30)
+- Clean clone `develop`: WebAPI, WebAdmin, MAUI Windows build 0 error (warning bằng baseline); DB mới có 3 POI, 6 ngôn ngữ; không có file DB/`ngrok.exe` trong git.
 
 ## Công cụ
 - Codex: `codex exec -m gpt-6.2-sol -c model_reasoning_effort=<e> -s workspace-write -c sandbox_workspace_write.network_access=true -C <worktree> -o <repo>/.lead/reports/<NN>-<slug>.md "..." < /dev/null`. Sandbox không cho `git commit` → lead commit.
