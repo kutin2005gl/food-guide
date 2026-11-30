@@ -1,6 +1,6 @@
 # Lead status
 
-Phase: 0 xong, chờ owner cho phép sang Phase 1
+Phase: 0 + task 05 xong, chờ owner cho phép sang Phase 1
 Cập nhật: 2026-11-30
 
 ## Tasks
@@ -11,7 +11,7 @@ Cập nhật: 2026-11-30
 | 02 | 0.3 | Xoá Counter/Weather | Codex | gpt-6.2-sol (low) | xong, PR #4 | `codex/remove-template-pages` |
 | 03 | 0.4 | URL hard-code → config | Codex | gpt-6.2-sol (high) | xong, PR #5 | `codex/config-urls` |
 | 04 | 0.x | Cập nhật README | agy | gemini-4-hydrogen-medium | xong, PR #6 | `agy/readme-phase0` |
-| 05 | env | Cài Android SDK + emulator | Lead | – | JDK + SDK 35 xong; đang tải emulator + system image | `D:\Android` |
+| 05 | env | Android SDK + emulator, build + chạy app | Lead | – | xong (report 05) | `lead/android-env` |
 
 ## Git workflow (owner yêu cầu)
 - Mỗi task một branch từ `develop`, PR vào `develop` trên `kutin2005gl/food-guide` (private, remote `foodguide`). Lead review rồi merge (`gh pr merge --merge`). Không push thẳng `develop`/`main`.
@@ -19,7 +19,6 @@ Cập nhật: 2026-11-30
 - `legacy/main` có thêm commit local `68a3d54` (brief 04 commit nhầm, đã cherry-pick sang branch đúng). Không cần sửa.
 
 ## Đang làm / bước tiếp theo
-- Task 05: sau khi tải xong → `emulator -accel-check`, tạo AVD, build app Android với `-p:AndroidSdkDirectory=D:/Android/sdk -p:JavaSdkDirectory=D:/Android/jdk`. Log: `D:\Android\*.log`.
 - Chờ owner cho phép sang Phase 1 (security).
 - Không còn worktree nào đang chạy task.
 
@@ -41,7 +40,8 @@ Cập nhật: 2026-11-30
 - WebAPI: 0 error; NU1903 (`SQLitePCLRaw.lib.e_sqlite3` 2.1.10) → task 1.5.
 - WebAdmin: 0 error; NU1510.
 - MAUI Windows: 0 error, 15 warning. Đường dẫn quá dài → MSB3030.
-- MAUI Android: chưa build được (thiếu SDK, JDK 17) → task 05. RAM 7.8 GB, ổ D trống 77 GB.
+- MAUI Android: 0 error, 25 warning (lệnh chạy: report 05). AVD `foodguide_api35`. RAM 7.8 GB, thiếu RAM khi chạy emulator.
+- Máy không resolve được `tile.openstreetmap.org` (tile bản đồ trống).
 - Chưa có test project.
 - App owner đang chạy từ folder chính trên port 5000/5110; worker dùng port 58xx và DB tạm.
 
