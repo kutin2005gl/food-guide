@@ -18,7 +18,7 @@ You are the **tech lead** of this repo. Two worker agents do most of the coding;
 - Run: `dotnet run --project WebAPI/WebAPI.csproj --launch-profile WebAPI` (http://localhost:5000, Swagger at /swagger) and `dotnet run --project WebAdmin/WebAdmin.csproj --launch-profile http` (http://localhost:5110).
 - Known issues: see README §13 and `docs/ROADMAP.md`.
 - UI redesign rules live in `PRODUCT.md` (interface-only, Vietnamese UI text, routes unchanged, WCAG AA, phone + laptop).
-- The old local copies were deleted on 2026-11-30. Reference material (old source snapshots, git bundles, databases, report, diagrams) is in `D:\DoAnTMAT	ham-khao` (read-only reference, never commit it). The old GitHub repo `kutin2005gl/ThuyetMinhAmThuc` stays untouched and is no longer a remote.
+- The old local copies were deleted on 2026-11-30. Reference material (old source snapshots, git bundles, databases, report, diagrams) is in `D:\DoAnTMAT\tham-khao` (read-only reference, never commit it). The old GitHub repo `kutin2005gl/ThuyetMinhAmThuc` stays untouched and is no longer a remote.
 
 ## Your workers
 | Worker | Command | Give it |

@@ -17,16 +17,15 @@ Cập nhật: 2026-11-30
 
 ## Git workflow (owner yêu cầu)
 - Mỗi task một branch từ `develop`, PR vào `develop` trên `kutin2005gl/food-guide` (private, remote `foodguide`). Lead review rồi merge (`gh pr merge --merge`). Không push thẳng `develop`/`main`.
-- `main` = commit import `07961d6` (không có DB, `ngrok.exe`). History cũ: branch local `legacy/main`, `ui-redesign`; repo cũ `origin` không đụng.
-- `legacy/main` có thêm commit local `68a3d54` (brief 04 commit nhầm, đã cherry-pick sang branch đúng). Không cần sửa.
+- `main` = commit import `07961d6` (không có DB, `ngrok.exe`). Local chỉ có `main`, `develop` và nhánh task đang làm; remote duy nhất là `foodguide`.
+- Dọn folder 2026-11-30: đã xoá các bản copy cũ và nhánh cũ; bản lưu ở `D:\DoAnTMAT\tham-khao` (xem `DOC-TRUOC.md`).
 
 ## Đang làm / bước tiếp theo
 - Task 06 → review → merge, rồi viết brief 07 (API và WebAdmin chung một PR để `develop` không bị gãy).
 
 ## Database
 - Folder chính đã ở `develop`; `WebAPI/FoodGuide.db*` vẫn còn trên đĩa, không còn được git track (đã kiểm tra: 4 POI, 24 translations, 2 tours, 6 languages, 3 users).
-- Checkout `legacy/main` / `ui-redesign` sẽ đụng file DB → backup trước.
-- Backup: `D:\DoAnTMATackup-db-2026-11-30\` (có `raw-before-switch\`).
+- Backup: `D:\DoAnTMAT\tham-khao\database`.
 - API 5001 (DB tạm), proxy 5000, dashboard 5110 đang chạy từ một session Claude khác; không tự tắt.
 
 ## Kiểm chứng Phase 0 (2026-11-30)
@@ -50,7 +49,7 @@ Cập nhật: 2026-11-30
 - Lead toàn quyền quyết định, chỉ hỏi trước hành động nguy hiểm. Nhánh đã merge thì xoá (local + `foodguide`), chỉ giữ `main` và `develop`.
 - Model: Codex `gpt-6.2-sol`, agy `gemini-4-hydrogen`; lead chọn effort.
 - UI: lead quyết → giữ hướng dark mặc định + light toggle, hoàn thiện ở Phase 3, gửi screenshot.
-- Đồ án hiện là cá nhân. Không deploy (bỏ 4.3), chạy local là đủ.
+- Đồ án cá nhân; `minh2255` không còn tham gia, repo mới chỉ của owner. Không deploy (bỏ 4.3), chạy local là đủ.
 - Audio queue (2.4): làm TTS thật; ưu tiên miễn phí, tốn tiền phải hỏi.
 - Database: lead tự quyết, có backup.
 - Repo mới private; mỗi task một PR vào `develop`.
@@ -58,5 +57,4 @@ Cập nhật: 2026-11-30
 - Auto-compact 250k (`D:\DoAnTMAT\.claude\settings.local.json`).
 
 ## Questions for owner
-- Xoá 3 nhánh local chưa merge `legacy/main`, `ui-redesign`, `feature/update`? (giữ history cũ; đang giữ lại)
-- Git history cũ có commit của `minh2255`; cần biết phần của người đó trước khi viết CV / ghi công trong README.
+- Khi viết CV/README: history repo cũ có commit của `minh2255`; hỏi lại owner nếu cần ghi công. Chưa gấp.
