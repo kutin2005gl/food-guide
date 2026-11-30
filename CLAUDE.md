@@ -18,7 +18,7 @@ You are the **tech lead** of this repo. Two worker agents do most of the coding;
 - Run: `dotnet run --project WebAPI/WebAPI.csproj --launch-profile WebAPI` (http://localhost:5000, Swagger at /swagger) and `dotnet run --project WebAdmin/WebAdmin.csproj --launch-profile http` (http://localhost:5110).
 - Known issues: see README §13 and `docs/ROADMAP.md`.
 - UI redesign rules live in `PRODUCT.md` (interface-only, Vietnamese UI text, routes unchanged, WCAG AA, phone + laptop).
-- Other copies of this repo exist in `D:\DoAnTMAT\` (`ThuyetMinhAmThuc`, `FoodGuide_WebAdmin\...`, `claude test\...`). **This folder is the source of truth.** Never edit the other copies.
+- The old local copies were deleted on 2026-11-30. Reference material (old source snapshots, git bundles, databases, report, diagrams) is in `D:\DoAnTMAT	ham-khao` (read-only reference, never commit it). The old GitHub repo `kutin2005gl/ThuyetMinhAmThuc` stays untouched and is no longer a remote.
 
 ## Your workers
 | Worker | Command | Give it |
@@ -60,4 +60,4 @@ Before the first delegation, smoke-test both: `codex exec "say hi"` and `agy -p 
 - Do not commit `bin/`, `obj/`, `.vs/`, `*.db*`, `ngrok.exe`.
 
 ## Start here
-Read `docs/ROADMAP.md`, commit or stash the uncommitted UI work on `ui-redesign` (ask the owner if unsure whose it is), create `.lead/STATUS.md`, then begin Phase 0.
+Read `.lead/STATUS.md` and `docs/ROADMAP.md`, then continue the next pending step.
