@@ -12,7 +12,7 @@ Cập nhật: 2026-11-30
 | 03 | 0.4 | URL hard-code → config | Codex | gpt-6.2-sol (high) | xong, PR #5 | `codex/config-urls` |
 | 04 | 0.x | Cập nhật README | agy | gemini-4-hydrogen-medium | xong, PR #6 | `agy/readme-phase0` |
 | 05 | env | Android SDK + emulator, build + chạy app | Lead | – | xong (report 05) | `lead/android-env` |
-| 06 | 1.4, 1.5, 2.1 | Test project, vá SQLite, CORS theo config | Codex | gpt-6.2-sol (high) | đang làm | `codex/tests-hardening` |
+| 06 | 1.4, 1.5, 2.1 | Test project, vá SQLite, CORS theo config | Codex | gpt-6.2-sol (high) | xong (report 06) | `codex/tests-hardening` |
 | 07 | 1.1–1.3 | JWT, role, register/seed, WebAdmin gửi token | Codex | gpt-6.2-sol (xhigh) | sau 06 | – |
 
 ## Git workflow (owner yêu cầu)
@@ -21,7 +21,7 @@ Cập nhật: 2026-11-30
 - Dọn folder 2026-11-30: đã xoá các bản copy cũ và nhánh cũ; bản lưu ở `D:\DoAnTMAT\tham-khao` (xem `DOC-TRUOC.md`).
 
 ## Đang làm / bước tiếp theo
-- Task 06 → review → merge, rồi viết brief 07 (API và WebAdmin chung một PR để `develop` không bị gãy).
+- Task 07: viết brief, chạy Codex, review, merge.
 
 ## Database
 - Folder chính đã ở `develop`; `WebAPI/FoodGuide.db*` vẫn còn trên đĩa, không còn được git track (đã kiểm tra: 4 POI, 24 translations, 2 tours, 6 languages, 3 users).
@@ -37,12 +37,11 @@ Cập nhật: 2026-11-30
 - Không để shell đứng trong worktree sắp xoá (Windows khoá folder).
 
 ## Baseline môi trường
-- WebAPI: 0 error; NU1903 (`SQLitePCLRaw.lib.e_sqlite3` 2.1.10) → task 1.5.
+- WebAPI: 0 error, 0 warning. Test: `dotnet test tests/WebAPI.Tests` (17 pass).
 - WebAdmin: 0 error; NU1510.
 - MAUI Windows: 0 error, 15 warning. Đường dẫn quá dài → MSB3030.
 - MAUI Android: 0 error, 25 warning (lệnh chạy: report 05). AVD `foodguide_api35`. RAM 7.8 GB, thiếu RAM khi chạy emulator.
 - Máy không resolve được `tile.openstreetmap.org` (tile bản đồ trống).
-- Chưa có test project.
 - App owner đang chạy từ folder chính trên port 5000/5110; worker dùng port 58xx và DB tạm.
 
 ## Owner đã trả lời
