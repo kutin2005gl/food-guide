@@ -1,5 +1,7 @@
 # Food Guide: Culinary Audio Guide System
 
+[![CI](https://github.com/kutin2005gl/food-guide/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/kutin2005gl/food-guide/actions/workflows/ci.yml)
+
 Food Guide is a location-based audio guide for local food spots. Visitors browse places and curated tours on a map, scan QR codes to open a point of interest (POI), and hear its narration in their chosen language. When a visitor walks into a POI's geofence, the app can narrate it automatically. Administrators and staff manage the content from a web dashboard.
 
 > The visitor app and the dashboard UI text is primarily Vietnamese.
