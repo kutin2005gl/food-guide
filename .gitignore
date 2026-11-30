@@ -282,6 +282,12 @@ ServiceFabricBackup/
 *.ldf
 *.ndf
 
+# Local SQLite databases and ngrok executable
+*.db
+*.db-shm
+*.db-wal
+ngrok.exe
+
 # Business Intelligence projects
 *.rdl.data
 *.bim.layout
