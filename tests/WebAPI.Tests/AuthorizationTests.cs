@@ -52,7 +52,7 @@ public sealed class AuthorizationTests(ApiFactory factory) : IClassFixture<ApiFa
     {
         string[] expected =
         [
-            "GET api/language", "GET api/poi", "GET api/poi/{id}", "GET api/qr/settings",
+            "GET api/audio/{poiid:int}/{language}", "GET api/language", "GET api/poi", "GET api/poi/{id}", "GET api/qr/settings",
             "GET api/qr/{poiid:int}", "GET api/qr/{poiid:int}/deep-link", "GET api/qr/{poiid:int}/metadata",
             "GET api/tour", "GET api/translation/{poiid}", "GET p/{poiid:int}",
             "POST api/analytics/event", "POST api/auth/login", "POST api/usage/events"
@@ -117,12 +117,17 @@ public sealed class AuthorizationTests(ApiFactory factory) : IClassFixture<ApiFa
         var admin = await AddAccountAsync("Admin");
         var adminToken = (await LoginAsync(client, admin.Username)).Token;
         await AssertStatusAsync(HttpStatusCode.OK, client, HttpMethod.Get, "/api/Auth/users", adminToken);
+        await AssertStatusAsync(HttpStatusCode.OK, client, HttpMethod.Get, "/api/AudioQueue/status", adminToken);
     }
 
     [Fact]
     public async Task StaffCanWriteOnlyToAssignedPoi()
     {
-        using var client = factory.CreateClient();
+        using var handler = new SpeechTestHandler((call, _, _) => Task.FromResult(call == 1
+            ? SpeechTestHandler.AudioResponse()
+            : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
+        await using var speechHost = factory.WithSpeechProvider(handler);
+        using var client = speechHost.CreateClient();
         var staff = await AddAccountAsync("Staff", poiId: 1);
         var token = (await LoginAsync(client, staff.Username)).Token;
         var poi = new { name = "Test POI", description = "Test description", latitude = 10.7, longitude = 106.7, radiusMeters = 30 };
@@ -144,7 +149,22 @@ public sealed class AuthorizationTests(ApiFactory factory) : IClassFixture<ApiFa
         }
 
         await AssertStatusAsync(HttpStatusCode.OK, client, HttpMethod.Post, "/api/Tts/generate", token, text);
-        await AssertStatusAsync(HttpStatusCode.OK, client, HttpMethod.Post, "/api/AudioQueue/enqueue", token, text);
+        using var enqueueRequest = new HttpRequestMessage(HttpMethod.Post, "/api/AudioQueue/enqueue")
+        {
+            Content = JsonContent.Create(text)
+        };
+        enqueueRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var enqueue = await client.SendAsync(enqueueRequest);
+        Assert.Equal(HttpStatusCode.OK, enqueue.StatusCode);
+        using var result = JsonDocument.Parse(await enqueue.Content.ReadAsStringAsync());
+        Assert.Matches("^[0-9a-f]{64}$", result.RootElement.GetProperty("audioKey").GetString()!);
+        Assert.Equal(0, result.RootElement.GetProperty("pending").GetInt32());
+
+        Assert.Equal(SpeechTestHandler.Mp3, await client.GetByteArrayAsync("/api/audio/1/vi"));
+        Assert.Equal(1, handler.Calls);
+        await AssertStatusAsync(HttpStatusCode.ServiceUnavailable, client, HttpMethod.Post, "/api/AudioQueue/enqueue",
+            token, new { text.poiId, text.language, text = "Nội dung khác." });
+        Assert.Equal(2, handler.Calls);
 
         // With an empty image, an authorized call reaches the controller's validation without writing a file.
         await AssertUploadStatusAsync(HttpStatusCode.Unauthorized, client, 1, null);

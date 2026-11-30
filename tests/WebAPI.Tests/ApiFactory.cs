@@ -10,6 +10,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using WebAPI.Data;
+using WebAPI.Services;
+using WebAPI.Services.Interfaces;
 
 namespace WebAPI.Tests;
 
@@ -20,6 +22,7 @@ public sealed class ApiFactory : WebApplicationFactory<AppDbContext>
     private readonly string _environment = "Testing";
     private readonly bool _clearDefaultConfiguration;
     private readonly string _jwtKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+    private readonly Lazy<DirectoryInfo> _audioWebRoot = new(() => Directory.CreateTempSubdirectory("foodguide-tts-"));
 
     public ApiFactory()
     {
@@ -47,6 +50,27 @@ public sealed class ApiFactory : WebApplicationFactory<AppDbContext>
     internal AppDbContext OpenDatabaseContext() => new(new DbContextOptionsBuilder<AppDbContext>()
         .UseSqlite(_database.ConnectionString).Options);
 
+    internal string AudioCacheDirectory => Path.Combine(_audioWebRoot.Value.FullName, "audio", "tts-cache");
+
+    internal WebApplicationFactory<AppDbContext> WithSpeechProvider(
+        HttpMessageHandler handler, string? subscriptionKey = "mock-speech-key")
+    {
+        return WithWebHostBuilder(builder =>
+        {
+            builder.UseWebRoot(_audioWebRoot.Value.FullName);
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddHttpClient(AzureSpeechProvider.ClientName)
+                    .ConfigurePrimaryHttpMessageHandler(() => handler);
+                services.AddSingleton<ITtsProvider>(services => new AzureSpeechProvider(
+                    services.GetRequiredService<IHttpClientFactory>(),
+                    "eastasia",
+                    subscriptionKey,
+                    services.GetRequiredService<ILogger<AzureSpeechProvider>>()));
+            });
+        });
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(_environment);
@@ -64,6 +88,7 @@ public sealed class ApiFactory : WebApplicationFactory<AppDbContext>
                 ["Jwt:Issuer"] = "FoodGuide.Tests",
                 ["Jwt:Audience"] = "FoodGuide.Tests.Client",
                 ["Jwt:LifetimeMinutes"] = "480",
+                ["AzureTts:Key"] = null,
                 ["SeedAdmin:Username"] = null,
                 ["SeedAdmin:Password"] = null
             });
@@ -85,6 +110,8 @@ public sealed class ApiFactory : WebApplicationFactory<AppDbContext>
         finally
         {
             await _database.DisposeAsync().ConfigureAwait(false);
+            if (_audioWebRoot.IsValueCreated)
+                _audioWebRoot.Value.Delete(recursive: true);
         }
     }
 }
