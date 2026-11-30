@@ -1,6 +1,6 @@
 @page "/login"
 @rendermode InteractiveServer
-@inject IHttpClientFactory HttpFactory
+@inject DashboardApiClient Api
 @inject NavigationManager Nav
 @inject UserSession Session
 
@@ -33,32 +33,41 @@
     private async Task DoLogin()
     {
         errorMsg = null;
-        var http = HttpFactory.CreateClient("WebAPI");
+        var http = Api.Client;
 
-        var response = await http.PostAsJsonAsync("/api/Auth/login", new
+        try
         {
-            username, password
-        });
+            using var response = await http.PostAsJsonAsync("/api/Auth/login", new { username, password });
+            if (!response.IsSuccessStatusCode)
+            {
+                var error = await response.Content.ReadFromJsonAsync<ErrorResult>();
+                errorMsg = error?.Message ?? "Đăng nhập thất bại.";
+                return;
+            }
 
-        if (response.IsSuccessStatusCode)
-        {
             var result = await response.Content.ReadFromJsonAsync<LoginResult>();
-            Session.Username = result!.Username;
-            Session.FullName = result.FullName;
-            Session.Role = result.Role;
-            Session.PoiId = result.PoiId;
-            Session.NotifyStateChanged();
-            Nav.NavigateTo("/pois", forceLoad: false);
+            if (result is null || string.IsNullOrWhiteSpace(result.Token))
+            {
+                errorMsg = "Không nhận được thông tin phiên đăng nhập.";
+                return;
+            }
+
+            Session.Login(result.Token, result.Username, result.FullName, result.Role, result.PoiId);
+            Nav.NavigateTo("/pois");
         }
-        else
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException)
         {
-            var err = await response.Content.ReadFromJsonAsync<ErrorResult>();
-            errorMsg = err?.Message ?? "Đăng nhập thất bại";
+            errorMsg = "Không thể đăng nhập. Vui lòng thử lại.";
+        }
+        finally
+        {
+            password = "";
         }
     }
 
     public class LoginResult
     {
+        public string Token { get; set; } = "";
         public string Username { get; set; } = "";
         public string FullName { get; set; } = "";
         public string Role { get; set; } = "";

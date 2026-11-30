@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAPI.Authentication;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Data;
 using WebAPI.Models.Entities;
@@ -31,6 +33,7 @@ public class PoiController : ControllerBase
     }
 
     [HttpGet]
+    [AllowAnonymous]
     public async Task<IActionResult> GetAll()
     {
         var baseUrl = $"{Request.Scheme}://{Request.Host}";
@@ -45,6 +48,7 @@ public class PoiController : ControllerBase
     }
 
     [HttpGet("{id}")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetById(int id)
     {
         var baseUrl = $"{Request.Scheme}://{Request.Host}";
@@ -58,6 +62,7 @@ public class PoiController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = DashboardAuthentication.Admin)]
     public async Task<IActionResult> Create([FromBody] PoiCreateDto dto)
     {
         var poi = new Poi
@@ -77,9 +82,12 @@ public class PoiController : ControllerBase
 
     // Công dụng: upload ảnh POI có giới hạn dung lượng để mobile không tải ảnh quá lớn.
     [HttpPost("{id}/upload-image")]
+    [Authorize(Roles = DashboardAuthentication.PoiEditors)]
     [Consumes("multipart/form-data")]
     public async Task<IActionResult> UploadImage([FromRoute] int id, IFormFile file)
     {
+        if (!User.CanManagePoi(id)) return Forbid();
+
         var poi = await _db.Pois.FindAsync(id);
         if (poi == null) return NotFound();
 
@@ -119,8 +127,11 @@ public class PoiController : ControllerBase
     }
 
     [HttpPut("{id}")]
+    [Authorize(Roles = DashboardAuthentication.PoiEditors)]
     public async Task<IActionResult> Update(int id, [FromBody] PoiUpdateDto dto)
     {
+        if (!User.CanManagePoi(id)) return Forbid();
+
         // 1. Tìm POI trong Database
         var poi = await _db.Pois.FindAsync(id);
         if (poi == null) return NotFound("Không tìm thấy địa điểm");
@@ -147,6 +158,7 @@ public class PoiController : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Roles = DashboardAuthentication.Admin)]
     public async Task<IActionResult> Delete(int id)
     {
         // 1. Tìm POI kèm theo các bản dịch của nó

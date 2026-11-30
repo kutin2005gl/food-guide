@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAPI.Authentication;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Data;
 using WebAPI.Models.Entities;
@@ -17,6 +19,7 @@ namespace WebAPI.Controllers
         }
 
         [HttpPost("generate")]
+        [Authorize(Roles = DashboardAuthentication.PoiEditors)]
         public async Task<IActionResult> Generate([FromBody] TtsRequest request)
         {
             // 1. Kiểm tra dữ liệu đầu vào cơ bản
@@ -34,6 +37,8 @@ namespace WebAPI.Controllers
             {
                 return BadRequest(new { message = "Language không được rỗng.", audioUrl = (string?)null });
             }
+
+            if (!User.CanManagePoi(request.PoiId)) return Forbid();
 
             // 2. Kiểm tra POI có tồn tại trong DB không
             var poiExists = await _db.Pois.AnyAsync(p => p.Id == request.PoiId);

@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAPI.Authentication;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Data;
 using WebAPI.Models.Entities;
@@ -6,6 +8,7 @@ using WebAPI.Models.Entities;
 namespace WebAPI.Controllers;
 
 [ApiController]
+[Authorize(Roles = DashboardAuthentication.Admin)]
 [Route("api/[controller]")]
 public class UsageController : ControllerBase
 {
@@ -17,6 +20,7 @@ public class UsageController : ControllerBase
     }
 
     [HttpPost("events")]
+    [AllowAnonymous]
     public async Task<IActionResult> TrackEvent([FromBody] TrackEventRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.EventType))

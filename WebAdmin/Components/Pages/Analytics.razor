@@ -1,6 +1,6 @@
 @page "/analytics"
 @rendermode InteractiveServer
-@inject IHttpClientFactory HttpFactory
+@inject DashboardApiClient Api
 @inject UserSession Session
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -257,7 +257,7 @@
 
         try
         {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var active = await http.GetFromJsonAsync<ActiveDto>("/api/Analytics/active-users");
             var sum = await http.GetFromJsonAsync<SumDto>("/api/Analytics/summary");
 

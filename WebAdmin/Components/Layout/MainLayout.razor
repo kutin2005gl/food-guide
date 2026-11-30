@@ -1,5 +1,9 @@
 ﻿@inherits LayoutComponentBase
 
+@implements IDisposable
+@inject DashboardApiClient Api
+@inject NavigationManager Nav
+
 <div class="page">
     <div class="sidebar">
         <NavMenu />
@@ -7,6 +11,10 @@
 
     <main>
         <article class="content">
+            @if (accessDenied)
+            {
+                <div class="alert alert-warning" role="alert">Bạn không có quyền thực hiện thao tác này.</div>
+            }
             @Body
         </article>
     </main>
@@ -17,3 +25,31 @@
     <a href="." class="reload">Tải lại trang</a>
     <button type="button" class="dismiss" aria-label="Đóng thông báo">✕</button>
 </div>
+
+@code {
+    private bool accessDenied;
+
+    protected override void OnInitialized()
+    {
+        Api.AccessDenied += ShowAccessDenied;
+        Nav.LocationChanged += ClearAccessDenied;
+    }
+
+    private void ShowAccessDenied() => _ = InvokeAsync(() =>
+    {
+        accessDenied = true;
+        StateHasChanged();
+    });
+
+    private void ClearAccessDenied(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(() =>
+    {
+        accessDenied = false;
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        Api.AccessDenied -= ShowAccessDenied;
+        Nav.LocationChanged -= ClearAccessDenied;
+    }
+}

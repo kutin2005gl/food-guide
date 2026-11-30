@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Data;
@@ -98,6 +99,7 @@ public class PublicPoiController : ControllerBase
     }
 
     [HttpGet("{poiId:int}")]
+    [AllowAnonymous]
     public async Task<IActionResult> LandingPage(int poiId, [FromQuery] string? lang)
     {
         var currentLanguage = NormalizeLanguage(lang);

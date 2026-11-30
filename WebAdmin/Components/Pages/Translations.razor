@@ -1,6 +1,6 @@
 @page "/translations"
 @rendermode InteractiveServer
-@inject IHttpClientFactory HttpFactory
+@inject DashboardApiClient Api
 @inject UserSession Session
 @inject NavigationManager Nav
 
@@ -203,7 +203,7 @@
     {
         try
         {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var allPois = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi") ?? new();
             pois = Session.IsAdmin ? allPois : allPois.Where(p => p.Id == Session.PoiId).ToList();
             availableLanguages = await http.GetFromJsonAsync<List<SupportedLanguageDto>>("/api/Language") ?? new();
@@ -237,7 +237,7 @@
     {
         try
         {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             translations = await http.GetFromJsonAsync<List<TranslationDto>>($"/api/Translation/{selectedPoiId}") ?? new();
         }
         catch (Exception ex)
@@ -267,7 +267,7 @@
 
         try
         {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var response = await http.PostAsJsonAsync("/api/Translation", new
             {
                 PoiId = selectedPoiId,
@@ -313,7 +313,7 @@
     {
         try
         {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var response = await http.DeleteAsync($"/api/Translation/{id}");
 
             if (response.IsSuccessStatusCode)

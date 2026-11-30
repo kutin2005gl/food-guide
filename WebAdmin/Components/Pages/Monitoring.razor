@@ -1,6 +1,6 @@
 @page "/monitoring"
 @rendermode InteractiveServer
-@inject IHttpClientFactory HttpFactory
+@inject DashboardApiClient Api
 
 <PageTitle>Monitoring hệ thống</PageTitle>
 
@@ -212,7 +212,7 @@
 
         try
         {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var summaryTask = http.GetFromJsonAsync<MonitoringSummary>("/api/monitoring/summary");
             var weeklyTask = http.GetFromJsonAsync<MonitoringWeekly>("/api/monitoring/weekly");
 

@@ -1,6 +1,10 @@
+using System.Globalization;
+using System.Security.Claims;
 using BCrypt.Net;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using WebAPI.Authentication;
 using WebAPI.Data;
 using WebAPI.Models.Entities;
 
@@ -8,30 +12,23 @@ namespace WebAPI.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class AuthController : ControllerBase
+[Authorize(Roles = DashboardAuthentication.Admin)]
+public class AuthController(AppDbContext db, JwtTokens tokens) : ControllerBase
 {
-    private readonly AppDbContext _db;
-
-    public AuthController(AppDbContext db)
-    {
-        _db = db;
-    }
-
     [HttpPost("login")]
+    [AllowAnonymous]
     public async Task<IActionResult> Login([FromBody] LoginDto dto)
     {
-        var user = await _db.AdminUsers
+        var user = await db.AdminUsers.AsNoTracking()
             .FirstOrDefaultAsync(u => u.Username == dto.Username);
 
-        if (user == null)
-            return Unauthorized(new { message = "Tài khoản không tồn tại" });
+        if (user == null || !PasswordMatches(dto.Password, user.PasswordHash))
+            return Unauthorized(new { message = "Tên đăng nhập hoặc mật khẩu không đúng." });
 
         if (!user.IsActive)
             return Unauthorized(new { message = "Tài khoản đã bị khóa. Liên hệ Admin để mở khóa." });
 
-        var valid = BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash);
-        if (!valid)
-            return Unauthorized(new { message = "Mật khẩu không đúng" });
+        var (token, expiresAt) = tokens.Issue(user.Id);
 
         return Ok(new
         {
@@ -39,38 +36,50 @@ public class AuthController : ControllerBase
             user.Username,
             user.FullName,
             user.Role,
-            user.PoiId
+            user.PoiId,
+            token,
+            expiresAt
         });
     }
 
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterDto dto)
     {
-        var exists = await _db.AdminUsers
+        if (dto.Role is not (DashboardAuthentication.Admin or DashboardAuthentication.Staff))
+            return BadRequest(new { message = "Vai trò phải là Admin hoặc Staff." });
+
+        if (dto.Password.Length < 8)
+            return BadRequest(new { message = "Mật khẩu phải có ít nhất 8 ký tự." });
+
+        if (dto.Role == DashboardAuthentication.Staff && dto.PoiId is int poiId &&
+            !await db.Pois.AnyAsync(p => p.Id == poiId))
+            return BadRequest(new { message = "Không tìm thấy địa điểm được gán." });
+
+        var exists = await db.AdminUsers
             .AnyAsync(u => u.Username == dto.Username);
 
         if (exists)
             return BadRequest(new { message = "Tài khoản đã tồn tại" });
 
         var hash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
-        _db.AdminUsers.Add(new AdminUser
+        db.AdminUsers.Add(new AdminUser
         {
             Username = dto.Username,
             PasswordHash = hash,
             FullName = dto.FullName,
             Role = dto.Role,
             PoiId = dto.PoiId,
-            CreatedAt = new DateTime(2024, 1, 1)
+            CreatedAt = DateTime.UtcNow
         });
 
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
         return Ok(new { message = "Tạo tài khoản thành công" });
     }
 
     [HttpGet("users")]
     public async Task<IActionResult> GetUsers()
     {
-        var users = await _db.AdminUsers
+        var users = await db.AdminUsers
             .Select(u => new
             {
                 u.Id,
@@ -87,13 +96,28 @@ public class AuthController : ControllerBase
     [HttpPut("users/{id}/toggle")]
     public async Task<IActionResult> ToggleActive(int id)
     {
-        var user = await _db.AdminUsers.FindAsync(id);
+        if (User.FindFirstValue(ClaimTypes.NameIdentifier) == id.ToString(CultureInfo.InvariantCulture))
+            return BadRequest(new { message = "Bạn không thể khóa tài khoản của chính mình." });
+
+        var user = await db.AdminUsers.FindAsync(id);
         if (user == null) return NotFound();
 
         user.IsActive = !user.IsActive;
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
 
         return Ok(new { user.IsActive });
+    }
+
+    private static bool PasswordMatches(string password, string hash)
+    {
+        try
+        {
+            return BCrypt.Net.BCrypt.Verify(password, hash);
+        }
+        catch (Exception ex) when (ex is SaltParseException or ArgumentException or FormatException or IndexOutOfRangeException)
+        {
+            return false;
+        }
     }
 
     public record LoginDto(string Username, string Password);

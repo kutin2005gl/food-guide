@@ -1,6 +1,6 @@
 @page "/qr"
 @rendermode InteractiveServer
-@inject IHttpClientFactory HttpFactory
+@inject DashboardApiClient Api
 @inject UserSession Session
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -101,7 +101,7 @@
 @code {
     private List<PoiDto>? pois;
     private string? errorMessage;
-    private string apiBaseUrl = string.Empty;
+    private readonly Dictionary<int, string> qrImages = new();
     private string publicBaseUrl = string.Empty;
 
     // Công dụng: kiểm tra phiên đăng nhập và tải dữ liệu QR ban đầu.
@@ -122,19 +122,27 @@
         try
         {
             errorMessage = null;
-            var http = HttpFactory.CreateClient("WebAPI");
-            apiBaseUrl = http.BaseAddress!.AbsoluteUri.TrimEnd('/');
+            var http = Api.Client;
+            var apiBaseUrl = http.BaseAddress!.AbsoluteUri.TrimEnd('/');
 
             var settings = await http.GetFromJsonAsync<QrSettingsDto>("/api/Qr/settings");
             publicBaseUrl = string.IsNullOrWhiteSpace(settings?.PublicBaseUrl)
                 ? apiBaseUrl
                 : settings.PublicBaseUrl.TrimEnd('/');
 
-            var allPois = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi");
+            var allPois = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi") ?? [];
 
-            pois = Session.IsAdmin
+            var visiblePois = Session.IsAdmin
                 ? allPois
-                : allPois?.Where(p => p.Id == Session.PoiId).ToList();
+                : allPois.Where(p => p.Id == Session.PoiId).ToList();
+
+            foreach (var poi in visiblePois)
+            {
+                var image = await http.GetByteArrayAsync($"/api/Qr/{poi.Id}");
+                qrImages[poi.Id] = $"data:image/png;base64,{Convert.ToBase64String(image)}";
+            }
+
+            pois = visiblePois;
         }
         catch (Exception ex)
         {
@@ -143,8 +151,7 @@
         }
     }
 
-    // Công dụng: tạo URL ảnh QR PNG cho từng POI.
-    private string GetQrUrl(int poiId) => $"{apiBaseUrl}/api/Qr/{poiId}";
+    private string GetQrUrl(int poiId) => qrImages[poiId];
 
     // Công dụng: tạo URL landing page được nhúng vào QR.
     private string GetLandingUrl(int poiId) => $"{publicBaseUrl}/p/{poiId}";

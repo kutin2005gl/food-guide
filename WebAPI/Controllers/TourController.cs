@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAPI.Authentication;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Data;
 using WebAPI.Models.Entities;
@@ -6,6 +8,7 @@ using WebAPI.Models.Entities;
 namespace WebAPI.Controllers;
 
 [ApiController]
+[Authorize(Roles = DashboardAuthentication.Admin)]
 [Route("api/[controller]")]
 public class TourController : ControllerBase
 {
@@ -18,6 +21,7 @@ public class TourController : ControllerBase
 
     // Công dụng: lấy danh sách tour đang hoạt động kèm thứ tự POI để WebAdmin hiển thị.
     [HttpGet]
+    [AllowAnonymous]
     public async Task<IActionResult> GetAll()
     {
         var tours = await _db.Tours

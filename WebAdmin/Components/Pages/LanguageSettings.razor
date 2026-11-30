@@ -1,6 +1,6 @@
 @page "/languagesetting"
 @rendermode InteractiveServer
-@inject IHttpClientFactory HttpFactory
+@inject DashboardApiClient Api
 @inject UserSession Session
 @inject NavigationManager Nav
 
@@ -157,7 +157,7 @@
     private async Task LoadLanguages()
     {
         try {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             languages = await http.GetFromJsonAsync<List<SupportedLanguage>>("api/Language") ?? new();
         } catch (Exception ex) { errorMsg = $"Lỗi tải dữ liệu: {ex.Message}"; }
     }
@@ -173,7 +173,7 @@
         isProcessing = true;
         errorMsg = null;
         try {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var res = await http.PostAsJsonAsync("api/Language", newLang);
             if (res.IsSuccessStatusCode) {
                 newLang = new(); // Reset form
@@ -186,7 +186,7 @@
     private async Task DeleteLanguage(int id)
     {
         try {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var res = await http.DeleteAsync($"api/Language/{id}");
             if (res.IsSuccessStatusCode) {
                 await LoadLanguages();
