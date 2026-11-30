@@ -15,13 +15,6 @@ public class UsageTrackingService
 
     public Task TrackQrScanAsync(int poiId) => TrackEventAsync("qr_scan", poiId.ToString());
 
-    public async Task TrackQrMonitoringIncrementAsync(int poiId)
-    {
-        // Code mới: cộng dồn monitoring thêm 2 bằng cách ghi 2 event riêng, không reset dữ liệu cũ.
-        await TrackEventAsync("qr_monitoring_increment", poiId.ToString());
-        await TrackEventAsync("qr_monitoring_increment", poiId.ToString());
-    }
-
     private async Task TrackEventAsync(string eventType, string? eventValue)
     {
         try

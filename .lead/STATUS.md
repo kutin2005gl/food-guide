@@ -16,6 +16,8 @@ Cập nhật: 2026-12-01
 | 07 | 1.1–1.3 | JWT, role, register/seed, WebAdmin gửi token | Codex | gpt-6.2-sol (xhigh) | xong (report 07) | `codex/jwt-auth` |
 | 08 | docs | README: auth, user-secrets, test | agy | gemini-4-hydrogen-medium | xong (report 08) | `agy/readme-auth` |
 | 09 | env | Test app Android với API mới | Lead | – | xong (report 09) | `lead/android-api-test` |
+| 10 | 2.3 | Quét QR ghi thừa 2 event | Lead | – | xong (report 10) | `lead/qr-double-events` |
+| 12 | 2.4 | TTS thật phía server (Azure Speech) | Codex | gpt-6.2-sol (high) | đang làm, worktree `../wt-codex-tts` | `codex/server-tts` |
 
 ## Git workflow (owner yêu cầu)
 - Mỗi task một branch từ `develop`, PR vào `develop` trên `kutin2005gl/food-guide` (private, remote `foodguide`). Lead review rồi merge (`gh pr merge --merge`). Không push thẳng `develop`/`main`.

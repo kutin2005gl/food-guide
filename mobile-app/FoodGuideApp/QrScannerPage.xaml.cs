@@ -50,7 +50,6 @@ public partial class QrScannerPage : ContentPage
                 await DisplayAlert("Kết quả QR", $"Kết quả: {scanOutcome.Result}", "OK");
 
                 await _usageTrackingService.TrackQrScanAsync(poiId);
-                await _usageTrackingService.TrackQrMonitoringIncrementAsync(poiId);
                 await Shell.Current.GoToAsync("//pois");
                 await Shell.Current.Navigation.PushAsync(new PoiInfoPage());
             }
