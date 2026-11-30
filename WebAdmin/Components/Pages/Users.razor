@@ -1,6 +1,6 @@
 @page "/users"
 @rendermode InteractiveServer
-@inject IHttpClientFactory HttpFactory
+@inject DashboardApiClient Api
 @inject UserSession Session
 @inject NavigationManager Nav
 
@@ -146,6 +146,7 @@
                                             </td>
                                             <td class="text-center pe-4">
                                                 <button class="btn btn-sm @(user.IsActive ? "btn-outline-warning" : "btn-success") px-3 rounded-pill fw-bold"
+                                                        disabled="@(user.Username == Session.Username)"
                                                         @onclick="() => ToggleUser(user.Id)">
                                                     @if (user.IsActive) { <i class="bi bi-lock-fill"></i> @(" Khóa") }
                                                     else { <i class="bi bi-unlock-fill"></i> @(" Mở khóa") }
@@ -194,7 +195,7 @@
         }
 
         try {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             pois = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi");
             await LoadUsers();
         } catch { message = "❌ Không thể kết nối đến máy chủ!"; }
@@ -202,7 +203,7 @@
 
     private async Task LoadUsers()
     {
-        var http = HttpFactory.CreateClient("WebAPI");
+        var http = Api.Client;
         users = await http.GetFromJsonAsync<List<UserDto>>("/api/Auth/users");
     }
 
@@ -213,7 +214,7 @@
             return;
         }
 
-        var http = HttpFactory.CreateClient("WebAPI");
+        var http = Api.Client;
         var response = await http.PostAsJsonAsync("/api/Auth/register", new
         {
             form.Username,
@@ -228,13 +229,19 @@
             form = new RegisterForm();
             await LoadUsers();
         } else {
-            message = "❌ Lỗi: Tài khoản đã tồn tại hoặc dữ liệu không hợp lệ!";
+            // API trả về lý do cụ thể (trùng tên, mật khẩu quá ngắn, ...)
+            string? reason = null;
+            try { reason = (await response.Content.ReadFromJsonAsync<ErrorResult>())?.Message; }
+            catch (System.Text.Json.JsonException) { }
+            message = $"❌ Lỗi: {reason ?? "Dữ liệu không hợp lệ!"}";
         }
     }
 
+    private sealed record ErrorResult(string? Message);
+
     private async Task ToggleUser(int id)
     {
-        var http = HttpFactory.CreateClient("WebAPI");
+        var http = Api.Client;
         await http.PutAsJsonAsync($"/api/Auth/users/{id}/toggle", new { });
         await LoadUsers();
     }

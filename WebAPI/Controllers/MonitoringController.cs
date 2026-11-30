@@ -1,10 +1,13 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAPI.Authentication;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Data;
 
 namespace WebAPI.Controllers;
 
 [ApiController]
+[Authorize(Roles = DashboardAuthentication.Admin)]
 [Route("api/[controller]")]
 public class MonitoringController : ControllerBase
 {

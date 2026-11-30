@@ -1,6 +1,10 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.OpenApi.Models;
+using WebAPI.Authentication;
 using WebAPI.Data;
 using WebAPI.Services;
 
@@ -8,7 +12,17 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT"
+    });
+    options.OperationFilter<BearerOperationFilter>();
+});
+builder.Services.AddDashboardAuthentication();
 builder.Services.AddHttpClient();
 builder.Services.AddSingleton<TranslateService>();
 builder.Services.AddSingleton<IMultiUserAudioQueueService, MultiUserAudioQueueService>();
@@ -38,6 +52,10 @@ var app = builder.Build();
 
 // Validate the allowlist before starting database migrations.
 _ = app.Services.GetRequiredService<IOptions<CorsOptions>>().Value;
+if (app.Services.GetRequiredService<JwtTokens>().UsesTemporaryKey)
+{
+    app.Logger.LogWarning("Jwt:Key is missing. Using a temporary Development key. Tokens become invalid when the API restarts.");
+}
 
 // Tự động migrate và seed data khi khởi động
 using (var scope = app.Services.CreateScope())
@@ -45,12 +63,27 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
     SupportedLanguageSeeder.Seed(db);
+    await SeedAdmin.ApplyAsync(db, app.Configuration, app.Logger);
 }
 
 app.UseSwagger();
 app.UseSwaggerUI();
 app.UseStaticFiles();
 app.UseCors();
+app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    // Anonymous callers can omit credentials. If a caller supplies a bearer token, validate it.
+    if (context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null &&
+        context.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) &&
+        context.User.Identity?.IsAuthenticated != true)
+    {
+        await context.ChallengeAsync();
+        return;
+    }
+
+    await next(context);
+});
 app.UseAuthorization();
 app.MapControllers();
 app.Run();

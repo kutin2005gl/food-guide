@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAPI.Authentication;
 using WebAPI.Services;
 
 namespace WebAPI.Controllers;
@@ -20,6 +22,7 @@ public class AudioQueueController : ControllerBase
     // POST api/audioqueue/enqueue
     // Nhận yêu cầu audio từ user, thêm vào hàng đợi và chờ kết quả.
     [HttpPost("enqueue")]
+    [Authorize(Roles = DashboardAuthentication.PoiEditors)]
     public async Task<IActionResult> Enqueue(
         [FromBody] AudioQueueRequest body,
         CancellationToken cancellationToken)
@@ -29,6 +32,8 @@ public class AudioQueueController : ControllerBase
 
         if (body.PoiId <= 0)
             return BadRequest(new { message = "PoiId không hợp lệ." });
+
+        if (!User.CanManagePoi(body.PoiId)) return Forbid();
 
         var request = new MultiUserAudioRequest
         {
@@ -61,6 +66,7 @@ public class AudioQueueController : ControllerBase
 
     // GET api/audioqueue/status
     [HttpGet("status")]
+    [Authorize(Roles = DashboardAuthentication.Admin)]
     public IActionResult Status()
     {
         return Ok(new { pending = _audioQueue.PendingCount });

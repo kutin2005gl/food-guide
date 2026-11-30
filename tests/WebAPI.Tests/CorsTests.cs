@@ -50,10 +50,7 @@ public sealed class CorsTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task PreflightOmitsAllowOriginWhenAllowlistIsMissingOrEmpty(string settings)
     {
         using var configuredFactory = new ApiFactory(config =>
-        {
-            config.Sources.Clear();
-            config.AddJsonStream(new MemoryStream(Encoding.UTF8.GetBytes(settings)));
-        });
+            config.AddJsonStream(new MemoryStream(Encoding.UTF8.GetBytes(settings))), clearDefaultConfiguration: true);
         using var client = configuredFactory.CreateClient();
         using var response = await SendPreflightAsync(client, DefaultOrigin);
 

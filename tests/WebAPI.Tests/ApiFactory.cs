@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -7,6 +8,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using WebAPI.Data;
 
 namespace WebAPI.Tests;
@@ -15,6 +17,9 @@ public sealed class ApiFactory : WebApplicationFactory<AppDbContext>
 {
     private readonly SqliteConnection _database;
     private readonly Action<IConfigurationBuilder>? _configureAppConfiguration;
+    private readonly string _environment = "Testing";
+    private readonly bool _clearDefaultConfiguration;
+    private readonly string _jwtKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
     public ApiFactory()
     {
@@ -31,15 +36,39 @@ public sealed class ApiFactory : WebApplicationFactory<AppDbContext>
         _database.Open();
     }
 
-    internal ApiFactory(Action<IConfigurationBuilder> configureAppConfiguration) : this()
+    internal ApiFactory(Action<IConfigurationBuilder> configureAppConfiguration, string environment = "Testing",
+        bool clearDefaultConfiguration = false) : this()
     {
         _configureAppConfiguration = configureAppConfiguration;
+        _environment = environment;
+        _clearDefaultConfiguration = clearDefaultConfiguration;
     }
+
+    internal AppDbContext OpenDatabaseContext() => new(new DbContextOptionsBuilder<AppDbContext>()
+        .UseSqlite(_database.ConnectionString).Options);
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Testing");
-        builder.ConfigureAppConfiguration((_, configuration) => _configureAppConfiguration?.Invoke(configuration));
+        builder.UseEnvironment(_environment);
+        builder.ConfigureLogging(logging => logging.ClearProviders().AddConsole());
+        builder.ConfigureAppConfiguration((_, configuration) =>
+        {
+            if (_clearDefaultConfiguration)
+            {
+                configuration.Sources.Clear();
+            }
+
+            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Key"] = _jwtKey,
+                ["Jwt:Issuer"] = "FoodGuide.Tests",
+                ["Jwt:Audience"] = "FoodGuide.Tests.Client",
+                ["Jwt:LifetimeMinutes"] = "480",
+                ["SeedAdmin:Username"] = null,
+                ["SeedAdmin:Password"] = null
+            });
+            _configureAppConfiguration?.Invoke(configuration);
+        });
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();

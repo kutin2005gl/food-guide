@@ -74,18 +74,6 @@ namespace WebAPI.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("AdminUsers");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            FullName = "Quản trị viên",
-                            IsActive = true,
-                            PasswordHash = "$2a$11$rBnqmPnFjQFnXcJZCJRfUOZjHvBNOGKcMmJJKNJaGpGcBFQ9ABCDE",
-                            Role = "Admin",
-                            Username = "admin"
-                        });
                 });
 
             modelBuilder.Entity("WebAPI.Models.Entities.AnalyticsEvent", b =>

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using WebAdmin.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,10 +15,12 @@ builder.Services.AddRazorComponents()
 builder.Services.AddScoped<UserSession>();
 
 // Kết nối tới WebAPI
-builder.Services.AddHttpClient("WebAPI", client =>
-{
-    client.BaseAddress = apiBaseUrl;
-});
+builder.Services.AddHttpClient("WebAPI").RedactLoggedHeaders(["Authorization"]);
+builder.Services.AddScoped(services => new DashboardApiClient(
+    apiBaseUrl,
+    services.GetRequiredService<IHttpMessageHandlerFactory>(),
+    services.GetRequiredService<UserSession>(),
+    services.GetRequiredService<NavigationManager>()));
 
 var app = builder.Build();
 

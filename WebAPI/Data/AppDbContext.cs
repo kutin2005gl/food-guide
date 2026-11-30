@@ -33,18 +33,5 @@ public class AppDbContext : DbContext
             new Translation { Id = 5, PoiId = 3, Language = "vi", Text = "Chè Bà Ba phục vụ các loại chè truyền thống Nam Bộ được nấu theo công thức gia truyền." },
             new Translation { Id = 6, PoiId = 3, Language = "en", Text = "Che Ba Ba serves traditional Southern Vietnamese sweet desserts cooked with family recipes." }
         );
-
-        modelBuilder.Entity<AdminUser>().HasData(
-            new AdminUser
-            {
-                Id = 1,
-                Username = "admin",
-                // password: admin123 (đã hash bằng BCrypt)
-                PasswordHash = "$2a$11$rBnqmPnFjQFnXcJZCJRfUOZjHvBNOGKcMmJJKNJaGpGcBFQ9ABCDE",
-                FullName = "Quản trị viên",
-                Role = "Admin",
-                CreatedAt = new DateTime(2024, 1, 1)
-            }
-        );
     }
 }

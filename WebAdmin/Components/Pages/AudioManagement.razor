@@ -1,6 +1,6 @@
 @page "/audio"
 @rendermode InteractiveServer
-@inject IHttpClientFactory HttpFactory
+@inject DashboardApiClient Api
 @inject UserSession Session
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -138,7 +138,7 @@
     private async Task LoadPois()
     {
         try {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var allPois = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi");
             pois = Session.IsAdmin ? allPois : allPois?.Where(p => p.Id == Session.PoiId).ToList();
         } catch { isError = true; message = "Không thể kết nối API."; }
@@ -155,7 +155,7 @@
     private async Task LoadTranslations()
     {
         try {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             translations = await http.GetFromJsonAsync<List<TranslationDto>>($"/api/Translation/{selectedPoiId}");
         } catch { isError = true; message = "Lỗi tải bản dịch."; }
     }
@@ -174,7 +174,7 @@
     {
         isGenerating = true; generatingLang = t.Language;
         try {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var response = await http.PostAsJsonAsync("/api/Tts/generate", new { PoiId = selectedPoiId, Text = t.Text, Language = t.Language });
             if (response.IsSuccessStatusCode) {
                 updatedLanguages.Add(t.Language);

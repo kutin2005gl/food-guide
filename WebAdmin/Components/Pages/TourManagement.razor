@@ -1,6 +1,6 @@
 @page "/tours"
 @rendermode InteractiveServer
-@inject IHttpClientFactory HttpFactory
+@inject DashboardApiClient Api
 @inject UserSession Session
 @inject NavigationManager Nav
 
@@ -262,7 +262,7 @@
     {
         try
         {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             allPois = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi") ?? new();
             await LoadTours();
         }
@@ -275,7 +275,7 @@
     // Công dụng: tải lại danh sách tour đang hoạt động.
     private async Task LoadTours()
     {
-        var http = HttpFactory.CreateClient("WebAPI");
+        var http = Api.Client;
         tours = await http.GetFromJsonAsync<List<TourDto>>("/api/Tour") ?? new();
     }
 
@@ -359,7 +359,7 @@
                 PoiIds = selectedPoiIds
             };
 
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var isCreate = editingTourId == 0;
             var response = isCreate
                 ? await http.PostAsJsonAsync("/api/Tour", payload)
@@ -391,7 +391,7 @@
     {
         try
         {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var response = await http.DeleteAsync($"/api/Tour/{id}");
 
             if (response.IsSuccessStatusCode)

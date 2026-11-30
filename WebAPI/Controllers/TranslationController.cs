@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAPI.Authentication;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Data;
 using WebAPI.Models.Entities;
@@ -22,6 +24,7 @@ public class TranslationController : ControllerBase
     }
 
     [HttpGet("{poiId}")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetByPoi(int poiId)
     {
         var translations = await _db.Translations
@@ -41,6 +44,7 @@ public class TranslationController : ControllerBase
     }
 
     [HttpGet("stats")]
+    [Authorize(Roles = DashboardAuthentication.Admin)]
     public async Task<IActionResult> GetStats()
     {
         // 1. Lấy tất cả bản dịch ra memory trước
@@ -68,8 +72,11 @@ public class TranslationController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = DashboardAuthentication.PoiEditors)]
     public async Task<IActionResult> Save([FromBody] TranslationDto dto)
     {
+        if (!User.CanManagePoi(dto.PoiId)) return Forbid();
+
         // 1. Lưu bản dịch gốc (ngôn ngữ mà người dùng vừa nhập)
         await SaveSingle(dto.PoiId, dto.Language, dto.Text);
         await _db.SaveChangesAsync();
@@ -100,10 +107,12 @@ public class TranslationController : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Roles = DashboardAuthentication.PoiEditors)]
     public async Task<IActionResult> Delete(int id)
     {
         var t = await _db.Translations.FindAsync(id);
         if (t == null) return NotFound();
+        if (!User.CanManagePoi(t.PoiId)) return Forbid();
         _db.Translations.Remove(t);
         await _db.SaveChangesAsync();
         return Ok();
