@@ -7,94 +7,86 @@
 <PageTitle>Quản lý POI</PageTitle>
 
 <div class="cms-page">
-    <section class="cms-hero">
+    <header class="page-header">
         <div>
-            <span class="eyebrow">FoodGuide CMS</span>
-            <h1>Quản lý điểm tham quan</h1>
-            <p>Thêm, sửa, xóa POI và cập nhật vị trí GPS, bán kính geofence, hình ảnh để app mobile hiển thị đúng nội dung.</p>
+            <h1>Điểm tham quan</h1>
+            @if (pois == null)
+            {
+                <p>Địa điểm, vị trí GPS, bán kính geofence và hình ảnh hiển thị trong app.</p>
+            }
+            else
+            {
+                <p>@pois.Count POI · @pois.Count(p => !string.IsNullOrWhiteSpace(p.ImageUrl)) có hình ảnh · bán kính trung bình @AverageRadiusText</p>
+            }
         </div>
         @if (Session.IsAdmin)
         {
-            <button class="btn btn-primary btn-lg" @onclick="ShowAddForm">
-                <i class="bi bi-plus-circle"></i>
-                Thêm POI
-            </button>
+            <span class="d-grid" onclick="fgFocusWhenReady('poi-name')">
+                <button type="button" class="btn btn-primary" @onclick="ShowAddForm">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    Thêm POI
+                </button>
+            </span>
         }
-    </section>
+    </header>
 
-    <section class="metric-grid compact">
-        <div class="metric-card accent-blue">
-            <i class="bi bi-geo-alt"></i>
-            <span>Tổng POI</span>
-            <strong>@(pois?.Count ?? 0)</strong>
-        </div>
-        <div class="metric-card accent-green">
-            <i class="bi bi-image"></i>
-            <span>Có hình ảnh</span>
-            <strong>@(pois?.Count(p => !string.IsNullOrWhiteSpace(p.ImageUrl)) ?? 0)</strong>
-        </div>
-        <div class="metric-card accent-orange">
-            <i class="bi bi-broadcast-pin"></i>
-            <span>Bán kính TB</span>
-            <strong>@AverageRadiusText</strong>
-        </div>
-    </section>
-
-    @if (!string.IsNullOrWhiteSpace(message))
+    @if (!string.IsNullOrWhiteSpace(message) && !(isError && pois == null && !showForm))
     {
-        <div class="alert @(isError ? "alert-danger" : "alert-success") border-0 shadow-sm d-flex align-items-center justify-content-between">
-            <span><i class="bi @(isError ? "bi-exclamation-triangle" : "bi-check-circle")"></i>@message</span>
-            <button type="button" class="btn-close" @onclick="ClearMessage"></button>
+        <div class="alert @(isError ? "alert-danger" : "alert-success") d-flex align-items-center justify-content-between gap-3" role="@(isError ? "alert" : "status")">
+            <span><i class="bi @(isError ? "bi-exclamation-triangle" : "bi-check-circle")" aria-hidden="true"></i>@message</span>
+            <button type="button" class="btn-close" aria-label="Đóng thông báo" @onclick="ClearMessage"></button>
         </div>
     }
 
     @if (showForm)
     {
-        <section class="cms-panel form-panel">
+        <section class="cms-panel" aria-labelledby="poi-form-title">
             <div class="panel-heading">
                 <div>
-                    <h2>@(editingId == 0 ? "Tạo POI mới" : "Cập nhật POI")</h2>
-                    <p>Nhập thông tin đủ ngắn gọn để dễ demo, nhưng vẫn có tọa độ và bán kính cho GPS/geofence.</p>
+                    <h2 id="poi-form-title">@(editingId == 0 ? "Tạo POI mới" : "Cập nhật POI")</h2>
+                    <p>Tên, mô tả, vị trí GPS và bán kính kích hoạt.</p>
                 </div>
-                <button class="btn btn-light" @onclick="HideForm">
-                    <i class="bi bi-x-lg"></i>
+                <button type="button" class="btn btn-light btn-icon" aria-label="Đóng biểu mẫu" @onclick="HideForm">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
                 </button>
             </div>
 
             <div class="row g-3">
-                <div class="col-lg-7">
-                    <label class="form-label">Tên địa điểm</label>
-                    <input class="form-control form-control-lg" @bind="form.Name" placeholder="Ví dụ: Phở Bà Dậu" />
+                <div class="col-lg-8">
+                    <label class="form-label" for="poi-name">Tên địa điểm</label>
+                    <input id="poi-name" class="form-control" @bind="form.Name" placeholder="Ví dụ: Phở Bà Dậu" />
                 </div>
-                <div class="col-lg-5">
-                    <label class="form-label">Bán kính kích hoạt (m)</label>
-                    <input class="form-control form-control-lg" type="number" min="1" step="1" @bind="form.RadiusMeters" />
+                <div class="col-lg-4">
+                    <label class="form-label" for="poi-radius">Bán kính kích hoạt (m)</label>
+                    <input id="poi-radius" class="form-control" type="number" min="1" step="1" inputmode="numeric" @bind="form.RadiusMeters" />
                 </div>
                 <div class="col-12">
-                    <label class="form-label">Mô tả ngắn</label>
-                    <textarea class="form-control" rows="3" @bind="form.Description" placeholder="Mô tả nội dung thuyết minh chính của POI"></textarea>
+                    <label class="form-label" for="poi-description">Mô tả ngắn</label>
+                    <textarea id="poi-description" class="form-control" rows="4" @bind="form.Description" placeholder="Mô tả nội dung thuyết minh chính của POI"></textarea>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label">Vĩ độ</label>
-                    <input class="form-control" type="number" step="0.000001" @bind="form.Latitude" />
+                    <label class="form-label" for="poi-latitude">Vĩ độ</label>
+                    <input id="poi-latitude" class="form-control" type="number" step="0.000001" aria-describedby="poi-latitude-hint" @bind="form.Latitude" />
+                    <p id="poi-latitude-hint" class="form-hint">Từ -90 đến 90, ví dụ 10.776900</p>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label">Kinh độ</label>
-                    <input class="form-control" type="number" step="0.000001" @bind="form.Longitude" />
+                    <label class="form-label" for="poi-longitude">Kinh độ</label>
+                    <input id="poi-longitude" class="form-control" type="number" step="0.000001" aria-describedby="poi-longitude-hint" @bind="form.Longitude" />
+                    <p id="poi-longitude-hint" class="form-hint">Từ -180 đến 180, ví dụ 106.700900</p>
                 </div>
             </div>
 
             <div class="form-actions">
-                <button class="btn btn-outline-secondary" @onclick="HideForm">Hủy</button>
-                <button class="btn btn-success" @onclick="SavePoi" disabled="@isSaving">
+                <button type="button" class="btn btn-outline-secondary" @onclick="HideForm">Hủy</button>
+                <button type="button" class="btn btn-primary" @onclick="SavePoi" disabled="@isSaving">
                     @if (isSaving)
                     {
-                        <span class="spinner-border spinner-border-sm"></span>
-                        <span>Đang lưu</span>
+                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                        <span>Đang lưu…</span>
                     }
                     else
                     {
-                        <i class="bi bi-save"></i>
+                        <i class="bi bi-check-lg" aria-hidden="true"></i>
                         <span>Lưu POI</span>
                     }
                 </button>
@@ -102,64 +94,78 @@
         </section>
     }
 
-    <section class="cms-panel">
+    <p class="visually-hidden" role="status">@(pois == null && !isError && !showForm ? "Đang tải danh sách POI…" : "")</p>
+
+    <section class="cms-panel" aria-labelledby="poi-list-title">
         <div class="panel-heading toolbar-heading">
-            <div>
-                <h2>Danh sách POI</h2>
-                <p>Quản lý các địa điểm đang hoạt động trong hệ thống.</p>
-            </div>
+            <h2 id="poi-list-title">Danh sách POI</h2>
             <div class="search-box">
-                <i class="bi bi-search"></i>
-                <input class="form-control" placeholder="Tìm theo tên hoặc mô tả" @bind="searchTerm" @bind:event="oninput" />
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" class="form-control" aria-label="Tìm theo tên hoặc mô tả" placeholder="Tìm theo tên hoặc mô tả" @bind="searchTerm" @bind:event="oninput" />
             </div>
         </div>
 
-        @if (pois == null)
+        @if (pois == null && (isError || showForm))
+        {
+            <div class="empty-state error-state" role="alert">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <h3>Không tải được danh sách POI</h3>
+                <p>Kiểm tra WebAPI đang chạy rồi thử lại.</p>
+                @if (isError)
+                {
+                    <p class="small">@message</p>
+                }
+                <button type="button" class="btn btn-primary" @onclick="async () => { ClearMessage(); await LoadPois(); }">
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                    Thử lại
+                </button>
+            </div>
+        }
+        else if (pois == null)
+        {
+            <p class="loading-label" aria-hidden="true">
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                Đang tải danh sách POI…
+            </p>
+            @for (var i = 0; i < 4; i++)
+            {
+                <div class="skeleton-row" aria-hidden="true"><span></span><span></span><span></span></div>
+            }
+        }
+        else if (!pois.Any())
         {
             <div class="empty-state">
-                <div class="spinner-border text-primary" role="status"></div>
-                <p>Đang tải danh sách POI...</p>
+                <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                <h3>Chưa có POI nào</h3>
+                <p>@(Session.IsAdmin ? "Bấm “Thêm POI” để tạo địa điểm đầu tiên." : "Chưa có POI nào được gán cho tài khoản của bạn. Hãy liên hệ quản trị viên.")</p>
             </div>
         }
         else if (!FilteredPois.Any())
         {
             <div class="empty-state">
-                <i class="bi bi-map"></i>
-                <h3>Chưa có POI phù hợp</h3>
-                <p>Thử đổi từ khóa tìm kiếm hoặc thêm POI mới.</p>
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <h3>Không tìm thấy POI phù hợp</h3>
+                <p>Không có địa điểm nào khớp với “@searchTerm”.</p>
+                <button type="button" class="btn btn-outline-secondary" @onclick='() => searchTerm = ""'>Xóa tìm kiếm</button>
             </div>
         }
         else
         {
-            <div class="table-responsive">
-                <table class="table cms-table align-middle">
-                    <thead>
-                        <tr>
-                            <th>Địa điểm</th>
-                            <th>Tọa độ</th>
-                            <th>Geofence</th>
-                            <th>Hình ảnh</th>
-                            <th class="text-end">Thao tác</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var poi in FilteredPois)
-                        {
-                            <tr>
-                                <td>
-                                    <div class="item-title">@poi.Name</div>
-                                    <div class="item-subtitle">@poi.Description</div>
-                                </td>
-                                <td>
-                                    <div class="code-stack">
-                                        <code>@poi.Latitude.ToString("0.000000")</code>
-                                        <code>@poi.Longitude.ToString("0.000000")</code>
-                                    </div>
-                                </td>
-                                <td>
-                                    <span class="status-pill info">@poi.RadiusMeters.ToString("0") m</span>
-                                </td>
-                                <td>
+            <table class="table cms-table poi-table align-middle" role="table">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th role="columnheader">Địa điểm</th>
+                        <th role="columnheader">Tọa độ</th>
+                        <th role="columnheader">Bán kính</th>
+                        <th role="columnheader" class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody role="rowgroup">
+                    @foreach (var poi in FilteredPois)
+                    {
+                        <tr role="row" @key="poi.Id">
+                            <td role="cell" class="col-place">
+                                <div class="poi-cell">
                                     <div class="poi-thumb">
                                         @if (!string.IsNullOrWhiteSpace(poi.ImageUrl))
                                         {
@@ -167,41 +173,66 @@
                                         }
                                         else
                                         {
-                                            <i class="bi bi-image"></i>
+                                            <i class="bi bi-image" role="img" aria-label="Chưa có hình ảnh"></i>
                                         }
-
-                                        @if (CanManagePoi(poi))
+                                    </div>
+                                    <div class="poi-text">
+                                        <div class="item-title">@poi.Name</div>
+                                        @if (poi.Description?.Length > 90)
                                         {
-                                            <label for="@($"file-{poi.Id}")" class="thumb-upload" title="Cập nhật ảnh">
-                                                <i class="bi bi-camera"></i>
+                                            <details class="item-more">
+                                                <summary><span class="item-subtitle">@poi.Description</span></summary>
+                                            </details>
+                                        }
+                                        else
+                                        {
+                                            <div class="item-subtitle">@poi.Description</div>
+                                        }
+                                    </div>
+                                </div>
+                            </td>
+                            <td role="cell" class="col-coords">
+                                <div class="code-stack">
+                                    <span><span class="cell-label">Vĩ độ</span><code>@poi.Latitude.ToString("0.000000")</code></span>
+                                    <span><span class="cell-label">Kinh độ</span><code>@poi.Longitude.ToString("0.000000")</code></span>
+                                </div>
+                            </td>
+                            <td role="cell" class="col-radius">
+                                <span class="cell-label">Bán kính</span><span class="status-pill">@poi.RadiusMeters.ToString("0") m</span>
+                            </td>
+                            <td role="cell" class="col-actions">
+                                <div class="action-row poi-actions">
+                                    @if (CanManagePoi(poi))
+                                    {
+                                        <span class="upload">
+                                            <InputFile id="@($"file-{poi.Id}")" class="visually-hidden" OnChange="e => UploadImage(e, poi.Id)" accept="image/*" />
+                                            <label for="@($"file-{poi.Id}")" class="btn btn-outline-secondary btn-sm">
+                                                <i class="bi bi-camera" aria-hidden="true"></i>
+                                                Đổi ảnh<span class="visually-hidden"> của @poi.Name</span>
                                             </label>
-                                            <InputFile id="@($"file-{poi.Id}")" OnChange="e => UploadImage(e, poi.Id)" accept="image/*" class="d-none" />
-                                        }
-                                    </div>
-                                </td>
-                                <td class="text-end">
-                                    <div class="action-row justify-content-end">
-                                        @if (CanManagePoi(poi))
-                                        {
-                                            <button class="btn btn-outline-primary btn-sm" @onclick="() => EditPoi(poi)">
-                                                <i class="bi bi-pencil"></i>
-                                                Sửa
+                                        </span>
+                                        <span onclick="fgFocusWhenReady('poi-name')">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => EditPoi(poi)">
+                                                <i class="bi bi-pencil" aria-hidden="true"></i>
+                                                Sửa<span class="visually-hidden"> @poi.Name</span>
                                             </button>
-                                        }
-                                        @if (Session.IsAdmin)
-                                        {
-                                            <button class="btn btn-outline-danger btn-sm" @onclick="() => DeletePoi(poi.Id)">
-                                                <i class="bi bi-trash"></i>
-                                                Xóa
+                                        </span>
+                                    }
+                                    @if (Session.IsAdmin)
+                                    {
+                                        <span>
+                                            <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => DeletePoi(poi.Id)">
+                                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                                Xóa<span class="visually-hidden"> @poi.Name</span>
                                             </button>
-                                        }
-                                    </div>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
+                                        </span>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
         }
     </section>
 </div>

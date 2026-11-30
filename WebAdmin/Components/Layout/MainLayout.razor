@@ -6,19 +6,14 @@
     </div>
 
     <main>
-        <div class="top-row px-4">
-            <span class="top-row-title">Bảng điều khiển FoodGuide</span>
-            <span class="top-row-status">WebAdmin</span>
-        </div>
-
-        <article class="content px-4">
+        <article class="content">
             @Body
         </article>
     </main>
 </div>
 
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+<div id="blazor-error-ui" data-nosnippet role="alert">
+    Đã xảy ra lỗi không mong muốn.
+    <a href="." class="reload">Tải lại trang</a>
+    <button type="button" class="dismiss" aria-label="Đóng thông báo">✕</button>
 </div>
