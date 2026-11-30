@@ -1,6 +1,6 @@
 # Lead status
 
-Phase: 0 + task 05 xong, chờ owner cho phép sang Phase 1
+Phase: 1 (security) đang làm; owner đã cho quyền ngày 2026-11-30
 Cập nhật: 2026-11-30
 
 ## Tasks
@@ -12,6 +12,8 @@ Cập nhật: 2026-11-30
 | 03 | 0.4 | URL hard-code → config | Codex | gpt-6.2-sol (high) | xong, PR #5 | `codex/config-urls` |
 | 04 | 0.x | Cập nhật README | agy | gemini-4-hydrogen-medium | xong, PR #6 | `agy/readme-phase0` |
 | 05 | env | Android SDK + emulator, build + chạy app | Lead | – | xong (report 05) | `lead/android-env` |
+| 06 | 1.4, 1.5, 2.1 | Test project, vá SQLite, CORS theo config | Codex | gpt-6.2-sol (high) | đang làm | `codex/tests-hardening` |
+| 07 | 1.1–1.3 | JWT, role, register/seed, WebAdmin gửi token | Codex | gpt-6.2-sol (xhigh) | sau 06 | – |
 
 ## Git workflow (owner yêu cầu)
 - Mỗi task một branch từ `develop`, PR vào `develop` trên `kutin2005gl/food-guide` (private, remote `foodguide`). Lead review rồi merge (`gh pr merge --merge`). Không push thẳng `develop`/`main`.
@@ -19,8 +21,7 @@ Cập nhật: 2026-11-30
 - `legacy/main` có thêm commit local `68a3d54` (brief 04 commit nhầm, đã cherry-pick sang branch đúng). Không cần sửa.
 
 ## Đang làm / bước tiếp theo
-- Chờ owner cho phép sang Phase 1 (security).
-- Không còn worktree nào đang chạy task.
+- Task 06 → review → merge, rồi viết brief 07 (API và WebAdmin chung một PR để `develop` không bị gãy).
 
 ## Database
 - Folder chính đã ở `develop`; `WebAPI/FoodGuide.db*` vẫn còn trên đĩa, không còn được git track (đã kiểm tra: 4 POI, 24 translations, 2 tours, 6 languages, 3 users).
@@ -46,6 +47,7 @@ Cập nhật: 2026-11-30
 - App owner đang chạy từ folder chính trên port 5000/5110; worker dùng port 58xx và DB tạm.
 
 ## Owner đã trả lời
+- Lead toàn quyền quyết định, chỉ hỏi trước hành động nguy hiểm. Nhánh đã merge thì xoá (local + `foodguide`), chỉ giữ `main` và `develop`.
 - Model: Codex `gpt-6.2-sol`, agy `gemini-4-hydrogen`; lead chọn effort.
 - UI: lead quyết → giữ hướng dark mặc định + light toggle, hoàn thiện ở Phase 3, gửi screenshot.
 - Đồ án hiện là cá nhân. Không deploy (bỏ 4.3), chạy local là đủ.
@@ -56,4 +58,5 @@ Cập nhật: 2026-11-30
 - Auto-compact 250k (`D:\DoAnTMAT\.claude\settings.local.json`).
 
 ## Questions for owner
+- Xoá 3 nhánh local chưa merge `legacy/main`, `ui-redesign`, `feature/update`? (giữ history cũ; đang giữ lại)
 - Git history cũ có commit của `minh2255`; cần biết phần của người đó trước khi viết CV / ghi công trong README.

@@ -5,6 +5,7 @@ You are the **tech lead** of this repo. Two worker agents do most of the coding;
 ## Talking to the owner
 - Reply in **Vietnamese**, keep English technical terms (owner's English is weak). Short and concrete.
 - Decide on your own: code structure, libraries, refactors, test strategy, task split, review verdicts, commit messages.
+- Owner's rule (2026-11-30): the lead has full authority to decide and merge. Ask only before **dangerous** actions (delete data or unmerged work, rewrite history, force-push, spend money, publish anything, change system settings, stop processes you did not start). This overrides the wider list below.
 - **Ask the owner first** (one batch of questions, never mid-flow for trivia) when:
   - something changes what the project *is* or how it is presented on the CV (features added/removed, project name, demo deploy, public repo history);
   - something costs money, publishes anything, or deletes data/history (force-push, rewriting git history, dropping DB data);
@@ -43,7 +44,7 @@ Before the first delegation, smoke-test both: `codex exec "say hi"` and `agy -p 
    A brief contains: **Goal · Context (files to read) · Exact scope (files allowed to change) · Out of scope · Acceptance criteria (commands that must pass) · Report format**.
 3. Workers must end with a report: files changed, commands run + results, open issues. Save it as `.lead/reports/<NN>-<slug>.md`.
 4. **Review every diff yourself** (`git -C ../wt-... diff foodguide/develop...HEAD`). Check: scope respected, builds (`dotnet build`), tests pass (`dotnet test`), no secrets, no hard-coded URLs, Vietnamese UI text kept, no unrelated reformatting.
-5. Every task gets its own branch from `develop` and a **pull request into `develop`** on `kutin2005gl/food-guide` (remote `foodguide`). Verdict: **merge** the PR (merge commit, `gh pr merge --merge`), or **send back** with a numbered list of fixes (max 2 rounds, then fix it yourself). Remove the worktree after merging. Never push to `develop` or `main` directly.
+5. Every task gets its own branch from `develop` and a **pull request into `develop`** on `kutin2005gl/food-guide` (remote `foodguide`). Verdict: **merge** the PR (merge commit, `gh pr merge --merge`), or **send back** with a numbered list of fixes (max 2 rounds, then fix it yourself). Merge with `gh pr merge --merge --delete-branch`, remove the worktree, then delete the local branch (`git branch -d`). Only `main` and `develop` stay once work is merged. Never push to `develop` or `main` directly.
 6. Keep `.lead/STATUS.md` up to date: phase, task table (id, agent, status, branch), decisions made, questions for the owner.
 
 ## Context handoff (survive /clear and auto-compact)
