@@ -2,98 +2,89 @@
 @inject WebAdmin.Services.UserSession Session
 @inject NavigationManager Nav
 
-<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">🍜 Thuyết Minh Ẩm Thực</a>
-    </div>
+<div class="brand-row">
+    <a class="brand" href="">Thuyết Minh Ẩm Thực</a>
+    <button type="button" class="theme-toggle" onclick="fgToggleTheme()" title="Đổi giao diện sáng/tối" aria-label="Đổi giao diện sáng/tối">
+        <i class="bi bi-circle-half" aria-hidden="true"></i>
+    </button>
 </div>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler"/>
+<input type="checkbox" title="Mở menu" aria-label="Mở menu" class="navbar-toggler"/>
 
 <div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="nav flex-column">
+    <nav class="nav flex-column" aria-label="Menu chính">
 
         @if (Session.IsLoggedIn)
         {
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="pois">
-                    <span class="bi bi-map" aria-hidden="true"></span> Quản lý POI
-                </NavLink>
-            </div>
+        <div class="nav-item">
+            <NavLink class="nav-link" href="pois">
+                <i class="bi bi-geo-alt" aria-hidden="true"></i> Quản lý POI
+            </NavLink>
+        </div>
+        <div class="nav-item">
+            <NavLink class="nav-link" href="translations">
+                <i class="bi bi-chat-square-text" aria-hidden="true"></i> Nội dung thuyết minh
+            </NavLink>
+        </div>
+        <div class="nav-item">
+            <NavLink class="nav-link" href="audio">
+                <i class="bi bi-volume-up" aria-hidden="true"></i> Quản lý Audio
+            </NavLink>
+        </div>
+        @if (Session.IsAdmin)
+        {
+        <div class="nav-item">
+            <NavLink class="nav-link" href="languagesetting">
+                <i class="bi bi-translate" aria-hidden="true"></i> Quản lý Ngôn ngữ
+            </NavLink>
+        </div>
+        }
+        <div class="nav-item">
+            <NavLink class="nav-link" href="tours">
+                <i class="bi bi-signpost-2" aria-hidden="true"></i> Quản lý Tour
+            </NavLink>
+        </div>
+        @if (Session.IsAdmin)
+        {
+        <div class="nav-item">
+            <NavLink class="nav-link" href="users">
+                <i class="bi bi-people" aria-hidden="true"></i> Quản lý Tài khoản
+            </NavLink>
+        </div>
+        }
+        <div class="nav-item">
+            <NavLink class="nav-link" href="qr">
+                <i class="bi bi-qr-code" aria-hidden="true"></i> QR
+            </NavLink>
+        </div>
+        @if (Session.IsAdmin)
+        {
+        <div class="nav-item">
+            <NavLink class="nav-link" href="analytics">
+                <i class="bi bi-bar-chart" aria-hidden="true"></i> Thống kê
+            </NavLink>
+        </div>
+        <div class="nav-item">
+            <NavLink class="nav-link" href="monitoring">
+                <i class="bi bi-activity" aria-hidden="true"></i> Giám sát
+            </NavLink>
+        </div>
+        }
 
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="translations">
-                    <span class="bi bi-chat-text" aria-hidden="true"></span> Nội dung thuyết minh
-                </NavLink>
-            </div>
-
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="audio">
-                    <span class="bi bi-music-note" aria-hidden="true"></span> Quản lý Audio
-                </NavLink>
-            </div>
-            @if (Session.IsAdmin)
-            {
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="languagesetting">
-                        <span class="bi bi-gear-fill-nav-menu" aria-hidden="true"></span> Quản lý Ngôn ngữ
-                    </NavLink>
-                </div>
-            }
-
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="tours">
-                    <span class="bi bi-map" aria-hidden="true"></span> Quản lý Tour
-                </NavLink>
-            </div>
-
-            @if (Session.IsAdmin)
-            {
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="users">
-                        <span class="bi bi-people" aria-hidden="true"></span> Quản lý User
-                    </NavLink>
-                </div>
-            }
-
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="qr">
-                    <span class="bi bi-qr-code" aria-hidden="true"></span> QR
-                </NavLink>
-            </div>
-
-            @if (Session.IsAdmin)
-            {
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="analytics">
-                        <span class="bi bi-bar-chart"></span> Analytics
-                    </NavLink>
-                </div>
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="monitoring">
-                        <span class="bi bi-activity" aria-hidden="true"></span> Monitoring
-                    </NavLink>
-                </div>
-            }
-
-            <div class="nav-item px-3 mt-auto mb-3">
-                <button class="btn logout-btn w-100 d-flex align-items-center justify-content-between py-2 shadow-sm" @onclick="Logout">
-                    <div class="text-start">
-                        <small class="d-block text-white-50" style="font-size: 0.7rem;">ĐANG ĐĂNG NHẬP</small>
-                        <span class="fw-bold text-white">@Session.FullName</span>
-                    </div>
-                    <i class="bi bi-box-arrow-right fs-5 text-warning"></i>
+            <div class="nav-item account mt-auto">
+                <span class="account-name">Đang đăng nhập<strong>@Session.FullName</strong></span>
+                <button type="button" class="btn btn-outline-secondary logout-btn" @onclick="Logout">
+                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Đăng xuất
                 </button>
             </div>
         }
         else
         {
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="login">
-                    <span class="bi bi-person" aria-hidden="true"></span> Đăng nhập
-                </NavLink>
-            </div>
+        <div class="nav-item">
+            <NavLink class="nav-link" href="login">
+                <i class="bi bi-person" aria-hidden="true"></i> Đăng nhập
+            </NavLink>
+        </div>
         }
 
     </nav>
