@@ -1,6 +1,6 @@
 # Lead status
 
-Phase: 1 (security) code xong; còn README (08) và test Android (09)
+Phase: 1 (security) xong; còn test Android (09)
 Cập nhật: 2026-11-30
 
 ## Tasks
@@ -14,8 +14,8 @@ Cập nhật: 2026-11-30
 | 05 | env | Android SDK + emulator, build + chạy app | Lead | – | xong (report 05) | `lead/android-env` |
 | 06 | 1.4, 1.5, 2.1 | Test project, vá SQLite, CORS theo config | Codex | gpt-6.2-sol (high) | xong (report 06) | `codex/tests-hardening` |
 | 07 | 1.1–1.3 | JWT, role, register/seed, WebAdmin gửi token | Codex | gpt-6.2-sol (xhigh) | xong (report 07) | `codex/jwt-auth` |
-| 08 | docs | README: auth, user-secrets, test | agy | gemini-4-hydrogen-medium | tiếp theo | – |
-| 09 | env | Test app Android với API mới | Lead | – | sau 08 | – |
+| 08 | docs | README: auth, user-secrets, test | agy | gemini-4-hydrogen-medium | xong (report 08) | `agy/readme-auth` |
+| 09 | env | Test app Android với API mới | Lead | – | tiếp theo | – |
 
 ## Git workflow (owner yêu cầu)
 - Mỗi task một branch từ `develop`, PR vào `develop` trên `kutin2005gl/food-guide` (private, remote `foodguide`). Lead review rồi merge (`gh pr merge --merge`). Không push thẳng `develop`/`main`.
@@ -23,7 +23,8 @@ Cập nhật: 2026-11-30
 - Dọn folder 2026-11-30: đã xoá các bản copy cũ và nhánh cũ; bản lưu ở `D:\DoAnTMAT\tham-khao` (xem `DOC-TRUOC.md`).
 
 ## Đang làm / bước tiếp theo
-- Task 08 (agy, README), rồi task 09 (Android). Sau đó Phase 2.
+- Task 09 (test Android với API mới, API tạm port 58xx hoặc đổi `ApiBaseUrl` khi build). Sau đó Phase 2.
+- Folder `../wt-codex-auth` còn sót (không còn là worktree); chờ owner xoá tay.
 
 ## Đăng nhập dev (từ task 07)
 - Database mới: đặt password admin bằng `dotnet user-secrets set "SeedAdmin:Password" "<password>" --project WebAPI/WebAPI.csproj`. Database cũ giữ nguyên user.

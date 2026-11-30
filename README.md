@@ -60,7 +60,7 @@ Visitors exploring a food street often have no easy way to learn the story behin
 | Analytics (top POIs, listening time, trends, heatmap) | `/analytics` | Yes | No |
 | Monitoring (devices, app opens, QR scans, listens) | `/monitoring` | Yes | No |
 
-The table describes what the dashboard shows each role. The API does not enforce these permissions (see [Limitations](#13-limitations-and-future-work)).
+The API enforces these role and POI permissions using JWT bearer authentication (see [API access and roles](#api-access-and-roles)).
 
 ### Public QR landing page
 
@@ -98,8 +98,9 @@ flowchart LR
 │   ├── FoodGuideApp/          # Visitor app (pages, Models, Services, Platforms)
 │   └── FoodGuideApp.slnx
 ├── WebAPI/
+│   ├── Authentication/        # JWT token issuance and role/POI authorization
 │   ├── Controllers/           # REST endpoints and the QR landing page
-│   ├── Data/                  # EF Core DbContext
+│   ├── Data/                  # EF Core DbContext and seeders
 │   ├── Migrations/
 │   ├── Models/                # Entities and DTOs
 │   ├── Services/              # Translation, audio queue
@@ -109,6 +110,8 @@ flowchart LR
 │   ├── Services/              # User session
 │   └── wwwroot/
 ├── Shared/                    # Data transfer objects
+├── tests/
+│   └── WebAPI.Tests/          # API integration tests
 └── docs/images/               # Design diagrams
 ```
 
@@ -143,19 +146,15 @@ Open <http://localhost:5110> and sign in.
 
 #### Accounts
 
-The `admin` account seeded by the migrations cannot be used to sign in because its seeded password is rejected on a new database. If you have no other credentials, create an account with `POST /api/Auth/register` in Swagger UI, replacing the password:
+Before starting the Web API for the first time, set the initial admin password using .NET user secrets (replace `<password>` with your own password):
 
-```json
-{
-  "username": "myadmin",
-  "password": "choose-a-strong-password",
-  "fullName": "My Admin",
-  "role": "Admin",
-  "poiId": null
-}
+```powershell
+dotnet user-secrets set "SeedAdmin:Password" "<password>" --project WebAPI/WebAPI.csproj
 ```
 
-For a stall owner, use `"role": "Staff"` and set `poiId` to the POI they manage.
+On startup, the API creates the `admin` account with that password (or replaces the legacy placeholder password on an existing database). You can override the default username `admin` by setting `SeedAdmin:Username`.
+
+Once signed in as an Admin on the dashboard (`/users`) or with a bearer token on `POST /api/Auth/register`, you can create additional `Admin` or `Staff` accounts (set `poiId` for `Staff` to the POI they manage).
 
 #### Using a new database
 
@@ -189,6 +188,14 @@ The API base URL is embedded at build time via the `ApiBaseUrl` MSBuild property
 
 Open [FoodGuideApp.slnx](mobile-app/FoodGuideApp.slnx), select a target, and run. Grant location permission for geofence narration and camera permission for QR scanning.
 
+### Running tests
+
+Run the Web API integration test suite:
+
+```powershell
+dotnet test tests/WebAPI.Tests
+```
+
 ## 7. Configuration
 
 | Setting | Where | Purpose |
@@ -197,6 +204,10 @@ Open [FoodGuideApp.slnx](mobile-app/FoodGuideApp.slnx), select a target, and run
 | `PublicBaseUrl` | [WebAPI/appsettings.json](WebAPI/appsettings.json) (override via env var `PublicBaseUrl` or `dotnet user-secrets` in `Development`) | Public address encoded in QR codes. Empty by default (falls back to the request origin) |
 | `AppDownloadUrl` | [WebAPI/appsettings.json](WebAPI/appsettings.json) (override via env var `AppDownloadUrl` or `dotnet user-secrets` in `Development`) | Download link on the landing page. Empty by default (falls back to `#`) |
 | `ConnectionStrings:DefaultConnection` | [WebAPI/appsettings.json](WebAPI/appsettings.json) | SQLite database location |
+| `Jwt:Key` | `dotnet user-secrets` in `Development` or env var `Jwt__Key` | Signing key for JWT bearer tokens (at least 32 UTF-8 bytes). Required outside `Development`; `Development` generates a temporary key if omitted |
+| `Jwt:LifetimeMinutes` | Configuration or env var `Jwt__LifetimeMinutes` | JWT token lifetime in minutes (defaults to `480`, must be greater than `0`) |
+| `SeedAdmin:Username`, `SeedAdmin:Password` | `dotnet user-secrets` in `Development` or env vars `SeedAdmin__Username`, `SeedAdmin__Password` | Initial admin account seeded at startup when `SeedAdmin:Password` is set (`SeedAdmin:Username` defaults to `admin`) |
+| `Cors:AllowedOrigins` | [WebAPI/appsettings.json](WebAPI/appsettings.json) (override via env var `Cors__AllowedOrigins__0`, etc.) | Allowed absolute HTTP/HTTPS origins for CORS (defaults to `["http://localhost:5110"]`) |
 | `Api:BaseUrl` | [WebAdmin/appsettings.json](WebAdmin/appsettings.json) (override via env var `Api__BaseUrl`) | API address used by the dashboard (defaults to `http://localhost:5000`) |
 
 The `AzureTts` settings in [WebAPI/appsettings.json](WebAPI/appsettings.json) are present in the repository but are not used by the current code.
@@ -204,6 +215,18 @@ The `AzureTts` settings in [WebAPI/appsettings.json](WebAPI/appsettings.json) ar
 ## 8. API reference
 
 Swagger UI lists request and response schemas.
+
+### API access and roles
+
+Protected endpoints require a JWT bearer token from `POST /api/Auth/login`. The API checks the account's active status, role, and assigned POI against the database on every authenticated request.
+
+| Access | Endpoints |
+| --- | --- |
+| Public | Login (`POST /api/Auth/login`), POI reads, tour and language lists, translations by POI, QR reads, `/p/{poiId}`, analytics and usage event ingestion, static files, Swagger |
+| Admin or Staff (assigned POI only) | POI update and image upload, translation save and delete, TTS generation, audio queue enqueue |
+| Admin only | POI create and delete, tour and language writes, account management (`/api/Auth/register`, `/api/Auth/users`, `/api/Auth/users/{id}/toggle`), analytics, monitoring and usage reports, translation statistics, audio queue status |
+
+### Endpoints
 
 | Group | Method and path | Description |
 | --- | --- | --- |
@@ -310,17 +333,12 @@ Screenshots are not yet included. To try the main flow:
 
 **Current limitations**
 
-- The API has no authentication or authorization. Anyone who can reach it can change data and create accounts, including admin accounts. Exposing it through ngrok makes this public.
-- CORS allows any origin.
 - The visitor app's `ApiBaseUrl` is embedded at build time, so changing it requires rebuilding the app.
 - The server does not generate audio files; narration relies on device or browser text-to-speech.
 - The server-side audio queue uses a placeholder processor.
 - Each QR scan in the app records two additional monitoring events.
-- A dependency (`SQLitePCLRaw.lib.e_sqlite3` 2.1.10) is reported by NuGet as having a high severity vulnerability.
 
 **Suggested next steps**
 
-- Add token-based authentication and role checks to the API.
 - Connect a real TTS engine to the server queue, or remove it.
-- Update the vulnerable dependency.
-- Add automated tests and app screenshots.
+- Add app screenshots.
