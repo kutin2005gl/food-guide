@@ -338,6 +338,12 @@
             return;
         }
 
+        if (form.Latitude is < -90 or > 90 || form.Longitude is < -180 or > 180)
+        {
+            SetMessage("Vĩ độ phải từ -90 đến 90, kinh độ từ -180 đến 180.", true);
+            return;
+        }
+
         if (form.RadiusMeters <= 0)
         {
             SetMessage("Bán kính kích hoạt phải lớn hơn 0.", true);
