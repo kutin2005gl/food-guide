@@ -1,7 +1,7 @@
 # Lead status
 
-Phase: 1 (security) xong; còn test Android (09)
-Cập nhật: 2026-11-30
+Phase: 2 (chất lượng), đang làm
+Cập nhật: 2026-12-01
 
 ## Tasks
 | ID | Roadmap | Task | Agent | Model | Status | Branch / PR |
@@ -15,7 +15,7 @@ Cập nhật: 2026-11-30
 | 06 | 1.4, 1.5, 2.1 | Test project, vá SQLite, CORS theo config | Codex | gpt-6.2-sol (high) | xong (report 06) | `codex/tests-hardening` |
 | 07 | 1.1–1.3 | JWT, role, register/seed, WebAdmin gửi token | Codex | gpt-6.2-sol (xhigh) | xong (report 07) | `codex/jwt-auth` |
 | 08 | docs | README: auth, user-secrets, test | agy | gemini-4-hydrogen-medium | xong (report 08) | `agy/readme-auth` |
-| 09 | env | Test app Android với API mới | Lead | – | tiếp theo | – |
+| 09 | env | Test app Android với API mới | Lead | – | xong (report 09) | `lead/android-api-test` |
 
 ## Git workflow (owner yêu cầu)
 - Mỗi task một branch từ `develop`, PR vào `develop` trên `kutin2005gl/food-guide` (private, remote `foodguide`). Lead review rồi merge (`gh pr merge --merge`). Không push thẳng `develop`/`main`.
@@ -23,8 +23,14 @@ Cập nhật: 2026-11-30
 - Dọn folder 2026-11-30: đã xoá các bản copy cũ và nhánh cũ; bản lưu ở `D:\DoAnTMAT\tham-khao` (xem `DOC-TRUOC.md`).
 
 ## Đang làm / bước tiếp theo
-- Task 09 (test Android với API mới, API tạm port 58xx hoặc đổi `ApiBaseUrl` khi build). Sau đó Phase 2.
+- Phase 2: 2.2 GitHub Actions, 2.3 bug QR ghi thừa event, 2.4 TTS thật phía server; rà phần còn thiếu của 2.1. Xong Phase 2 thì dừng, gửi tóm tắt, không tự sang Phase 3.
+- Backlog từ task 09 (report 09): deep link crash, thẻ ngôn ngữ không bấm được, dịch thiếu, TTS lỗi vẫn báo phát xong, toạ độ POI không hợp lệ.
 - Folder `../wt-codex-auth` còn sót (không còn là worktree); chờ owner xoá tay.
+
+## Web đang chạy cho owner (2026-12-01, lead mở)
+- Database thật: API http://localhost:5200 (`D:\DoAnTMATunpi-new`, cwd `WebAPI/` của folder chính), dashboard http://localhost:5210 (`D:\DoAnTMATundmin`). Không tự tắt khi owner đang xem.
+- Database thật đã được migrate lên bản JWT; thêm user Admin `quantri` (mật khẩu đã đưa owner, không lưu trong repo). 3 user cũ giữ nguyên.
+- Backup trước migrate: `D:\DoAnTMAT	ham-khao\databaseackup-2026-12-01\FoodGuide.db`.
 
 ## Đăng nhập dev (từ task 07)
 - Database mới: đặt password admin bằng `dotnet user-secrets set "SeedAdmin:Password" "<password>" --project WebAPI/WebAPI.csproj`. Database cũ giữ nguyên user.
@@ -32,7 +38,7 @@ Cập nhật: 2026-11-30
 ## Database
 - Folder chính đã ở `develop`; `WebAPI/FoodGuide.db*` vẫn còn trên đĩa, không còn được git track (đã kiểm tra: 4 POI, 24 translations, 2 tours, 6 languages, 3 users).
 - Backup: `D:\DoAnTMAT\tham-khao\database`.
-- API 5001 (DB tạm), proxy 5000, dashboard 5110 đang chạy từ một session Claude khác; không tự tắt.
+- API 5001 (DB tạm), proxy 5000, dashboard 5110 đang chạy từ một session Claude khác; không tự tắt (hỏi owner nếu cần cổng 5000/5110).
 
 ## Kiểm chứng Phase 0 (2026-11-30)
 - Clean clone `develop`: WebAPI, WebAdmin, MAUI Windows build 0 error (warning bằng baseline); DB mới có 3 POI, 6 ngôn ngữ; không có file DB/`ngrok.exe` trong git.
