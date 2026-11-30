@@ -112,8 +112,14 @@ public class PublicPoiController : ControllerBase
             return Html(BuildNotFoundPage(poiId, currentLanguage, ui), StatusCodes.Status404NotFound);
         }
 
-        var publicBaseUrl = (_configuration["PublicBaseUrl"] ?? $"{Request.Scheme}://{Request.Host}")
-            .TrimEnd('/');
+        var configuredPublicBaseUrl = _configuration["PublicBaseUrl"];
+        var publicBaseUrl = string.IsNullOrWhiteSpace(configuredPublicBaseUrl)
+            ? $"{Request.Scheme}://{Request.Host}"
+            : configuredPublicBaseUrl.Trim().TrimEnd('/');
+        var configuredDownloadUrl = _configuration["AppDownloadUrl"];
+        var appDownloadUrl = string.IsNullOrWhiteSpace(configuredDownloadUrl)
+            ? "#"
+            : configuredDownloadUrl.Trim();
 
         string? imageUrl = null;
 
@@ -149,7 +155,7 @@ public class PublicPoiController : ControllerBase
             currentLanguage,
             ui,
             $"foodguide://poi/{poi.Id}",
-            _configuration["AppDownloadUrl"] ?? "#"));
+            appDownloadUrl));
     }
 
     private ContentResult Html(string html, int statusCode = StatusCodes.Status200OK)

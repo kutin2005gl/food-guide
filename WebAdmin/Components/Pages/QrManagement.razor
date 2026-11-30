@@ -101,8 +101,8 @@
 @code {
     private List<PoiDto>? pois;
     private string? errorMessage;
-    private string apiBaseUrl = "http://localhost:5000";
-    private string publicBaseUrl = "http://localhost:5000";
+    private string apiBaseUrl = string.Empty;
+    private string publicBaseUrl = string.Empty;
 
     // Công dụng: kiểm tra phiên đăng nhập và tải dữ liệu QR ban đầu.
     protected override async Task OnInitializedAsync()
@@ -123,7 +123,7 @@
         {
             errorMessage = null;
             var http = HttpFactory.CreateClient("WebAPI");
-            apiBaseUrl = http.BaseAddress?.ToString().TrimEnd('/') ?? apiBaseUrl;
+            apiBaseUrl = http.BaseAddress!.AbsoluteUri.TrimEnd('/');
 
             var settings = await http.GetFromJsonAsync<QrSettingsDto>("/api/Qr/settings");
             publicBaseUrl = string.IsNullOrWhiteSpace(settings?.PublicBaseUrl)
