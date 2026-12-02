@@ -14,7 +14,10 @@
             };
             var saved = null;
             try { saved = localStorage.getItem('fg-theme'); } catch (e) { }
-            apply(saved === 'light' ? 'light' : 'dark');
+            var initial = (saved === 'light' || saved === 'dark')
+                ? saved
+                : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+            apply(initial);
             window.fgFocusWhenReady = function (id) {
                 var tries = 0;
                 (function tick() {

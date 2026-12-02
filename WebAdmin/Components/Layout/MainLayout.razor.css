@@ -11,12 +11,15 @@ main {
 
 .content {
     display: block;
-    padding: var(--space-4) var(--space-4) var(--space-6);
+    padding: var(--space-4) var(--space-4) calc(5.25rem + env(safe-area-inset-bottom));
 }
 
 .sidebar {
     background: var(--surface);
     border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    z-index: 800;
 }
 
 @media (min-width: 641px) {

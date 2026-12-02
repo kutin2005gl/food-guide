@@ -5,7 +5,8 @@
 <div class="brand-row">
     <a class="brand" href="">Thuyết Minh Ẩm Thực</a>
     <button type="button" class="theme-toggle" onclick="fgToggleTheme()" title="Đổi giao diện sáng/tối" aria-label="Đổi giao diện sáng/tối">
-        <i class="bi bi-circle-half" aria-hidden="true"></i>
+        <i class="bi bi-sun theme-icon-light" aria-hidden="true"></i>
+        <i class="bi bi-moon-stars theme-icon-dark" aria-hidden="true"></i>
     </button>
 </div>
 
@@ -17,56 +18,58 @@
         @if (Session.IsLoggedIn)
         {
         <div class="nav-item">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <i class="bi bi-grid" aria-hidden="true"></i> <span>Tổng quan</span>
+            </NavLink>
+        </div>
+        <div class="nav-item">
             <NavLink class="nav-link" href="pois">
-                <i class="bi bi-geo-alt" aria-hidden="true"></i> Quản lý POI
+                <i class="bi bi-geo-alt" aria-hidden="true"></i> <span>Điểm đến</span>
             </NavLink>
         </div>
         <div class="nav-item">
             <NavLink class="nav-link" href="translations">
-                <i class="bi bi-chat-square-text" aria-hidden="true"></i> Nội dung thuyết minh
+                <i class="bi bi-chat-square-text" aria-hidden="true"></i> <span>Nội dung thuyết minh</span>
             </NavLink>
         </div>
         <div class="nav-item">
             <NavLink class="nav-link" href="audio">
-                <i class="bi bi-volume-up" aria-hidden="true"></i> Quản lý Audio
+                <i class="bi bi-volume-up" aria-hidden="true"></i> <span>Quản lý Audio</span>
             </NavLink>
         </div>
         @if (Session.IsAdmin)
         {
         <div class="nav-item">
             <NavLink class="nav-link" href="languagesetting">
-                <i class="bi bi-translate" aria-hidden="true"></i> Quản lý Ngôn ngữ
+                <i class="bi bi-translate" aria-hidden="true"></i> <span>Quản lý Ngôn ngữ</span>
             </NavLink>
         </div>
         }
         <div class="nav-item">
             <NavLink class="nav-link" href="tours">
-                <i class="bi bi-signpost-2" aria-hidden="true"></i> Quản lý Tour
+                <i class="bi bi-signpost-2" aria-hidden="true"></i> <span>Tour</span>
             </NavLink>
         </div>
-        @if (Session.IsAdmin)
-        {
-        <div class="nav-item">
-            <NavLink class="nav-link" href="users">
-                <i class="bi bi-people" aria-hidden="true"></i> Quản lý Tài khoản
-            </NavLink>
-        </div>
-        }
         <div class="nav-item">
             <NavLink class="nav-link" href="qr">
-                <i class="bi bi-qr-code" aria-hidden="true"></i> QR
+                <i class="bi bi-qr-code" aria-hidden="true"></i> <span>Mã QR</span>
             </NavLink>
         </div>
         @if (Session.IsAdmin)
         {
         <div class="nav-item">
             <NavLink class="nav-link" href="analytics">
-                <i class="bi bi-bar-chart" aria-hidden="true"></i> Thống kê
+                <i class="bi bi-bar-chart" aria-hidden="true"></i> <span>Thống kê</span>
             </NavLink>
         </div>
         <div class="nav-item">
             <NavLink class="nav-link" href="monitoring">
-                <i class="bi bi-activity" aria-hidden="true"></i> Giám sát
+                <i class="bi bi-activity" aria-hidden="true"></i> <span>Giám sát</span>
+            </NavLink>
+        </div>
+        <div class="nav-item">
+            <NavLink class="nav-link" href="users">
+                <i class="bi bi-people" aria-hidden="true"></i> <span>Tài khoản</span>
             </NavLink>
         </div>
         }
@@ -81,14 +84,59 @@
         else
         {
         <div class="nav-item">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <i class="bi bi-grid" aria-hidden="true"></i> <span>Tổng quan</span>
+            </NavLink>
+        </div>
+        <div class="nav-item">
             <NavLink class="nav-link" href="login">
-                <i class="bi bi-person" aria-hidden="true"></i> Đăng nhập
+                <i class="bi bi-person" aria-hidden="true"></i> <span>Đăng nhập</span>
             </NavLink>
         </div>
         }
 
     </nav>
 </div>
+
+<nav class="bottom-nav" aria-label="Điều hướng nhanh">
+    @if (Session.IsLoggedIn)
+    {
+        <NavLink class="bottom-nav-link" href="" Match="NavLinkMatch.All">
+            <i class="bi bi-grid" aria-hidden="true"></i>
+            <span>Tổng quan</span>
+        </NavLink>
+        <NavLink class="bottom-nav-link" href="pois">
+            <i class="bi bi-geo-alt" aria-hidden="true"></i>
+            <span>Điểm đến</span>
+        </NavLink>
+        <NavLink class="bottom-nav-link" href="tours">
+            <i class="bi bi-signpost-2" aria-hidden="true"></i>
+            <span>Tour</span>
+        </NavLink>
+        <NavLink class="bottom-nav-link" href="qr">
+            <i class="bi bi-qr-code" aria-hidden="true"></i>
+            <span>Mã QR</span>
+        </NavLink>
+        @if (Session.IsAdmin)
+        {
+            <NavLink class="bottom-nav-link" href="analytics">
+                <i class="bi bi-bar-chart" aria-hidden="true"></i>
+                <span>Thống kê</span>
+            </NavLink>
+        }
+    }
+    else
+    {
+        <NavLink class="bottom-nav-link" href="" Match="NavLinkMatch.All">
+            <i class="bi bi-grid" aria-hidden="true"></i>
+            <span>Tổng quan</span>
+        </NavLink>
+        <NavLink class="bottom-nav-link" href="login">
+            <i class="bi bi-person" aria-hidden="true"></i>
+            <span>Đăng nhập</span>
+        </NavLink>
+    }
+</nav>
 
 @code {
     protected override void OnInitialized()
