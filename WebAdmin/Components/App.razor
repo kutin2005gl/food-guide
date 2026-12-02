@@ -1,5 +1,5 @@
 ﻿<!DOCTYPE html>
-<html lang="vi" data-theme="dark" data-bs-theme="dark">
+<html lang="vi" data-theme="light" data-bs-theme="light">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -14,7 +14,10 @@
             };
             var saved = null;
             try { saved = localStorage.getItem('fg-theme'); } catch (e) { }
-            apply(saved === 'light' ? 'light' : 'dark');
+            var initial = (saved === 'light' || saved === 'dark')
+                ? saved
+                : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            apply(initial);
             window.fgFocusWhenReady = function (id) {
                 var tries = 0;
                 (function tick() {

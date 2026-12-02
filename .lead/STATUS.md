@@ -43,7 +43,7 @@ Cập nhật: 2026-12-01
 - Owner xem video/ảnh trong `.lead/evidence/` thay lead; lead chỉ báo kết quả test của worker.
 - Tối đa 3 worker song song, chỉ 1 task dùng emulator.
 - Thứ tự: Đợt 0 (D1 agy nghiên cứu khu ẩm thực thật quanh Vĩnh Khánh Q4: 6-8 quán, GPS, radius, mô tả, thuyết minh vi, ghi nguồn vào `.lead/research/poi-data.md`, KHÔNG lấy ảnh, đánh dấu đã/chưa kiểm chứng; D2 Codex seed + dịch 5 ngôn ngữ + script cập nhật DB thật có backup, không xoá dữ liệu) -> Đợt 1 (U1 agy: tokens, font, layout, nav tiếng Việt, dark/light, loading/empty/error; lead viết DESIGN.md trước) -> Đợt 2 (U2 POI+bản đồ, U3 Tour+QR, U4 Thống kê/Giám sát/Tài khoản, T1 Codex Playwright video+WCAG+responsive) -> Đợt 3 (A1 agy app MAUI, A2 Codex test emulator).
-- PR #22 (docs) chờ merge khi CI xanh.
+- Tiến độ 2026-12-02: PR #22,#23 (D1 xong: 7 quán, toạ độ ước lượng chưa kiểm chứng, cần chốt bằng geocode),#24 (DESIGN.md) đã merge. D2 (Codex `codex/seed-db`, worktree `../wt-codex-seed-db`) đang chạy. Tiếp: U1 agy sau D2.
 
 ## Web đang chạy cho owner (2026-12-01, lead mở)
 - Database thật: API http://localhost:5200 (`D:\DoAnTMAT

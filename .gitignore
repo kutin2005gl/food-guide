@@ -423,3 +423,9 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# local evidence (videos not committed)
+.lead/evidence/*
+!.lead/evidence/.gitkeep
+.lead/research/*
+!.lead/research/poi-data.md
