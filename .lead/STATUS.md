@@ -36,6 +36,15 @@ Cập nhật: 2026-12-01
 - Backlog: app chưa phát audio từ server, nhãn LIVE còn sau khi dừng theo dõi, trang Tour không có cache offline, POI id 6 có latitude 160 trong database thật.
 - Folder rỗng `../wt-lead-android-bugfix` vẫn bị Windows khoá (thử xoá 2026-12-02), bỏ qua; thử lại sau khi reboot.
 
+## Phase 3: kế hoạch đã chốt (2026-12-02)
+- Hướng visual: HYBRID A+C (owner giao lead quyết). Từ C: bố cục có bản đồ/tour, xanh lá lạnh `#00704a`, chữ mono cho toạ độ/số liệu, app khách bản đồ ở trên. Từ A: viền đậm, tiêu đề đậm, nhãn trạng thái kiểu tem, nền sáng ấm hơn C. Giữ dark mode + toggle. Mockup: artifact ở trên (không dựng thêm mockup hybrid; agy tự dựng theo DESIGN.md).
+- App tự phát TTS khi vào bán kính POI (MainPage.xaml.cs ~600-750); màn app phải hiện "Đang thuyết minh" + nút Dừng; nút nghe tay chỉ phụ.
+- Quota: Claude của owner gần hết (80% tuần, owner không reset free) -> lead CHỈ điều phối: brief ngắn, review `diff --stat` + build + CI, không đọc lại toàn bộ file. Gemini là gói Plus (không phải Pro) -> task agy nhỏ. Codex Plus còn ~97% tuần, effort thấp.
+- Owner xem video/ảnh trong `.lead/evidence/` thay lead; lead chỉ báo kết quả test của worker.
+- Tối đa 3 worker song song, chỉ 1 task dùng emulator.
+- Thứ tự: Đợt 0 (D1 agy nghiên cứu khu ẩm thực thật quanh Vĩnh Khánh Q4: 6-8 quán, GPS, radius, mô tả, thuyết minh vi, ghi nguồn vào `.lead/research/poi-data.md`, KHÔNG lấy ảnh, đánh dấu đã/chưa kiểm chứng; D2 Codex seed + dịch 5 ngôn ngữ + script cập nhật DB thật có backup, không xoá dữ liệu) -> Đợt 1 (U1 agy: tokens, font, layout, nav tiếng Việt, dark/light, loading/empty/error; lead viết DESIGN.md trước) -> Đợt 2 (U2 POI+bản đồ, U3 Tour+QR, U4 Thống kê/Giám sát/Tài khoản, T1 Codex Playwright video+WCAG+responsive) -> Đợt 3 (A1 agy app MAUI, A2 Codex test emulator).
+- PR #22 (docs) chờ merge khi CI xanh.
+
 ## Web đang chạy cho owner (2026-12-01, lead mở)
 - Database thật: API http://localhost:5200 (`D:\DoAnTMAT
 unpi-new`, cwd `WebAPI/` của folder chính), dashboard http://localhost:5210 (`D:\DoAnTMAT
