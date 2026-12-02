@@ -22,7 +22,8 @@ public sealed class ApiFactory : WebApplicationFactory<AppDbContext>
     private readonly string _environment = "Testing";
     private readonly bool _clearDefaultConfiguration;
     private readonly string _jwtKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-    private readonly Lazy<DirectoryInfo> _audioWebRoot = new(() => Directory.CreateTempSubdirectory("foodguide-tts-"));
+    private readonly Lazy<DirectoryInfo> _temporaryWebRoot =
+        new(() => Directory.CreateTempSubdirectory("foodguide-tests-"));
 
     public ApiFactory()
     {
@@ -50,14 +51,16 @@ public sealed class ApiFactory : WebApplicationFactory<AppDbContext>
     internal AppDbContext OpenDatabaseContext() => new(new DbContextOptionsBuilder<AppDbContext>()
         .UseSqlite(_database.ConnectionString).Options);
 
-    internal string AudioCacheDirectory => Path.Combine(_audioWebRoot.Value.FullName, "audio", "tts-cache");
+    internal string TemporaryWebRoot => _temporaryWebRoot.Value.FullName;
+
+    internal string AudioCacheDirectory => Path.Combine(TemporaryWebRoot, "audio", "tts-cache");
 
     internal WebApplicationFactory<AppDbContext> WithSpeechProvider(
         HttpMessageHandler handler, string? subscriptionKey = "mock-speech-key")
     {
         return WithWebHostBuilder(builder =>
         {
-            builder.UseWebRoot(_audioWebRoot.Value.FullName);
+            builder.UseWebRoot(TemporaryWebRoot);
             builder.ConfigureTestServices(services =>
             {
                 services.AddHttpClient(AzureSpeechProvider.ClientName)
@@ -110,8 +113,8 @@ public sealed class ApiFactory : WebApplicationFactory<AppDbContext>
         finally
         {
             await _database.DisposeAsync().ConfigureAwait(false);
-            if (_audioWebRoot.IsValueCreated)
-                _audioWebRoot.Value.Delete(recursive: true);
+            if (_temporaryWebRoot.IsValueCreated)
+                _temporaryWebRoot.Value.Delete(recursive: true);
         }
     }
 }

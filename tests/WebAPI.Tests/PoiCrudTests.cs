@@ -1,6 +1,8 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Xunit;
 
 namespace WebAPI.Tests;
@@ -30,6 +32,34 @@ public sealed class PoiCrudTests
         deleted.EnsureSuccessStatusCode();
         using var missing = await client.GetAsync($"/api/poi/{id}");
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
+    [Fact]
+    public async Task UploadedPoiImageIsServedAndAppearsOnThePoi()
+    {
+        await using var factory = new ApiFactory();
+        await using var app = factory.WithWebHostBuilder(builder => builder.UseWebRoot(factory.TemporaryWebRoot));
+        using var admin = app.CreateClient();
+        using var guest = app.CreateClient();
+        await factory.AuthenticateAsAdminAsync(admin);
+
+        const string path = "/api/poi/1";
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aHCkAAAAASUVORK5CYII=");
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(png);
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(file, "file", "fixture.png");
+
+        using var uploaded = await admin.PostAsync($"{path}/upload-image", form);
+        Assert.Equal(HttpStatusCode.OK, uploaded.StatusCode);
+        var response = await uploaded.Content.ReadFromJsonAsync<JsonElement>();
+        var imageUrl = response.GetProperty("imageUrl").GetString();
+        Assert.NotNull(imageUrl);
+        Assert.Equal("/images/pois/poi_1.png", new Uri(imageUrl).AbsolutePath);
+
+        var poi = await guest.GetFromJsonAsync<JsonElement>(path);
+        Assert.Equal(imageUrl, poi.GetProperty("imageUrl").GetString());
+        Assert.Equal(png, await guest.GetByteArrayAsync(imageUrl));
     }
 
     [Theory]

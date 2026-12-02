@@ -33,4 +33,19 @@ jobs:
         run: dotnet build WebAdmin/WebAdmin.csproj --configuration Release
 
       - name: Test
-        run: dotnet test FoodGuide.Tests.slnx --configuration Release --no-build
+        run: dotnet test FoodGuide.Tests.slnx --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory "${{ runner.temp }}/foodguide-test-results"
+
+      - name: Report WebAPI line coverage
+        shell: pwsh
+        run: |
+          $report = Get-ChildItem -Path "$env:RUNNER_TEMP/foodguide-test-results" -Recurse -Filter coverage.cobertura.xml -File
+          if (@($report).Count -ne 1) {
+            throw "Expected one Coverlet Cobertura report."
+          }
+          [xml]$coverage = Get-Content -LiteralPath $report.FullName -Raw
+          $webApi = $coverage.coverage.packages.package | Where-Object { $_.name -eq 'WebAPI' }
+          if (-not $webApi) {
+            throw "The coverage report does not include WebAPI."
+          }
+          $percent = [double]::Parse($webApi.'line-rate', [cultureinfo]::InvariantCulture).ToString('P2', [cultureinfo]::InvariantCulture)
+          "WebAPI line coverage: $percent" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
