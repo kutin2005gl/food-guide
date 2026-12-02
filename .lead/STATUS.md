@@ -29,6 +29,7 @@ Cập nhật: 2026-12-01
 
 ## Đang làm / bước tiếp theo
 - Phase 2 xong. Owner đã đồng ý Phase 3 (2026-12-02). Bước hiện tại: lead trình 2–3 visual direction (artifact), DỪNG chờ owner chọn trước khi giao worker.
+- Mockup 3 hướng (A Giấy gói / B Chợ đêm / C Bản đồ): https://claude.ai/artifact/X3m5foPL43aVe8sJMFc9t7 — chờ owner chọn.
 - Quy tắc test video: Android `adb shell screenrecord` (<=180s/file, rồi `adb pull`); web Playwright `recordVideo`; lưu `.lead/evidence/`, KHÔNG commit video (chỉ vài ảnh chính cho README). Worker không xem được video → dùng log/uiautomator dump/screenshot; phần không test được (âm thanh thật, thiết bị thật, TTS -7) ghi rõ trong report.
 - Azure Speech key: owner sẽ có sau, không hỏi lại.
 - Chờ owner: key Azure Speech (gói free F0) để thử TTS thật.
