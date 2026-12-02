@@ -166,6 +166,8 @@ public sealed class AudioTests
         await using var db = factory.OpenDatabaseContext();
         var poi = await db.Pois.SingleAsync(p => p.Id == 2);
         poi.IsActive = false;
+        var translation = await db.Translations.SingleAsync(t => t.PoiId == 1 && t.Language == "ja");
+        db.Translations.Remove(translation);
         await db.SaveChangesAsync();
 
         foreach (var path in new[] { "/api/audio/9999/vi", "/api/audio/1/ja", "/api/audio/2/vi" })

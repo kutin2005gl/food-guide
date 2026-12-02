@@ -197,41 +197,6 @@ namespace WebAPI.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Pois");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Description = "Phở bò truyền thống từ 1970",
-                            IsActive = true,
-                            Latitude = 10.776899999999999,
-                            Longitude = 106.7009,
-                            Name = "Quán Phở Bà Dậu",
-                            RadiusMeters = 30.0
-                        },
-                        new
-                        {
-                            Id = 2,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Description = "Bánh mì đặc sản nổi tiếng nhất phố",
-                            IsActive = true,
-                            Latitude = 10.7775,
-                            Longitude = 106.7015,
-                            Name = "Bánh Mì Hùng",
-                            RadiusMeters = 30.0
-                        },
-                        new
-                        {
-                            Id = 3,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Description = "Chè truyền thống Nam Bộ",
-                            IsActive = true,
-                            Latitude = 10.778,
-                            Longitude = 106.702,
-                            Name = "Chè Bà Ba",
-                            RadiusMeters = 30.0
-                        });
                 });
 
             modelBuilder.Entity("WebAPI.Models.Entities.Tour", b =>
@@ -305,50 +270,6 @@ namespace WebAPI.Migrations
                     b.HasIndex("PoiId");
 
                     b.ToTable("Translations");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Language = "vi",
-                            PoiId = 1,
-                            Text = "Chào mừng đến với Quán Phở Bà Dậu. Quán được thành lập từ năm 1970 với công thức phở bò truyền thống."
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Language = "en",
-                            PoiId = 1,
-                            Text = "Welcome to Pho Ba Dau restaurant, established in 1970 with traditional beef pho recipe."
-                        },
-                        new
-                        {
-                            Id = 3,
-                            Language = "vi",
-                            PoiId = 2,
-                            Text = "Bánh Mì Hùng là địa điểm nổi tiếng nhất phố với hơn 30 năm kinh nghiệm làm bánh mì đặc sản."
-                        },
-                        new
-                        {
-                            Id = 4,
-                            Language = "en",
-                            PoiId = 2,
-                            Text = "Banh Mi Hung is the most famous spot on the street with over 30 years of experience."
-                        },
-                        new
-                        {
-                            Id = 5,
-                            Language = "vi",
-                            PoiId = 3,
-                            Text = "Chè Bà Ba phục vụ các loại chè truyền thống Nam Bộ được nấu theo công thức gia truyền."
-                        },
-                        new
-                        {
-                            Id = 6,
-                            Language = "en",
-                            PoiId = 3,
-                            Text = "Che Ba Ba serves traditional Southern Vietnamese sweet desserts cooked with family recipes."
-                        });
                 });
 
             modelBuilder.Entity("WebAPI.Models.Entities.AudioFile", b =>
