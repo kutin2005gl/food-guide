@@ -70,7 +70,10 @@ if (app.Services.GetRequiredService<JwtTokens>().UsesTemporaryKey)
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var isNewDatabase = !db.Database.GetAppliedMigrations().Any();
     db.Database.Migrate();
+    if (isNewDatabase)
+        VinhKhanhSeeder.SeedNewDatabase(db);
     SupportedLanguageSeeder.Seed(db);
     await SeedAdmin.ApplyAsync(db, app.Configuration, app.Logger);
 }
