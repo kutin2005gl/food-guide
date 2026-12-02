@@ -1,58 +1,70 @@
 @page "/"
 
-<PageTitle>Dashboard</PageTitle>
+<PageTitle>Tổng quan — FoodGuide WebAdmin</PageTitle>
 
-<div class="admin-home">
-    <section class="home-hero">
-        <div>
-            <p class="eyebrow">FoodGuide WebAdmin</p>
-            <h1>Dashboard quản trị thuyết minh ẩm thực</h1>
+<div class="cms-page admin-home">
+    <section class="fg-card home-hero">
+        <div class="hero-content">
+            <span class="fg-stamp fg-stamp-ok">FoodGuide CMS</span>
+            <h1>Tổng quan quản trị thuyết minh ẩm thực</h1>
             <p class="hero-copy">
-                Theo dõi vận hành, quản lý POI, tour, audio và dữ liệu sử dụng từ một giao diện gọn gàng hơn.
+                Theo dõi vận hành, quản lý điểm đến (POI), tour, audio và dữ liệu sử dụng từ một giao diện thống nhất.
             </p>
         </div>
         <div class="hero-actions">
-            <a class="primary-action" href="monitoring">
-                <i class="bi bi-activity"></i>
-                Monitoring
+            <a class="fg-btn fg-btn-primary" href="monitoring">
+                <i class="bi bi-activity" aria-hidden="true"></i>
+                Giám sát
             </a>
-            <a class="secondary-action" href="analytics">
-                <i class="bi bi-bar-chart"></i>
+            <a class="fg-btn" href="analytics">
+                <i class="bi bi-bar-chart" aria-hidden="true"></i>
                 Thống kê
             </a>
         </div>
     </section>
 
     <section class="quick-grid" aria-label="Lối tắt quản trị">
-        <a class="quick-card" href="pois">
-            <i class="bi bi-geo-alt"></i>
-            <strong>Quản lý POI</strong>
-            <span>Địa điểm, hình ảnh, tọa độ và bán kính.</span>
+        <a class="fg-card quick-card" href="pois">
+            <div class="quick-icon" aria-hidden="true">
+                <i class="bi bi-geo-alt"></i>
+            </div>
+            <strong>Điểm đến (POI)</strong>
+            <span>Địa điểm, hình ảnh, tọa độ và bán kính phát tự động.</span>
         </a>
-        <a class="quick-card" href="translations">
-            <i class="bi bi-chat-square-text"></i>
+        <a class="fg-card quick-card" href="translations">
+            <div class="quick-icon" aria-hidden="true">
+                <i class="bi bi-chat-square-text"></i>
+            </div>
             <strong>Nội dung thuyết minh</strong>
-            <span>Bản dịch và mô tả theo ngôn ngữ.</span>
+            <span>Bản dịch và mô tả chi tiết theo từng ngôn ngữ.</span>
         </a>
-        <a class="quick-card" href="audio">
-            <i class="bi bi-music-note-beamed"></i>
+        <a class="fg-card quick-card" href="audio">
+            <div class="quick-icon" aria-hidden="true">
+                <i class="bi bi-music-note-beamed"></i>
+            </div>
             <strong>Audio</strong>
-            <span>Quản lý file nghe và nội dung phát.</span>
+            <span>Quản lý file nghe và nội dung phát thuyết minh.</span>
         </a>
-        <a class="quick-card" href="qr">
-            <i class="bi bi-qr-code-scan"></i>
-            <strong>QR</strong>
-            <span>Theo dõi và quản lý mã quét.</span>
+        <a class="fg-card quick-card" href="qr">
+            <div class="quick-icon" aria-hidden="true">
+                <i class="bi bi-qr-code-scan"></i>
+            </div>
+            <strong>Mã QR</strong>
+            <span>Theo dõi và quản lý mã quét tại từng điểm dừng.</span>
         </a>
-        <a class="quick-card" href="tours">
-            <i class="bi bi-map"></i>
+        <a class="fg-card quick-card" href="tours">
+            <div class="quick-icon" aria-hidden="true">
+                <i class="bi bi-map"></i>
+            </div>
             <strong>Tour</strong>
-            <span>Lộ trình và danh sách điểm dừng.</span>
+            <span>Lộ trình và thứ tự danh sách điểm dừng.</span>
         </a>
-        <a class="quick-card" href="languagesetting">
-            <i class="bi bi-translate"></i>
+        <a class="fg-card quick-card" href="languagesetting">
+            <div class="quick-icon" aria-hidden="true">
+                <i class="bi bi-translate"></i>
+            </div>
             <strong>Ngôn ngữ</strong>
-            <span>Cấu hình ngôn ngữ hỗ trợ.</span>
+            <span>Cấu hình ngôn ngữ hỗ trợ và giọng đọc TTS.</span>
         </a>
     </section>
 </div>
