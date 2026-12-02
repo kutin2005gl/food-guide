@@ -5,119 +5,187 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<div class="container-fluid px-4 mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4 p-3 bg-white shadow-sm rounded-3">
-        <div>
-            <h3 class="fw-bold text-primary mb-0"><i class="bi bi-mic-fill me-2"></i>Quản lý nội dung thuyết minh</h3>
-            <small class="text-muted">Nghe thử bản dịch và cập nhật để App Mobile sử dụng Text-to-Speech</small>
-        </div>
-    </div>
+<PageTitle>Quản lý thuyết minh</PageTitle>
 
-    @if (!string.IsNullOrEmpty(message))
+<div class="cms-page">
+    <header class="page-header">
+        <div>
+            <h1>Quản lý nội dung thuyết minh</h1>
+            <p>Nghe thử bản dịch và đồng bộ để ứng dụng di động sử dụng Text-to-Speech.</p>
+        </div>
+        @if (selectedPoiId > 0 && translations != null)
+        {
+            <span class="fg-stamp fg-stamp-ok">
+                <span class="fg-mono">@updatedLanguages.Count / @translations.Count</span> ĐÃ ĐỒNG BỘ
+            </span>
+        }
+    </header>
+
+    @if (!string.IsNullOrEmpty(message) && !poisLoadError)
     {
-        <div class="alert @(isError ? "alert-danger" : "alert-success") border-0 shadow-sm alert-dismissible fade show animate__animated animate__fadeIn">
-            <i class="bi @(isError ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill") me-2"></i> @message
-            <button type="button" class="btn-close" @onclick='() => message = ""'></button>
+        <div class="alert @(isError ? "alert-danger" : "alert-success") d-flex align-items-center justify-content-between gap-3" role="@(isError ? "alert" : "status")">
+            <span><i class="bi @(isError ? "bi-exclamation-triangle" : "bi-check-circle")" aria-hidden="true"></i>@message</span>
+            <button type="button" class="btn-close" aria-label="Đóng thông báo" @onclick="ClearMessage"></button>
         </div>
     }
 
-    <div class="card border-0 shadow-sm mb-4">
-        <div class="card-body p-4">
-            <div class="row align-items-center">
-                <div class="col-md-2">
-                    <label class="fw-bold text-secondary text-uppercase small">Chọn POI</label>
-                </div>
-                <div class="col-md-6">
-                    <select class="form-select border-primary-subtle shadow-sm" @onchange="OnPoiChanged">
+    @if (poisLoadError && pois == null)
+    {
+        <section class="fg-error" role="alert">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <h2>Không tải được danh sách POI</h2>
+            <p>Kiểm tra WebAPI đang chạy rồi thử lại.</p>
+            <p class="small fg-mono">@message</p>
+            <button type="button" class="fg-btn fg-btn-primary" @onclick="RetryLoadPois">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                Thử lại
+            </button>
+        </section>
+    }
+    else if (pois == null)
+    {
+        <section class="fg-card d-grid gap-3" aria-label="Đang tải danh sách POI">
+            <span class="fg-skeleton fg-skeleton-line" aria-hidden="true"></span>
+            <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
+        </section>
+    }
+    else if (!pois.Any())
+    {
+        <section class="fg-empty">
+            <i class="bi bi-mic" aria-hidden="true"></i>
+            <h2>Chưa có điểm tham quan</h2>
+            <p>Cần có ít nhất một POI trước khi quản lý thuyết minh.</p>
+            @if (Session.IsAdmin)
+            {
+                <a href="/pois" class="fg-btn fg-btn-primary">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    Đi tới Điểm tham quan
+                </a>
+            }
+        </section>
+    }
+    else
+    {
+        <section class="fg-card" aria-labelledby="audio-poi-label">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-7 col-lg-6">
+                    <label id="audio-poi-label" class="form-label" for="audio-poi-select">Chọn điểm tham quan</label>
+                    <select id="audio-poi-select" class="form-select form-select-lg" value="@selectedPoiId" @onchange="OnPoiChanged">
                         <option value="0">-- Chọn địa điểm để quản lý --</option>
-                        @if (pois != null)
+                        @foreach (var poi in pois)
                         {
-                            @foreach (var poi in pois)
-                            {
-                                <option value="@poi.Id">@poi.Name</option>
-                            }
+                            <option value="@poi.Id">@poi.Name</option>
                         }
                     </select>
                 </div>
+                <div class="col-12 col-md-5 col-lg-6 d-flex flex-wrap gap-2 justify-content-md-end">
+                    @if (selectedPoiId > 0)
+                    {
+                        <span class="fg-stamp">POI <span class="fg-mono">#@selectedPoiId</span></span>
+                        <span class="fg-stamp fg-stamp-ok"><span class="fg-mono">@(translations?.Count ?? 0)</span> BẢN DỊCH</span>
+                    }
+                </div>
             </div>
-        </div>
-    </div>
+        </section>
 
-    @if (selectedPoiId > 0)
-    {
-        <div class="card border-0 shadow-sm rounded-3 overflow-hidden animate__animated animate__fadeInUp">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="bg-primary text-white text-uppercase small">
-                        <tr>
-                            <th class="ps-4 py-3">Ngôn ngữ</th>
-                            <th>Nội dung văn bản</th>
-                            <th class="text-center">Nghe thử (Web)</th>
-                            <th class="text-center pe-4">Hành động</th>
-                        </tr>
-                    </thead>
-                    <tbody class="bg-white">
-                        @if (translations == null)
-                        {
-                            <tr>
-                                <td colspan="4" class="text-center py-5">
-                                    <div class="spinner-border text-primary" role="status"></div>
-                                </td>
-                            </tr>
-                        }
-                        else
-                        {
-                            @foreach (var t in translations)
-                            {
-                                <tr>
-                                    <td class="ps-4">
-                                        <div class="d-flex align-items-center gap-2">
-                                            <span class="fs-5">@GetFlag(t.Language)</span>
-                                            <span class="fw-bold text-dark">@t.Language.ToUpper()</span>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <div class="text-muted small text-truncate" style="max-width: 400px;" title="@t.Text">
-                                            @t.Text
-                                        </div>
-                                    </td>
-                                    <td class="text-center">
-                                        <button class="btn btn-sm btn-outline-secondary rounded-circle shadow-sm" 
-                                                @onclick="() => PlayPreview(t.Text, t.Language)"
-                                                title="Nghe thử giọng máy trình duyệt">
-                                            <i class="bi bi-volume-up-fill"></i>
-                                        </button>
-                                    </td>
-                                    <td class="text-center pe-4">
-                                        <button class="btn @(updatedLanguages.Contains(t.Language) ? "btn-success" : "btn-outline-primary") btn-sm px-4 rounded-pill shadow-sm"
-                                                @onclick="() => UpdateDeviceTts(t)"
-                                                disabled="@isGenerating">
-                                            @if (generatingLang == t.Language)
-                                            {
-                                                <span class="spinner-border spinner-border-sm me-1"></span>
-                                            }
-                                            else
-                                            {
-                                                <i class="bi bi-cloud-arrow-up-fill me-1"></i>
-                                            }
-                                            @(updatedLanguages.Contains(t.Language) ? "Đã cập nhật" : "Cập nhật App")
-                                        </button>
-                                    </td>
-                                </tr>
-                            }
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </div>
+        @if (selectedPoiId == 0)
+        {
+            <section class="fg-empty">
+                <i class="bi bi-volume-up" aria-hidden="true"></i>
+                <h2>Chưa chọn địa điểm</h2>
+                <p>Chọn một POI ở trên để nghe thử giọng đọc trình duyệt và đồng bộ TTS lên ứng dụng.</p>
+            </section>
+        }
+        else if (translationsLoadError)
+        {
+            <section class="fg-error" role="alert">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <h2>Không tải được bản dịch thuyết minh</h2>
+                <p>Vui lòng kiểm tra kết nối WebAPI rồi thử lại.</p>
+                <button type="button" class="fg-btn fg-btn-primary" @onclick="LoadTranslations">
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                    Thử lại
+                </button>
+            </section>
+        }
+        else if (translations == null)
+        {
+            <section class="translation-list" aria-label="Đang tải nội dung thuyết minh">
+                @for (var i = 0; i < 3; i++)
+                {
+                    <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
+                }
+            </section>
+        }
+        else if (!translations.Any())
+        {
+            <section class="fg-empty">
+                <i class="bi bi-translate" aria-hidden="true"></i>
+                <h2>POI này chưa có bản dịch</h2>
+                <p>Hãy tạo nội dung thuyết minh ở trang Bản dịch trước khi đồng bộ TTS.</p>
+                <a href="/translations" class="fg-btn fg-btn-primary">
+                    <i class="bi bi-translate" aria-hidden="true"></i>
+                    Mở trang Bản dịch
+                </a>
+            </section>
+        }
+        else
+        {
+            <section class="translation-list" aria-label="Danh sách thuyết minh theo ngôn ngữ">
+                @foreach (var t in translations)
+                {
+                    var isUpdated = updatedLanguages.Contains(t.Language);
+                    var isCurrentGenerating = generatingLang == t.Language;
+
+                    <article class="fg-card translation-card" @key="t.Id">
+                        <div class="translation-card-header">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span aria-hidden="true">@GetFlag(t.Language)</span>
+                                <span class="fg-stamp fg-stamp-ok">@t.Language.ToUpperInvariant()</span>
+                                <span class="fg-mono small text-body-secondary">#@t.Id</span>
+                                @if (isUpdated)
+                                {
+                                    <span class="fg-stamp fg-stamp-ok">ĐÃ ĐỒNG BỘ</span>
+                                }
+                                else
+                                {
+                                    <span class="fg-stamp fg-stamp-warn">CHỜ ĐỒNG BỘ</span>
+                                }
+                            </div>
+
+                            <div class="action-row">
+                                <button type="button"
+                                        class="fg-btn"
+                                        @onclick="() => PlayPreview(t.Text, t.Language)"
+                                        title="Nghe thử giọng máy trình duyệt">
+                                    <i class="bi bi-volume-up-fill" aria-hidden="true"></i>
+                                    Nghe thử
+                                </button>
+                                <button type="button"
+                                        class="fg-btn @(isUpdated ? "" : "fg-btn-primary")"
+                                        @onclick="() => UpdateDeviceTts(t)"
+                                        disabled="@isGenerating">
+                                    @if (isCurrentGenerating)
+                                    {
+                                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                                        <span>Đang đồng bộ…</span>
+                                    }
+                                    else
+                                    {
+                                        <i class="bi @(isUpdated ? "bi-check-circle" : "bi-cloud-arrow-up-fill")" aria-hidden="true"></i>
+                                        <span>@(isUpdated ? "Đã cập nhật" : "Cập nhật App")</span>
+                                    }
+                                </button>
+                            </div>
+                        </div>
+
+                        <p>@t.Text</p>
+                    </article>
+                }
+            </section>
+        }
     }
 </div>
-
-<style>
-    .table thead th { font-weight: 700; letter-spacing: 0.5px; border: none; }
-    .table tbody tr:hover { background-color: #f8faff; }
-    .animate__animated { animation-duration: 0.5s; }
-</style>
 
 @code {
     private List<PoiDto>? pois;
@@ -126,6 +194,8 @@
     private int selectedPoiId = 0;
     private string? message;
     private bool isError = false;
+    private bool poisLoadError = false;
+    private bool translationsLoadError = false;
     private bool isGenerating = false;
     private string? generatingLang;
 
@@ -137,34 +207,77 @@
 
     private async Task LoadPois()
     {
-        try {
+        poisLoadError = false;
+        try
+        {
             var http = Api.Client;
-            var allPois = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi");
-            pois = Session.IsAdmin ? allPois : allPois?.Where(p => p.Id == Session.PoiId).ToList();
-        } catch { isError = true; message = "Không thể kết nối API."; }
+            var allPois = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi") ?? new();
+            pois = Session.IsAdmin ? allPois : allPois.Where(p => p.Id == Session.PoiId).ToList();
+        }
+        catch (Exception ex)
+        {
+            poisLoadError = true;
+            isError = true;
+            message = $"Không thể kết nối API: {ex.Message}";
+        }
+    }
+
+    private async Task RetryLoadPois()
+    {
+        ClearMessage();
+        pois = null;
+        await LoadPois();
     }
 
     private async Task OnPoiChanged(ChangeEventArgs e)
     {
-        selectedPoiId = int.Parse(e.Value?.ToString() ?? "0");
+        selectedPoiId = int.TryParse(e.Value?.ToString(), out var id) ? id : 0;
         updatedLanguages.Clear();
-        message = null;
-        if (selectedPoiId > 0) await LoadTranslations();
+        ClearMessage();
+        translationsLoadError = false;
+
+        if (selectedPoiId > 0)
+        {
+            translations = null;
+            await LoadTranslations();
+        }
+        else
+        {
+            translations = null;
+        }
     }
 
     private async Task LoadTranslations()
     {
-        try {
+        translationsLoadError = false;
+        translations = null;
+
+        try
+        {
             var http = Api.Client;
-            translations = await http.GetFromJsonAsync<List<TranslationDto>>($"/api/Translation/{selectedPoiId}");
-        } catch { isError = true; message = "Lỗi tải bản dịch."; }
+            translations = await http.GetFromJsonAsync<List<TranslationDto>>($"/api/Translation/{selectedPoiId}") ?? new();
+        }
+        catch (Exception ex)
+        {
+            translationsLoadError = true;
+            translations = new();
+            isError = true;
+            message = $"Lỗi tải bản dịch: {ex.Message}";
+        }
     }
 
     // --- HÀM NGHE THỬ ---
     private async Task PlayPreview(string text, string lang)
     {
-        string browserLang = lang.ToLower() switch {
-            "vi" => "vi-VN", "en" => "en-US", "fr" => "fr-FR", "ja" => "ja-JP", "ko" => "ko-KR", "zh" => "zh-CN", _ => lang
+        string browserLang = lang.ToLower() switch
+        {
+            "vi" => "vi-VN",
+            "en" => "en-US",
+            "fr" => "fr-FR",
+            "ja" => "ja-JP",
+            "ko" => "ko-KR",
+            "zh" => "zh-CN",
+            _ => lang
         };
         await JS.InvokeVoidAsync("speakText", text, browserLang);
     }
@@ -172,21 +285,51 @@
     // --- HÀM CẬP NHẬT DATABASE ---
     private async Task UpdateDeviceTts(TranslationDto t)
     {
-        isGenerating = true; generatingLang = t.Language;
-        try {
+        isGenerating = true;
+        generatingLang = t.Language;
+        try
+        {
             var http = Api.Client;
             var response = await http.PostAsJsonAsync("/api/Tts/generate", new { PoiId = selectedPoiId, Text = t.Text, Language = t.Language });
-            if (response.IsSuccessStatusCode) {
+            if (response.IsSuccessStatusCode)
+            {
                 updatedLanguages.Add(t.Language);
-                message = "✅ Đã đồng bộ nội dung. App Mobile sẽ đọc bản mới nhất!";
+                message = "Đã đồng bộ nội dung. App Mobile sẽ đọc bản mới nhất!";
                 isError = false;
             }
-        } catch { isError = true; message = "Lỗi kết nối server."; }
-        finally { isGenerating = false; generatingLang = null; }
+            else
+            {
+                isError = true;
+                message = $"Không thể đồng bộ nội dung: {await response.Content.ReadAsStringAsync()}";
+            }
+        }
+        catch
+        {
+            isError = true;
+            message = "Lỗi kết nối server.";
+        }
+        finally
+        {
+            isGenerating = false;
+            generatingLang = null;
+        }
     }
 
-    private string GetFlag(string code) => code.ToLower() switch {
-        "vi" => "🇻🇳", "en" => "🇺🇸", "zh" => "🇨🇳", "ja" => "🇯🇵", "ko" => "🇰🇷", "fr" => "🇫🇷", _ => "🌐"
+    private void ClearMessage()
+    {
+        message = null;
+        isError = false;
+    }
+
+    private string GetFlag(string code) => code.ToLower() switch
+    {
+        "vi" => "🇻🇳",
+        "en" => "🇺🇸",
+        "zh" => "🇨🇳",
+        "ja" => "🇯🇵",
+        "ko" => "🇰🇷",
+        "fr" => "🇫🇷",
+        _ => "🌐"
     };
 
     public class PoiDto { public int Id { get; set; } public string Name { get; set; } = ""; }

@@ -7,161 +7,236 @@
 <PageTitle>Quản lý bản dịch</PageTitle>
 
 <div class="cms-page">
-    <section class="cms-hero">
+    <header class="page-header">
         <div>
-            <span class="eyebrow">Nội dung đa ngôn ngữ</span>
             <h1>Quản lý bản dịch</h1>
             <p>Soạn nội dung thuyết minh cho từng POI, lưu bản nguồn và tự động dịch sang các ngôn ngữ đang được cấu hình.</p>
         </div>
-    </section>
+        @if (pois != null)
+        {
+            <span class="fg-stamp fg-stamp-ok">
+                <span class="fg-mono">@AvailableLanguageOptions.Count()</span> NGÔN NGỮ
+            </span>
+        }
+    </header>
 
-    @if (!string.IsNullOrWhiteSpace(message))
+    @if (!string.IsNullOrWhiteSpace(message) && !baseLoadError)
     {
-        <div class="alert @(isError ? "alert-danger" : "alert-info") border-0 shadow-sm d-flex align-items-center justify-content-between">
-            <span><i class="bi @(isError ? "bi-exclamation-triangle" : "bi-info-circle")"></i>@message</span>
-            <button type="button" class="btn-close" @onclick="ClearMessage"></button>
+        <div class="alert @(isError ? "alert-danger" : "alert-info") d-flex align-items-center justify-content-between gap-3" role="@(isError ? "alert" : "status")">
+            <span><i class="bi @(isError ? "bi-exclamation-triangle" : "bi-info-circle")" aria-hidden="true"></i>@message</span>
+            <button type="button" class="btn-close" aria-label="Đóng thông báo" @onclick="ClearMessage"></button>
         </div>
     }
 
-    <div class="cms-split">
-        <section class="cms-panel form-panel">
-            <div class="panel-heading">
-                <div>
-                    <h2>Soạn nội dung</h2>
-                    <p>Chọn POI, chọn ngôn ngữ nguồn rồi lưu để hệ thống cập nhật bản dịch.</p>
+    @if (baseLoadError && pois == null)
+    {
+        <section class="fg-error" role="alert">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <h2>Không tải được dữ liệu bản dịch</h2>
+            <p>Kiểm tra WebAPI đang chạy rồi thử lại.</p>
+            <p class="small fg-mono">@message</p>
+            <button type="button" class="fg-btn fg-btn-primary" @onclick="RetryBaseData">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                Thử lại
+            </button>
+        </section>
+    }
+    else if (pois == null)
+    {
+        <div class="cms-split" aria-label="Đang tải dữ liệu bản dịch">
+            <section class="fg-card d-grid gap-3">
+                <span class="fg-skeleton fg-skeleton-line" aria-hidden="true"></span>
+                <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
+                <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
+            </section>
+            <section class="fg-card d-grid gap-3">
+                <span class="fg-skeleton fg-skeleton-line" aria-hidden="true"></span>
+                <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
+                <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
+            </section>
+        </div>
+    }
+    else if (!pois.Any())
+    {
+        <section class="fg-empty">
+            <i class="bi bi-geo-alt" aria-hidden="true"></i>
+            <h2>Chưa có điểm tham quan</h2>
+            <p>Cần có ít nhất một POI trước khi quản lý bản dịch.</p>
+            @if (Session.IsAdmin)
+            {
+                <a href="/pois" class="fg-btn fg-btn-primary">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    Đi tới Điểm tham quan
+                </a>
+            }
+        </section>
+    }
+    else
+    {
+        <div class="cms-split">
+            <section class="fg-card sticky-panel" aria-labelledby="translation-form-title">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="translation-form-title">Soạn nội dung</h2>
+                        <p>Chọn POI, chọn ngôn ngữ nguồn rồi lưu để hệ thống cập nhật bản dịch.</p>
+                    </div>
                 </div>
-            </div>
 
-            <div class="mb-3">
-                <label class="form-label">Điểm tham quan</label>
-                <select class="form-select form-select-lg" value="@selectedPoiId" @onchange="OnPoiChanged">
-                    <option value="0">Chọn POI cần quản lý</option>
-                    @if (pois != null)
-                    {
+                <div class="mb-3">
+                    <label class="form-label" for="translation-poi-select">Điểm tham quan</label>
+                    <select id="translation-poi-select" class="form-select form-select-lg" value="@selectedPoiId" @onchange="OnPoiChanged">
+                        <option value="0">Chọn POI cần quản lý</option>
                         @foreach (var poi in pois)
                         {
                             <option value="@poi.Id">@poi.Name</option>
                         }
-                    }
-                </select>
-            </div>
+                    </select>
+                </div>
 
-            @if (selectedPoiId > 0)
-            {
-                @if (CanEditSelectedPoi)
+                @if (selectedPoiId > 0)
                 {
-                    <div class="mb-3">
-                        <label class="form-label">Ngôn ngữ nguồn</label>
-                        <select class="form-select" @bind="form.Language">
-                            @foreach (var lang in AvailableLanguageOptions)
-                            {
-                                <option value="@lang.Code">@lang.Name (@lang.Code.ToUpperInvariant())</option>
-                            }
-                        </select>
-                    </div>
+                    @if (CanEditSelectedPoi)
+                    {
+                        <div class="mb-3">
+                            <label class="form-label" for="translation-lang-select">Ngôn ngữ nguồn</label>
+                            <select id="translation-lang-select" class="form-select" @bind="form.Language">
+                                @foreach (var lang in AvailableLanguageOptions)
+                                {
+                                    <option value="@lang.Code">@lang.Name (@lang.Code.ToUpperInvariant())</option>
+                                }
+                            </select>
+                        </div>
 
-                    <div class="mb-3">
-                        <label class="form-label">Nội dung thuyết minh</label>
-                        <textarea class="form-control" rows="10" @bind="form.Text" placeholder="Nhập nội dung giới thiệu món ăn, câu chuyện, nguồn gốc hoặc hướng dẫn tham quan..."></textarea>
-                    </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="translation-text">Nội dung thuyết minh</label>
+                            <textarea id="translation-text"
+                                      class="form-control"
+                                      rows="9"
+                                      @bind="form.Text"
+                                      placeholder="Nhập nội dung giới thiệu món ăn, câu chuyện, nguồn gốc hoặc hướng dẫn tham quan..."></textarea>
+                        </div>
 
-                    <div class="form-actions">
-                        <button class="btn btn-outline-secondary" @onclick="ResetForm">Làm mới</button>
-                        <button class="btn btn-success" @onclick="SaveTranslation" disabled="@isSaving">
-                            @if (isSaving)
+                        <div class="form-actions">
+                            <button type="button" class="fg-btn" @onclick="ResetForm">Làm mới</button>
+                            <button type="button" class="fg-btn fg-btn-primary" @onclick="SaveTranslation" disabled="@isSaving">
+                                @if (isSaving)
+                                {
+                                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                                    <span>Đang lưu…</span>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-translate" aria-hidden="true"></i>
+                                    <span>Lưu và dịch</span>
+                                }
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="permission-note">
+                            <i class="bi bi-lock" aria-hidden="true"></i>
+                            <span>Tài khoản này không có quyền chỉnh sửa nội dung của POI đã chọn.</span>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="permission-note muted">
+                        <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
+                        <span>Chọn một POI để bắt đầu soạn nội dung.</span>
+                    </div>
+                }
+            </section>
+
+            <section class="fg-card" aria-labelledby="translation-list-title">
+                <div class="panel-heading toolbar-heading">
+                    <div>
+                        <h2 id="translation-list-title">Bản dịch hiện có</h2>
+                        <p>
+                            @SelectedPoiName
+                            @if (selectedPoiId > 0)
                             {
-                                <span class="spinner-border spinner-border-sm"></span>
-                                <span>Đang lưu</span>
+                                <span class="fg-mono"> (#@selectedPoiId)</span>
                             }
-                            else
-                            {
-                                <i class="bi bi-translate"></i>
-                                <span>Lưu và dịch</span>
-                            }
+                        </p>
+                    </div>
+                    <span class="fg-stamp fg-stamp-ok">
+                        <span class="fg-mono">@(translations?.Count ?? 0)</span> BẢN DỊCH
+                    </span>
+                </div>
+
+                @if (selectedPoiId == 0)
+                {
+                    <div class="fg-empty">
+                        <i class="bi bi-chat-left-text" aria-hidden="true"></i>
+                        <h3>Chưa chọn POI</h3>
+                        <p>Danh sách bản dịch sẽ hiển thị sau khi chọn điểm tham quan.</p>
+                    </div>
+                }
+                else if (translationsLoadError)
+                {
+                    <div class="fg-error" role="alert">
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                        <h3>Không tải được bản dịch</h3>
+                        <p>Vui lòng kiểm tra kết nối WebAPI rồi thử lại.</p>
+                        <button type="button" class="fg-btn fg-btn-primary" @onclick="LoadTranslations">
+                            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                            Thử lại
                         </button>
+                    </div>
+                }
+                else if (translations == null)
+                {
+                    <div class="d-grid gap-3" aria-label="Đang tải bản dịch">
+                        @for (var i = 0; i < 3; i++)
+                        {
+                            <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
+                        }
+                    </div>
+                }
+                else if (!translations.Any())
+                {
+                    <div class="fg-empty">
+                        <i class="bi bi-translate" aria-hidden="true"></i>
+                        <h3>Chưa có bản dịch</h3>
+                        <p>Hãy nhập nội dung nguồn ở khung bên cạnh để tạo bản dịch đầu tiên.</p>
                     </div>
                 }
                 else
                 {
-                    <div class="permission-note">
-                        <i class="bi bi-lock"></i>
-                        Tài khoản này không có quyền chỉnh sửa nội dung của POI đã chọn.
+                    <div class="translation-list">
+                        @foreach (var translation in translations.OrderBy(t => t.Language))
+                        {
+                            <article class="fg-card translation-card" @key="translation.Id">
+                                <div class="translation-card-header">
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <span class="fg-stamp fg-stamp-ok">@translation.Language.ToUpperInvariant()</span>
+                                        <strong>@GetLanguageName(translation.Language)</strong>
+                                        <span class="fg-mono small text-body-secondary">#@translation.Id</span>
+                                    </div>
+                                    @if (CanEditSelectedPoi)
+                                    {
+                                        <div class="action-row">
+                                            <button type="button" class="fg-btn" @onclick="() => EditTranslation(translation)">
+                                                <i class="bi bi-pencil" aria-hidden="true"></i>
+                                                Sửa
+                                            </button>
+                                            <button type="button" class="fg-btn" style="border-color: var(--fg-accent); color: var(--fg-accent);" @onclick="() => DeleteTranslation(translation.Id)">
+                                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                                Xóa
+                                            </button>
+                                        </div>
+                                    }
+                                </div>
+                                <p>@translation.Text</p>
+                            </article>
+                        }
                     </div>
                 }
-            }
-            else
-            {
-                <div class="permission-note muted">
-                    <i class="bi bi-arrow-left-right"></i>
-                    Chọn một POI để bắt đầu soạn nội dung.
-                </div>
-            }
-        </section>
-
-        <section class="cms-panel">
-            <div class="panel-heading toolbar-heading">
-                <div>
-                    <h2>Bản dịch hiện có</h2>
-                    <p>@SelectedPoiName</p>
-                </div>
-                <span class="status-pill info">@(translations?.Count ?? 0) bản dịch</span>
-            </div>
-
-            @if (selectedPoiId == 0)
-            {
-                <div class="empty-state">
-                    <i class="bi bi-chat-left-text"></i>
-                    <h3>Chưa chọn POI</h3>
-                    <p>Danh sách bản dịch sẽ hiển thị sau khi chọn điểm tham quan.</p>
-                </div>
-            }
-            else if (translations == null)
-            {
-                <div class="empty-state">
-                    <div class="spinner-border text-primary" role="status"></div>
-                    <p>Đang tải bản dịch...</p>
-                </div>
-            }
-            else if (!translations.Any())
-            {
-                <div class="empty-state">
-                    <i class="bi bi-translate"></i>
-                    <h3>Chưa có bản dịch</h3>
-                    <p>Hãy nhập nội dung nguồn ở khung bên trái để tạo bản dịch đầu tiên.</p>
-                </div>
-            }
-            else
-            {
-                <div class="translation-list">
-                    @foreach (var translation in translations.OrderBy(t => t.Language))
-                    {
-                        <article class="translation-card">
-                            <div class="translation-card-header">
-                                <div>
-                                    <span class="language-chip">@GetLanguageName(translation.Language)</span>
-                                    <strong>@translation.Language.ToUpperInvariant()</strong>
-                                </div>
-                                @if (CanEditSelectedPoi)
-                                {
-                                    <div class="action-row">
-                                        <button class="btn btn-outline-primary btn-sm" @onclick="() => EditTranslation(translation)">
-                                            <i class="bi bi-pencil"></i>
-                                            Sửa
-                                        </button>
-                                        <button class="btn btn-outline-danger btn-sm" @onclick="() => DeleteTranslation(translation.Id)">
-                                            <i class="bi bi-trash"></i>
-                                            Xóa
-                                        </button>
-                                    </div>
-                                }
-                            </div>
-                            <p>@translation.Text</p>
-                        </article>
-                    }
-                </div>
-            }
-        </section>
-    </div>
+            </section>
+        </div>
+    }
 </div>
 
 @code {
@@ -172,6 +247,8 @@
     private int selectedPoiId;
     private string? message;
     private bool isError;
+    private bool baseLoadError;
+    private bool translationsLoadError;
     private bool isSaving;
 
     private IEnumerable<SupportedLanguageDto> AvailableLanguageOptions =>
@@ -201,6 +278,7 @@
     // Công dụng: tải danh sách POI và ngôn ngữ đang hỗ trợ từ API.
     private async Task LoadBaseData()
     {
+        baseLoadError = false;
         try
         {
             var http = Api.Client;
@@ -211,8 +289,17 @@
         }
         catch (Exception ex)
         {
+            baseLoadError = true;
             SetMessage($"Không thể tải dữ liệu nền: {ex.Message}", true);
         }
+    }
+
+    // Công dụng: thử tải lại dữ liệu nền khi gặp lỗi kết nối.
+    private async Task RetryBaseData()
+    {
+        ClearMessage();
+        pois = null;
+        await LoadBaseData();
     }
 
     // Công dụng: xử lý khi người dùng chọn POI khác và tải bản dịch tương ứng.
@@ -221,9 +308,11 @@
         selectedPoiId = int.TryParse(e.Value?.ToString(), out var id) ? id : 0;
         ResetForm();
         ClearMessage();
+        translationsLoadError = false;
 
         if (selectedPoiId > 0)
         {
+            translations = null;
             await LoadTranslations();
         }
         else
@@ -235,6 +324,9 @@
     // Công dụng: tải toàn bộ bản dịch của POI đang chọn.
     private async Task LoadTranslations()
     {
+        translationsLoadError = false;
+        translations = null;
+
         try
         {
             var http = Api.Client;
@@ -242,6 +334,7 @@
         }
         catch (Exception ex)
         {
+            translationsLoadError = true;
             translations = new();
             SetMessage($"Không thể tải bản dịch: {ex.Message}", true);
         }
