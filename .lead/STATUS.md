@@ -89,3 +89,11 @@ undmin`). Không tự tắt khi owner đang xem.
 
 ## Questions for owner
 - Key Azure Speech để bật TTS server (owner tự tạo resource, không gửi key vào chat hay repo).
+
+## Tiến độ Phase 3 (cập nhật 2026-12-02 đêm)
+- Quy tắc owner: effort worker từ medium trở lên (không low); research chỉ để local (`.lead/research/*` bị ignore, trừ poi-data.md); chỉ merge khi CI xanh hẳn; agy headless cần `--settings '{"permissions":{"allow":["read_file(**)","read_file(*)","list_dir(**)","grep_search(**)","find_by_name(**)"]}}'`; DESIGN.md bị git-exclude cục bộ nhưng đã `add -f` vào repo; chạy worker từ trong worktree (cd + kiểm tra pwd).
+- XONG/merge: #22-#27 (docs, D1 research, DESIGN, U1 khung UI, D2 seed 7 POI Vĩnh Khánh + updater), #28 U2 (POI/bản đồ/dịch/audio), #29 U3 (Tour/QR), #30 U4 (Tổng quan/Thống kê/Giám sát/Tài khoản/Đăng nhập), #31 T0 (68 test, coverage 96.3%, CI in coverage). R1 market research xong (local `.lead/research/market.md`).
+- CHƯA LÀM (thứ tự): (1) chạy `tools/update-real-db` lên DB thật `WebAPI/FoodGuide.db`: dry-run rồi `--apply` (tự backup), sửa POI id 6 lat 160; (2) fix bug Tour: tạo/sửa Tour lưu được nhưng serialize response lỗi vòng tham chiếu (Codex, kèm test success-path); (3) T1 Codex Playwright: video + WCAG + responsive WebAdmin, lưu `.lead/evidence/`; (4) A1 agy app MAUI (bản đồ trên, tự TTS + "Đang thuyết minh" + Dừng); (5) A2 Codex test emulator (screenrecord); (6) README ảnh chính + docs.
+- Preview: WebAdmin develop http://localhost:5310 -> API http://localhost:5200 (API chạy từ `D:\DoAnTMAT\run\api-new` ở Development, DB thật, build cũ chưa có D2). 5110/5210 đang tắt; khi owner duyệt UI thì restart dashboard 5210 từ develop.
+- Folder Windows khoá, xoá sau reboot: `../wt-codex-seed-db`, `../wt-lead-android-bugfix`, các `../wt-agy-*` cũ.
+- Không còn worker nào đang chạy.
