@@ -1,6 +1,6 @@
 # Lead status
 
-Phase: 2 (chất lượng) xong
+Phase: 3 (redesign UI) — chờ owner chọn visual direction
 Cập nhật: 2026-12-01
 
 ## Tasks
@@ -20,7 +20,7 @@ Cập nhật: 2026-12-01
 | 11 | 2.2 | GitHub Actions build + test, badge | Lead | – | xong (report 11) | `lead/ci-workflow` |
 | 12 | 2.4 | TTS thật phía server (Azure Speech) | Codex | gpt-6.2-sol (high) | xong (report 12), chưa thử với key Azure thật | `codex/server-tts` |
 | 13 | 2.1 | Test CRUD POI, validate toạ độ | Lead | – | xong (report 13) | `lead/poi-validation` |
-| 14 | fix | Bug app Android: deep link, thẻ ngôn ngữ, dịch thiếu, TTS lỗi | Lead | – | PR đang chờ CI (report 14) | `lead/android-bugfix` |
+| 14 | fix | Bug app Android: deep link, thẻ ngôn ngữ, dịch thiếu, TTS lỗi | Lead | – | xong, PR #21 (report 14) | `lead/android-bugfix` |
 
 ## Git workflow (owner yêu cầu)
 - Mỗi task một branch từ `develop`, PR vào `develop` trên `kutin2005gl/food-guide` (private, remote `foodguide`). Lead review rồi merge (`gh pr merge --merge`). Không push thẳng `develop`/`main`.
@@ -28,10 +28,12 @@ Cập nhật: 2026-12-01
 - Dọn folder 2026-11-30: đã xoá các bản copy cũ và nhánh cũ; bản lưu ở `D:\DoAnTMAT\tham-khao` (xem `DOC-TRUOC.md`).
 
 ## Đang làm / bước tiếp theo
-- Phase 2 xong (2.1–2.4). Dừng ở đây; không tự sang Phase 3 trước khi owner đồng ý.
+- Phase 2 xong. Owner đã đồng ý Phase 3 (2026-12-02). Bước hiện tại: lead trình 2–3 visual direction (artifact), DỪNG chờ owner chọn trước khi giao worker.
+- Quy tắc test video: Android `adb shell screenrecord` (<=180s/file, rồi `adb pull`); web Playwright `recordVideo`; lưu `.lead/evidence/`, KHÔNG commit video (chỉ vài ảnh chính cho README). Worker không xem được video → dùng log/uiautomator dump/screenshot; phần không test được (âm thanh thật, thiết bị thật, TTS -7) ghi rõ trong report.
+- Azure Speech key: owner sẽ có sau, không hỏi lại.
 - Chờ owner: key Azure Speech (gói free F0) để thử TTS thật.
 - Backlog: app chưa phát audio từ server, nhãn LIVE còn sau khi dừng theo dõi, trang Tour không có cache offline, POI id 6 có latitude 160 trong database thật.
-- Folder rỗng/bị khoá `../wt-*` còn sót (không còn là worktree); xoá khi hết bị khoá.
+- Folder rỗng `../wt-lead-android-bugfix` vẫn bị Windows khoá (thử xoá 2026-12-02), bỏ qua; thử lại sau khi reboot.
 
 ## Web đang chạy cho owner (2026-12-01, lead mở)
 - Database thật: API http://localhost:5200 (`D:\DoAnTMAT
