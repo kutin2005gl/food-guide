@@ -15,8 +15,8 @@ main {
 }
 
 .sidebar {
-    background: var(--surface);
-    border-bottom: 1px solid var(--line);
+    background: var(--fg-surface);
+    border-bottom: var(--fg-border);
     position: sticky;
     top: 0;
     z-index: 800;
@@ -29,7 +29,7 @@ main {
 
     .sidebar {
         border-bottom: 0;
-        border-right: 1px solid var(--line);
+        border-right: var(--fg-border);
         flex: none;
         height: 100vh;
         position: sticky;
@@ -43,11 +43,11 @@ main {
 }
 
 #blazor-error-ui {
-    background: var(--danger-bg);
-    border-top: 1px solid var(--danger);
+    background: var(--fg-accent-tint);
+    border-top: 2px solid var(--fg-accent);
     bottom: 0;
     box-sizing: border-box;
-    color: var(--danger);
+    color: var(--fg-accent);
     display: none;
     left: 0;
     padding: var(--space-3) 4rem var(--space-3) var(--space-4);

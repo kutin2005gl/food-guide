@@ -11,3 +11,6 @@
 - **Ràng buộc:** không chạy lệnh shell, lead tự build. Chữ giao diện tiếng Việt. Không thêm package.
 - **Acceptance:** lead chạy `dotnet build WebAdmin` 0 error; trang chạy được ở 375px và 1280px.
 - **Report:** 5 dòng cuối `.lead/reports/16-u1-ui-foundation.md`: file đổi, class dùng chung đã tạo, điểm chưa làm.
+
+## Vòng 2 (bắt buộc)
+Vòng 1 chưa đọc được DESIGN.md. Giờ `DESIGN.md` đã ở gốc repo. Đọc nó và sửa `WebAdmin/wwwroot/app.css` + layout để dùng ĐÚNG token `--fg-*` (light + dark), font Be Vietnam Pro/JetBrains Mono, viền 2px + shadow cứng cho `.fg-card`, tem `.fg-stamp`, nút `.fg-btn`/`.fg-btn-primary`, focus ring accent. Thay các màu/biến cũ không theo bảng. Không chạy lệnh shell.
