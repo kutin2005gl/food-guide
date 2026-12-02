@@ -89,3 +89,11 @@ undmin`). Không tự tắt khi owner đang xem.
 
 ## Questions for owner
 - Key Azure Speech để bật TTS server (owner tự tạo resource, không gửi key vào chat hay repo).
+
+## Tiến độ Phase 3 (cập nhật 2026-12-02 tối)
+- Quy tắc owner: effort worker từ medium trở lên (không low); research chỉ để local (`.lead/research/*` bị ignore, trừ poi-data.md); agy headless cần `--settings '{"permissions":{"allow":["read_file(**)","read_file(*)","list_dir(**)","grep_search(**)","find_by_name(**)"]}}'`; DESIGN.md bị git-exclude cục bộ nhưng đã `add -f` vào repo.
+- XONG/merge: #22 docs, #23 D1, #24 brief+DESIGN, #25 status, #26 U1 (khung UI), #27 D2 (seed 7 POI Vĩnh Khánh, 6 ngôn ngữ, updater `tools/update-real-db`, mặc định dry-run).
+- ĐANG CHẠY (worktree ../wt-<tên>): agy U2 `agy/u2-pois-map`, U3 `agy/u3-tours-qr`, U4 `agy/u4-stats-monitor-users`, Codex T0 `codex/coverage`. Brief 18-21. Báo cáo agy ở `../agy-<tên>.txt`, Codex ở `.lead/reports/21-*.md`.
+- CHƯA LÀM: chạy updater lên DB thật (`tools/update-real-db`, có backup, `--apply`); T1 Codex Playwright video+WCAG+responsive; A1 agy app MAUI (bản đồ trên, tự TTS + "Đang thuyết minh" + Dừng); A2 Codex test emulator. R1 market research xong (local `.lead/research/market.md`).
+- Preview: WebAdmin develop ở http://localhost:5310 trỏ API http://localhost:5200 (API chạy từ `D:\DoAnTMATunpi-new`, Development, DB thật). 5110/5210 đang tắt.
+- Mỗi task xong: review diff --stat + build + test, mở PR từ nhánh worker, CHỜ CI xanh rồi merge, xoá worktree + nhánh.
