@@ -20,6 +20,7 @@ Cập nhật: 2026-12-01
 | 11 | 2.2 | GitHub Actions build + test, badge | Lead | – | xong (report 11) | `lead/ci-workflow` |
 | 12 | 2.4 | TTS thật phía server (Azure Speech) | Codex | gpt-6.2-sol (high) | xong (report 12), chưa thử với key Azure thật | `codex/server-tts` |
 | 13 | 2.1 | Test CRUD POI, validate toạ độ | Lead | – | xong (report 13) | `lead/poi-validation` |
+| 14 | fix | Bug app Android: deep link, thẻ ngôn ngữ, dịch thiếu, TTS lỗi | Lead | – | PR đang chờ CI (report 14) | `lead/android-bugfix` |
 
 ## Git workflow (owner yêu cầu)
 - Mỗi task một branch từ `develop`, PR vào `develop` trên `kutin2005gl/food-guide` (private, remote `foodguide`). Lead review rồi merge (`gh pr merge --merge`). Không push thẳng `develop`/`main`.
@@ -29,11 +30,13 @@ Cập nhật: 2026-12-01
 ## Đang làm / bước tiếp theo
 - Phase 2 xong (2.1–2.4). Dừng ở đây; không tự sang Phase 3 trước khi owner đồng ý.
 - Chờ owner: key Azure Speech (gói free F0) để thử TTS thật.
-- Backlog: deep link crash, thẻ ngôn ngữ không bấm được, dịch thiếu, TTS trên máy lỗi vẫn báo phát xong, app chưa phát audio từ server, POI id 6 có latitude 160 trong database thật.
+- Backlog: app chưa phát audio từ server, nhãn LIVE còn sau khi dừng theo dõi, trang Tour không có cache offline, POI id 6 có latitude 160 trong database thật.
 - Folder rỗng/bị khoá `../wt-*` còn sót (không còn là worktree); xoá khi hết bị khoá.
 
 ## Web đang chạy cho owner (2026-12-01, lead mở)
-- Database thật: API http://localhost:5200 (`D:\DoAnTMATunpi-new`, cwd `WebAPI/` của folder chính), dashboard http://localhost:5210 (`D:\DoAnTMATundmin`). Không tự tắt khi owner đang xem.
+- Database thật: API http://localhost:5200 (`D:\DoAnTMAT
+unpi-new`, cwd `WebAPI/` của folder chính), dashboard http://localhost:5210 (`D:\DoAnTMAT
+undmin`). Không tự tắt khi owner đang xem.
 - Database thật đã được migrate lên bản JWT; thêm user Admin `quantri` (mật khẩu đã đưa owner, không lưu trong repo). 3 user cũ giữ nguyên.
 - Backup trước migrate: `D:\DoAnTMAT	ham-khao\databaseackup-2026-12-01\FoodGuide.db`.
 

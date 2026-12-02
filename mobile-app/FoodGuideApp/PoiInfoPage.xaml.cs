@@ -1,4 +1,4 @@
-using FoodGuideApp.Services;
+﻿using FoodGuideApp.Services;
 using Microsoft.Maui.Storage;
 
 namespace FoodGuideApp;
@@ -35,6 +35,9 @@ public partial class PoiInfoPage : ContentPage
     // Công dụng: đổi nhãn nút phát lại/dừng theo ngôn ngữ đang chọn.
     private void ApplyLanguageToButtons()
     {
+        foodNarrationLabel.Text = UiText.FoodNarration;
+        descriptionTitleLabel.Text = UiText.Description;
+        narrationAudioTitleLabel.Text = UiText.NarrationAudio;
         replayButton.Text = LanguageManager.Get(
             "Nghe lại",
             "Replay",
@@ -170,6 +173,7 @@ public partial class PoiInfoPage : ContentPage
 
         // --- BƯỚC 1: KHAI BÁO BIẾN ĐO THỜI GIAN ---
         var startTime = DateTime.UtcNow;
+        var speechSucceeded = false;
 
         try
         {
@@ -187,12 +191,29 @@ public partial class PoiInfoPage : ContentPage
                 l.Language.StartsWith(language, StringComparison.OrdinalIgnoreCase))
                 ?? locales?.FirstOrDefault(l => l.Language.StartsWith("vi", StringComparison.OrdinalIgnoreCase));
 
+            if (locales == null || !locales.Any())
+            {
+                throw new InvalidOperationException(LanguageManager.Get(
+                    "thiết bị chưa có giọng đọc (TTS)", "no text-to-speech voice installed",
+                    "设备未安装语音引擎", "TTS 음성이 설치되지 않았습니다",
+                    "音声合成エンジンがありません", "aucune voix TTS installée"));
+            }
+
             var options = new SpeechOptions { Locale = locale, Pitch = 1.0f, Volume = 1.0f };
 
             // --- BƯỚC 2: PHÁT ÂM THANH VÀ CHỜ ĐỢI ---
             // TTS sẽ chạy cho đến khi hết bài hoặc bị Cancel
             await TextToSpeech.Default.SpeakAsync(text, options, speechCts.Token);
 
+            if (SpeechGuard.CompletedTooFast(text, DateTime.UtcNow - startTime))
+            {
+                throw new InvalidOperationException(LanguageManager.Get(
+                    "TTS không phát được âm thanh", "text-to-speech produced no audio",
+                    "语音引擎未能播放声音", "TTS가 소리를 재생하지 못했습니다",
+                    "音声合成が再生できませんでした", "la synthèse vocale n'a rien joué"));
+            }
+
+            speechSucceeded = true;
             audioStatusLabel.Text = LanguageManager.Get(
                 "Đã phát xong", "Finished playing", "播放完成",
                 "재생 완료", "再生完了", "Lecture terminée");
@@ -214,8 +235,9 @@ public partial class PoiInfoPage : ContentPage
                 var endTime = DateTime.UtcNow;
                 var durationInSeconds = (int)(endTime - startTime).TotalSeconds;
 
-                // Chỉ gửi log nếu người dùng thực sự có nghe (ít nhất 1 giây)
-                if (durationInSeconds >= 1)
+                // Chỉ gửi log nếu TTS thật sự phát (hoặc người dùng dừng giữa chừng) và nghe ít nhất 1 giây.
+                var userStoppedAfterPlaying = speechCts?.IsCancellationRequested == true;
+                if ((speechSucceeded || userStoppedAfterPlaying) && durationInSeconds >= 1)
                 {
                     int poiId = Preferences.Get("highlight_poi_id", 0);
                     string sessionId = Preferences.Get("guest_session_id", "guest_user");

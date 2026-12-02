@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="FoodGuideApp.PoiInfoPage"
@@ -27,7 +27,7 @@
                                    FontAttributes="Bold"
                                    TextColor="White"
                                    HorizontalTextAlignment="Center" />
-                            <Label Text="Thuyết minh ẩm thực"
+                            <Label x:Name="foodNarrationLabel" Text="Thuyết minh ẩm thực"
                                    FontSize="14"
                                    TextColor="#CCFBF1"
                                    HorizontalTextAlignment="Center" />
@@ -100,7 +100,7 @@
                 </Border.Shadow>
 
                 <VerticalStackLayout Spacing="10">
-                    <Label Text="Mô tả"
+                    <Label x:Name="descriptionTitleLabel" Text="Mô tả"
                            FontSize="16"
                            FontAttributes="Bold"
                            TextColor="#111827" />
@@ -125,7 +125,7 @@
                 <VerticalStackLayout Spacing="14">
                     <Grid ColumnDefinitions="*,Auto">
                         <VerticalStackLayout Spacing="3">
-                            <Label Text="Âm thanh thuyết minh"
+                            <Label x:Name="narrationAudioTitleLabel" Text="Âm thanh thuyết minh"
                                    FontSize="16"
                                    FontAttributes="Bold"
                                    TextColor="#111827" />

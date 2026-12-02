@@ -1,4 +1,4 @@
-using FoodGuideApp.Services;
+﻿using FoodGuideApp.Services;
 using Microsoft.Maui.Storage;
 
 namespace FoodGuideApp;
@@ -168,7 +168,8 @@ public partial class SettingsPage : ContentPage
     // Công dụng: cho phép chạm vào cả card ngôn ngữ để chọn nhanh.
     private void OnLanguageOptionTapped(object sender, TappedEventArgs e)
     {
-        if (sender is TapGestureRecognizer tap && tap.CommandParameter is string language)
+        // Với TapGestureRecognizer, sender là View chứa nó; tham số nằm ở e.Parameter.
+        if (e.Parameter is string language)
         {
             SelectLanguage(language);
         }
@@ -267,6 +268,7 @@ public partial class SettingsPage : ContentPage
 
         ApplyLanguageToUI();
         UpdateLanguageCards();
+        (Shell.Current as AppShell)?.RefreshTabTitles();
 
         statusLabel.Text = LanguageManager.Get(
             $"Đã lưu: ngôn ngữ = {selectedLanguage}, bán kính = {radius:0}m",

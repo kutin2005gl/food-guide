@@ -1,4 +1,4 @@
-using FoodGuideApp.Models;
+﻿using FoodGuideApp.Models;
 using FoodGuideApp.Services;
 using Microsoft.Maui.Devices.Sensors;
 using Microsoft.Maui.Media;
@@ -923,16 +923,34 @@ namespace FoodGuideApp
             await RenderMapDataAsync();
 
             var featureCount = geoPois.Count(p => IsValidCoordinate(p.Latitude, p.Longitude));
-            MainThread.BeginInvokeOnMainThread(() =>
-            {
-                resultLabel.Text = LanguageManager.Get(
-                    $"Đã hiển thị {featureCount} POI trên bản đồ",
-                    $"Displayed {featureCount} POIs on the map",
-                    $"地图上已显示 {featureCount} 个 POI",
-                    $"지도에 {featureCount}개의 POI를 표시했습니다",
-                    $"地図に {featureCount} 件のPOIを表示しました",
-                    $"{featureCount} POI affichés sur la carte");
-            });
+            mapFeatureCount = featureCount;
+            MainThread.BeginInvokeOnMainThread(ShowMapResultText);
+        }
+
+        // Công dụng: ghi lại dòng "đã hiển thị N POI" theo ngôn ngữ hiện tại (gọi lại khi đổi ngôn ngữ).
+        private int mapFeatureCount = 0;
+
+        private string? lastMapResultText;
+
+        // Chỉ đổi lại nếu label đang đúng là dòng bản đồ (không đè các thông báo trạng thái khác).
+        private void RefreshMapResultTextIfShown()
+        {
+            if (lastMapResultText != null && resultLabel.Text == lastMapResultText)
+                ShowMapResultText();
+        }
+
+        private void ShowMapResultText()
+        {
+            if (mapFeatureCount <= 0)
+                return;
+
+            resultLabel.Text = lastMapResultText = LanguageManager.Get(
+                $"Đã hiển thị {mapFeatureCount} POI trên bản đồ",
+                $"Displayed {mapFeatureCount} POIs on the map",
+                $"地图上已显示 {mapFeatureCount} 个 POI",
+                $"지도에 {mapFeatureCount}개의 POI를 표시했습니다",
+                $"地図に {mapFeatureCount} 件のPOIを表示しました",
+                $"{mapFeatureCount} POI affichés sur la carte");
         }
 
         // Công dụng: render lại marker để POI gần nhất được highlight trên bản đồ.
@@ -1303,6 +1321,13 @@ namespace FoodGuideApp
         // Công dụng: áp dụng ngôn ngữ đang chọn cho các thành phần UI chính của trang map.
         private void ApplyLanguageToUI()
         {
+            RefreshMapResultTextIfShown();
+        homeSubtitleLabel.Text = UiText.HomeSubtitle;
+        gpsStatusTitleLabel.Text = UiText.GpsStatus;
+        tourMapTitleLabel.Text = UiText.TourMap;
+        mapYouLabel.Text = UiText.You;
+        mapNearestLabel.Text = UiText.Nearest;
+        nearestPoiTitleLabel.Text = UiText.NearestPoi;
             Title = LanguageManager.Get("Trang chủ", "Home", "主页", "홈", "ホーム", "Accueil");
 
             appTitleLabel.Text = LanguageManager.Get(
