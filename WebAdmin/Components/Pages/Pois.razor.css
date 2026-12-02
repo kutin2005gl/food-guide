@@ -1,0 +1,336 @@
+/* ==========================================================================
+   Trang Điểm tham quan (/pois) — Hybrid "Giấy gói" + "Bản đồ"
+   Bản đồ Leaflet là vùng chính; danh sách thẻ POI bên cạnh (laptop) / bottom sheet (phone).
+   ========================================================================== */
+
+.poi-header-meta {
+    color: var(--fg-muted);
+    margin: var(--space-1) 0 0;
+}
+
+.poi-form-card {
+    border-color: var(--fg-ink);
+}
+
+.poi-map-hint {
+    align-items: center;
+    background: var(--fg-primary-tint);
+    border: 2px dashed var(--fg-primary);
+    border-radius: var(--fg-radius);
+    color: var(--fg-primary);
+    display: flex;
+    font-size: var(--text-sm);
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+}
+
+.poi-workspace {
+    align-items: start;
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.9fr);
+}
+
+.poi-map-stage {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    position: sticky;
+    top: var(--space-4);
+}
+
+.poi-map-stage:hover {
+    box-shadow: var(--fg-shadow);
+    transform: none;
+}
+
+.poi-map-bar {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    justify-content: space-between;
+}
+
+.poi-map-bar-title {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.poi-map-bar-title h2 {
+    font-size: var(--text-lg);
+    margin: 0;
+}
+
+.poi-map-canvas {
+    background: var(--fg-surface-alt);
+    border: var(--fg-border);
+    border-radius: var(--fg-radius);
+    height: clamp(420px, 64vh, 660px);
+    overflow: hidden;
+    position: relative;
+    width: 100%;
+    z-index: 1;
+}
+
+.poi-map-fallback {
+    align-items: center;
+    color: var(--fg-muted);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    height: 100%;
+    justify-content: center;
+    padding: var(--space-4);
+    text-align: center;
+}
+
+.poi-drawer {
+    background: var(--fg-surface);
+    border: var(--fg-border);
+    border-radius: var(--fg-radius);
+    box-shadow: var(--fg-shadow);
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-3);
+}
+
+.poi-sheet-toggle {
+    display: none;
+}
+
+.poi-drawer-head {
+    display: grid;
+    gap: var(--space-2);
+}
+
+.poi-drawer-title-row {
+    align-items: center;
+    display: flex;
+    gap: var(--space-2);
+    justify-content: space-between;
+}
+
+.poi-drawer-title-row h2 {
+    font-size: var(--text-lg);
+    margin: 0;
+}
+
+.poi-card-list {
+    display: grid;
+    gap: var(--space-3);
+    max-height: calc(64vh + 2.5rem);
+    overflow-y: auto;
+    padding: 2px 4px 4px 2px;
+}
+
+.poi-card {
+    cursor: pointer;
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-3);
+}
+
+.poi-card.is-selected {
+    background: var(--fg-primary-tint);
+    border-color: var(--fg-primary);
+}
+
+.poi-card-top {
+    align-items: start;
+    display: grid;
+    gap: var(--space-3);
+    grid-template-columns: 72px minmax(0, 1fr);
+}
+
+.poi-card-thumb {
+    align-items: center;
+    background: var(--fg-surface-alt);
+    border: var(--fg-border);
+    border-radius: var(--fg-radius);
+    color: var(--fg-muted);
+    display: flex;
+    height: 72px;
+    justify-content: center;
+    overflow: hidden;
+    width: 72px;
+}
+
+.poi-card-thumb img {
+    height: 100%;
+    object-fit: cover;
+    width: 100%;
+}
+
+.poi-card-thumb i {
+    font-size: 1.5rem;
+}
+
+.poi-card-body {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.poi-card-title {
+    font-size: var(--text-md);
+    font-weight: 700;
+    line-height: 1.3;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.poi-card-stamps {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.poi-card-coords {
+    background: var(--fg-surface-alt);
+    border: 1px dashed var(--fg-muted);
+    border-radius: var(--fg-radius);
+    color: var(--fg-muted);
+    display: flex;
+    flex-wrap: wrap;
+    font-size: var(--text-xs);
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-3);
+}
+
+.poi-card-coords span {
+    align-items: center;
+    display: inline-flex;
+    gap: var(--space-1);
+}
+
+.poi-card-coords strong {
+    color: var(--fg-ink);
+}
+
+.poi-card-actions {
+    border-top: 1px dashed var(--fg-line-subtle);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+}
+
+.poi-card-actions .fg-btn {
+    flex: 1 1 auto;
+    min-height: var(--control);
+}
+
+.poi-btn-danger {
+    border-color: var(--fg-accent);
+    color: var(--fg-accent);
+}
+
+.poi-btn-danger:hover:not(:disabled) {
+    background: var(--fg-accent-tint);
+    border-color: var(--fg-accent);
+    color: var(--fg-accent);
+}
+
+.poi-skeleton-grid {
+    align-items: start;
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.9fr);
+}
+
+.poi-skeleton-map {
+    height: 440px;
+    width: 100%;
+}
+
+.poi-skeleton-list {
+    display: grid;
+    gap: var(--space-3);
+}
+
+/* ---------- Laptop vừa & Tablet (< 1024px): Bottom sheet cho danh sách POI ---------- */
+
+@media (max-width: 1023.98px) {
+    .poi-workspace,
+    .poi-skeleton-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .poi-map-stage {
+        position: static;
+    }
+
+    .poi-map-canvas {
+        height: 360px;
+    }
+
+    .poi-drawer {
+        border-radius: 14px 14px var(--fg-radius) var(--fg-radius);
+        bottom: 0;
+        position: relative;
+        z-index: 2;
+    }
+
+    .poi-sheet-toggle {
+        align-items: center;
+        background: transparent;
+        border: 0;
+        color: var(--fg-ink);
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+        min-height: var(--control);
+        padding: var(--space-1) 0;
+        width: 100%;
+    }
+
+    .poi-sheet-bar {
+        background: var(--fg-muted);
+        border-radius: 999px;
+        display: block;
+        height: 4px;
+        width: 44px;
+    }
+
+    .poi-sheet-label {
+        color: var(--fg-muted);
+        font-size: var(--text-xs);
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+    }
+
+    .poi-card-list {
+        max-height: 48vh;
+    }
+
+    .poi-drawer.is-collapsed .poi-card-list {
+        max-height: 220px;
+    }
+
+    .poi-skeleton-map {
+        height: 300px;
+    }
+}
+
+@media (max-width: 480px) {
+    .poi-map-canvas {
+        height: 300px;
+    }
+
+    .poi-card-top {
+        grid-template-columns: 56px minmax(0, 1fr);
+    }
+
+    .poi-card-thumb {
+        height: 56px;
+        width: 56px;
+    }
+}
