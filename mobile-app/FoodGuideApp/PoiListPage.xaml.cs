@@ -1,4 +1,4 @@
-using Microsoft.Maui.ApplicationModel;
+﻿using Microsoft.Maui.ApplicationModel;
 using FoodGuideApp.Models;
 using FoodGuideApp.Services;
 using Microsoft.Maui.Devices.Sensors;
@@ -57,6 +57,8 @@ public partial class PoiListPage : ContentPage
     // Công dụng: áp dụng nội dung tiêu đề theo ngôn ngữ đang chọn.
     private void ApplyLanguageToUI()
     {
+        poiListSubtitleLabel.Text = UiText.PoiListSubtitle;
+        noPoiDataLabel.Text = UiText.NoPoiData;
         Title = LanguageManager.Get("POI", "POIs", "兴趣点", "POI", "POI", "POI");
 
         pageTitleLabel.Text = LanguageManager.Get(

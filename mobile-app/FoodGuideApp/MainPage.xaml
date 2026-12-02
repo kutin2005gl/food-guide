@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="FoodGuideApp.MainPage"
@@ -45,7 +45,7 @@
                            TextColor="White"
                            LineBreakMode="WordWrap" />
 
-                    <Label Grid.Row="2"
+                    <Label x:Name="homeSubtitleLabel" Grid.Row="2"
                            Grid.ColumnSpan="2"
                            Text="Theo dõi vị trí, nhận diện POI gần nhất và mở nhanh nội dung thuyết minh."
                            FontSize="14"
@@ -66,7 +66,7 @@
                 <VerticalStackLayout Spacing="14">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <VerticalStackLayout Spacing="4">
-                            <Label Text="Trạng thái GPS"
+                            <Label x:Name="gpsStatusTitleLabel" Text="Trạng thái GPS"
                                    FontSize="13"
                                    FontAttributes="Bold"
                                    TextColor="#64748B" />
@@ -140,7 +140,7 @@
                 <Grid RowDefinitions="Auto,420">
                     <Grid Padding="16,15" ColumnDefinitions="*,Auto">
                         <VerticalStackLayout Spacing="3">
-                            <Label Text="Bản đồ tham quan"
+                            <Label x:Name="tourMapTitleLabel" Text="Bản đồ tham quan"
                                    FontSize="19"
                                    FontAttributes="Bold"
                                    TextColor="#111827" />
@@ -182,7 +182,7 @@
                                              CornerRadius="5"
                                              BackgroundColor="#2563EB"
                                              VerticalOptions="Center" />
-                                    <Label Text="Bạn"
+                                    <Label x:Name="mapYouLabel" Text="Bạn"
                                            FontSize="12"
                                            FontAttributes="Bold"
                                            TextColor="#334155" />
@@ -194,7 +194,7 @@
                                              CornerRadius="5"
                                              BackgroundColor="#F59E0B"
                                              VerticalOptions="Center" />
-                                    <Label Text="Gần nhất"
+                                    <Label x:Name="mapNearestLabel" Text="Gần nhất"
                                            FontSize="12"
                                            FontAttributes="Bold"
                                            TextColor="#334155" />
@@ -231,7 +231,7 @@
                         </Border>
 
                         <VerticalStackLayout Grid.Column="1" Spacing="4">
-                            <Label Text="POI gần nhất"
+                            <Label x:Name="nearestPoiTitleLabel" Text="POI gần nhất"
                                    FontSize="18"
                                    FontAttributes="Bold"
                                    TextColor="#7C2D12" />

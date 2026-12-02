@@ -27,6 +27,8 @@ public partial class TourPage : ContentPage
         );
 
         Title = pageTitleLabel.Text;
+        tourSubtitleLabel.Text = UiText.TourSubtitle;
+        noTourDataLabel.Text = UiText.NoTourData;
 
         await LoadToursAsync();
     }

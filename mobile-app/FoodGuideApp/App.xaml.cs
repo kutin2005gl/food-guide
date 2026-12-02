@@ -4,6 +4,9 @@ namespace FoodGuideApp;
 
 public partial class App : Application
 {
+    // Link nhận được trước khi App sẵn sàng (khởi động nguội) được giữ ở đây.
+    private static Uri? _pendingUri;
+
     private readonly AppShell _shell;
     private readonly UsageTrackingService _usageTrackingService = new();
 
@@ -24,18 +27,35 @@ public partial class App : Application
         await HandlePoiLinkAsync(uri);
     }
 
+    // Công dụng: Android gọi khi activity nhận intent foodguide://poi/{id}.
+    public static void DispatchLink(Uri uri)
+    {
+        if (Current is App app)
+        {
+            _ = app.HandlePoiLinkAsync(uri);
+        }
+        else
+        {
+            _pendingUri = uri;
+        }
+    }
+
     private async Task HandleInitialUriAsync()
     {
-        if (Current == null || string.IsNullOrWhiteSpace(Environment.GetCommandLineArgs().LastOrDefault()))
+        var uri = _pendingUri;
+        _pendingUri = null;
+        if (uri == null)
         {
             return;
         }
 
-        var possibleUri = Environment.GetCommandLineArgs().LastOrDefault();
-        if (Uri.TryCreate(possibleUri, UriKind.Absolute, out var uri))
+        // Chờ Shell hiện trang đầu tiên rồi mới điều hướng.
+        for (var i = 0; i < 50 && _shell.CurrentPage == null; i++)
         {
-            await HandlePoiLinkAsync(uri);
+            await Task.Delay(100);
         }
+
+        await HandlePoiLinkAsync(uri);
     }
 
     private async Task HandlePoiLinkAsync(Uri uri)
@@ -45,14 +65,24 @@ public partial class App : Application
             return;
         }
 
-        var loaded = await PoiNavigationService.LoadPoiToPreferencesAsync(poiId);
-        if (!loaded)
+        try
         {
-            return;
-        }
+            var loaded = await PoiNavigationService.LoadPoiToPreferencesAsync(poiId);
+            if (!loaded)
+            {
+                return;
+            }
 
-        await _shell.GoToAsync("//pois");
-        await _shell.Navigation.PushAsync(new PoiInfoPage());
+            await MainThread.InvokeOnMainThreadAsync(async () =>
+            {
+                await _shell.GoToAsync("//pois");
+                await _shell.Navigation.PushAsync(new PoiInfoPage());
+            });
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[DEEPLINK] {ex.Message}");
+        }
     }
 
     private static bool TryParsePoiId(Uri uri, out int poiId)

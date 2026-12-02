@@ -170,11 +170,20 @@ public class AudioQueueManager
                 System.Diagnostics.Debug.WriteLine(
                     $"[AUDIO] Playing | PoiId={job.PoiId} | Lang={job.Language} | Priority={job.Priority}");
 
+                var startedAt = DateTime.UtcNow;
+
                 await TextToSpeech.Default.SpeakAsync(
                     job.Text,
                     options,
                     _currentSpeakCts.Token
                 );
+
+                if (SpeechGuard.CompletedTooFast(job.Text, DateTime.UtcNow - startedAt))
+                {
+                    // TTS lỗi âm thầm: không đánh dấu đã phát để lần sau còn thử lại.
+                    System.Diagnostics.Debug.WriteLine($"[AUDIO ERROR] TTS không phát được: {key}");
+                    continue;
+                }
 
                 _recentPlayed[key] = DateTime.UtcNow;
 

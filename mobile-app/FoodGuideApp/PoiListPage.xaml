@@ -1,6 +1,7 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:services="clr-namespace:FoodGuideApp.Services"
              x:Class="FoodGuideApp.PoiListPage"
              Title="POI"
              BackgroundColor="#F6F7FB">
@@ -35,7 +36,7 @@
                            TextColor="#047857" />
                 </Border>
 
-                <Label Grid.Row="1"
+                <Label x:Name="poiListSubtitleLabel" Grid.Row="1"
                        Grid.ColumnSpan="2"
                        Text="Chọn điểm tham quan để xem ảnh, mô tả, khoảng cách và nội dung thuyết minh."
                        FontSize="14"
@@ -62,7 +63,7 @@
                                FontAttributes="Bold"
                                TextColor="#0F766E"
                                HorizontalTextAlignment="Center" />
-                        <Label Text="Chưa có dữ liệu POI"
+                        <Label x:Name="noPoiDataLabel" Text="Chưa có dữ liệu POI"
                                FontSize="15"
                                TextColor="#64748B"
                                HorizontalTextAlignment="Center" />
@@ -103,7 +104,7 @@
                                                FontAttributes="Bold"
                                                TextColor="#0F766E"
                                                HorizontalTextAlignment="Center" />
-                                        <Label Text="Ảnh"
+                                        <Label Text="{x:Static services:UiText.Photo}"
                                                FontSize="12"
                                                TextColor="#64748B"
                                                HorizontalTextAlignment="Center" />
@@ -149,7 +150,7 @@
                                     </Border>
                                 </HorizontalStackLayout>
 
-                                <Label Text="Chạm để xem chi tiết"
+                                <Label Text="{x:Static services:UiText.TapForDetail}"
                                        FontSize="12"
                                        FontAttributes="Bold"
                                        TextColor="#2563EB" />

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="FoodGuideApp.TourPage"
@@ -13,7 +13,7 @@
                    FontAttributes="Bold"
                    TextColor="#0F172A" />
 
-            <Label Text="Khám phá các lộ trình gợi ý và những điểm dừng nổi bật."
+            <Label x:Name="tourSubtitleLabel" Text="Khám phá các lộ trình gợi ý và những điểm dừng nổi bật."
                    FontSize="14"
                    TextColor="#64748B"
                    LineBreakMode="WordWrap" />
@@ -29,7 +29,7 @@
                         StrokeShape="RoundRectangle 20"
                         Padding="22"
                         Margin="0,20">
-                    <Label Text="Chưa có dữ liệu tour"
+                    <Label x:Name="noTourDataLabel" Text="Chưa có dữ liệu tour"
                            FontSize="16"
                            TextColor="#64748B"
                            HorizontalTextAlignment="Center" />
