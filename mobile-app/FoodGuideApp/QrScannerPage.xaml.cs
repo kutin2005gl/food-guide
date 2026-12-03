@@ -11,6 +11,17 @@ public partial class QrScannerPage : ContentPage
     public QrScannerPage()
     {
         InitializeComponent();
+        scannerTitle.Text = Title = LanguageManager.Get("Quét mã QR", "Scan QR code", "扫描二维码", "QR 코드 스캔", "QRコードをスキャン", "Scanner le code QR");
+        scanningLabel.Text = LanguageManager.Get("ĐANG QUÉT", "SCANNING", "正在扫描", "스캔 중", "スキャン中", "LECTURE EN COURS");
+        scanHintLabel.Text = LanguageManager.Get("Đưa mã QR vào giữa khung để quét", "Center the QR code in the frame",
+            "将二维码对准取景框", "QR 코드를 프레임 중앙에 맞추세요", "QRコードを枠の中央に合わせてください",
+            "Placez le code QR au centre du cadre");
+        scanHelpLabel.Text = LanguageManager.Get("Mã QR tại mỗi quán mở trang chi tiết của quán.",
+            "Each restaurant’s QR code opens its details.", "扫描餐馆二维码可打开详情。",
+            "식당의 QR 코드를 스캔하면 상세 정보가 열립니다.", "飲食店のQRコードで詳細を表示します。",
+            "Le code QR d’un restaurant ouvre sa fiche.");
+        closeButton.Text = LanguageManager.Get("Đóng", "Close", "关闭", "닫기", "閉じる", "Fermer");
+        UpdateTorchButton();
     }
 
     private void BarcodeReader_BarcodesDetected(object sender, ZXing.Net.Maui.BarcodeDetectionEventArgs e)
@@ -36,11 +47,11 @@ public partial class QrScannerPage : ContentPage
                     return;
                 }
 
-                var loaded = await PoiNavigationService.LoadPoiToPreferencesAsync(poiId);
+                var poi = await PoiNavigationService.LoadPoiAsync(poiId);
                 if (Navigation.ModalStack.LastOrDefault() != this)
                     return;
 
-                if (!loaded)
+                if (poi is null)
                 {
                     await DisplayAlert("Không mở được địa điểm", "Kiểm tra mã QR và kết nối mạng rồi thử lại.", "OK");
                     return;
@@ -50,7 +61,8 @@ public partial class QrScannerPage : ContentPage
                 var shell = Shell.Current;
                 // Điều hướng tab bằng Shell để cùng lúc đóng modal quét mã.
                 await shell.GoToAsync("//pois", animate: false);
-                await shell.Navigation.PushAsync(new PoiInfoPage());
+                Preferences.Set("highlight_poi_id", poi.Id);
+                await shell.Navigation.PushAsync(new PoiInfoPage(poi));
             }
             catch (HttpRequestException)
             {
@@ -117,6 +129,34 @@ public partial class QrScannerPage : ContentPage
 
     private async void OnCloseClicked(object sender, EventArgs e)
     {
-        await Navigation.PopModalAsync();
+        if (Navigation.ModalStack.LastOrDefault() == this)
+            await Navigation.PopModalAsync();
+    }
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        barcodeReader.IsDetecting = !isProcessing;
+        UpdateTorchButton();
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        barcodeReader.IsTorchOn = false;
+        barcodeReader.IsDetecting = false;
+    }
+
+    private void OnTorchClicked(object sender, EventArgs e)
+    {
+        barcodeReader.IsTorchOn = !barcodeReader.IsTorchOn;
+        UpdateTorchButton();
+    }
+
+    private void UpdateTorchButton()
+    {
+        torchButton.Text = barcodeReader.IsTorchOn
+            ? LanguageManager.Get("Tắt đèn pin", "Turn off torch", "关闭手电筒", "손전등 끄기", "ライトを消す", "Éteindre la lampe")
+            : LanguageManager.Get("Đèn pin", "Torch", "手电筒", "손전등", "ライト", "Lampe");
     }
 }

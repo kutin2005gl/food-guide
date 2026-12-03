@@ -1,76 +1,42 @@
-using System.Text.Json;
+using System.Net.Http.Json;
 using FoodGuideApp.Models;
-using Microsoft.Maui.Storage;
 
 namespace FoodGuideApp.Services;
 
 public static class PoiNavigationService
 {
-    public static async Task<bool> LoadPoiToPreferencesAsync(int poiId)
+    public static async Task<Poi?> LoadPoiAsync(int poiId)
     {
-        using var httpClient = new HttpClient
+        using var http = new HttpClient
         {
-            BaseAddress = new Uri($"{AppConfig.BaseUrl}/")
+            BaseAddress = new Uri($"{AppConfig.BaseUrl}/"),
+            Timeout = TimeSpan.FromSeconds(12)
         };
+        http.DefaultRequestHeaders.Add("ngrok-skip-browser-warning", "true");
+        GuestSessionService.AttachTo(http);
 
-        GuestSessionService.AttachTo(httpClient);
-
-        var response = await httpClient.GetAsync($"api/poi/{poiId}");
+        using var response = await http.GetAsync($"api/poi/{poiId}");
         if (!response.IsSuccessStatusCode)
-        {
-            return false;
-        }
+            return null;
 
-        var json = await response.Content.ReadAsStringAsync();
-        var options = new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true
-        };
-
-        var poi = JsonSerializer.Deserialize<Poi>(json, options);
-        if (poi == null)
-        {
-            return false;
-        }
-
-        var description = GetPoiTextByLanguage(poi, Preferences.Get("app_language", "vi"));
-
-        Preferences.Set("poi_name", poi.Name ?? "Chưa có POI");
-        Preferences.Set("poi_description", string.IsNullOrWhiteSpace(description) ? "Không có mô tả" : description);
-        Preferences.Set("poi_image_url", poi.ImageUrl ?? "");
-        Preferences.Set("poi_distance", "0.0");
-        Preferences.Set("highlight_poi_id", poi.Id);
-
-        return true;
+        return await response.Content.ReadFromJsonAsync<Poi>();
     }
 
-    private static string GetPoiTextByLanguage(Poi poi, string currentLanguage)
+    internal static string GetPoiTextByLanguage(Poi poi, string language)
     {
-        var lang = (currentLanguage ?? "vi").Trim();
+        var texts = (poi.Translations ?? []).Where(t => !string.IsNullOrWhiteSpace(t.Text));
+        var translation = texts.FirstOrDefault(t => string.Equals(t.Language?.Trim(), language, StringComparison.OrdinalIgnoreCase))
+            ?? texts.FirstOrDefault(t => string.Equals(t.Language?.Trim(), "vi", StringComparison.OrdinalIgnoreCase))
+            ?? texts.FirstOrDefault();
+        return translation?.Text.Trim() ?? poi.Description?.Trim() ?? "";
+    }
 
-        if (poi.Translations != null && poi.Translations.Count > 0)
-        {
-            var exact = poi.Translations.FirstOrDefault(t =>
-                !string.IsNullOrWhiteSpace(t.Language) &&
-                string.Equals(t.Language.Trim(), lang, StringComparison.OrdinalIgnoreCase) &&
-                !string.IsNullOrWhiteSpace(t.Text));
+    internal static UriImageSource? CreateCachedImageSource(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            return null;
 
-            if (exact != null)
-                return exact.Text.Trim();
-
-            var vi = poi.Translations.FirstOrDefault(t =>
-                !string.IsNullOrWhiteSpace(t.Language) &&
-                string.Equals(t.Language.Trim(), "vi", StringComparison.OrdinalIgnoreCase) &&
-                !string.IsNullOrWhiteSpace(t.Text));
-
-            if (vi != null)
-                return vi.Text.Trim();
-
-            var first = poi.Translations.FirstOrDefault(t => !string.IsNullOrWhiteSpace(t.Text));
-            if (first != null)
-                return first.Text.Trim();
-        }
-
-        return string.IsNullOrWhiteSpace(poi.Description) ? "" : poi.Description.Trim();
+        return new UriImageSource { Uri = uri, CachingEnabled = true, CacheValidity = TimeSpan.FromDays(7) };
     }
 }

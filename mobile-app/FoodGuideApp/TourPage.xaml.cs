@@ -1,12 +1,12 @@
-﻿using FoodGuideApp.Models;
+using FoodGuideApp.Models;
 using FoodGuideApp.Services;
 
 namespace FoodGuideApp;
 
 public partial class TourPage : ContentPage
 {
-    private readonly TourApiService _tourApiService = new();
-    private List<Tour> tours = new();
+    private readonly TourApiService tourApi = new();
+    private bool loading;
 
     public TourPage()
     {
@@ -16,48 +16,49 @@ public partial class TourPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-
-        pageTitleLabel.Text = LanguageManager.Get(
-            "Danh sách tour",
-            "Tours",
-            "旅游列表",
-            "투어 목록",
-            "ツアー一覧",
-            "Liste des circuits"
-        );
-
-        Title = pageTitleLabel.Text;
+        pageTitleLabel.Text = Title = LanguageManager.Get("Tour", "Tours", "旅游", "투어", "ツアー", "Circuits");
         tourSubtitleLabel.Text = UiText.TourSubtitle;
-        noTourDataLabel.Text = UiText.NoTourData;
-
+        retryTourButton.Text = LanguageManager.Get("Thử lại", "Retry", "重试", "다시 시도", "再試行", "Réessayer");
         await LoadToursAsync();
     }
 
     private async Task LoadToursAsync()
     {
+        if (loading)
+            return;
+        loading = tourLoading.IsRunning = tourLoading.IsVisible = true;
+        tourEmptyCard.IsVisible = false;
         try
         {
-            tours = await _tourApiService.GetToursAsync();
-            tourCollectionView.ItemsSource = null;
+            var tours = await tourApi.GetToursAsync();
             tourCollectionView.ItemsSource = tours;
+            tourCountStamp.IsVisible = tours.Count > 0;
+            tourCountLabel.Text = LanguageManager.Get($"{tours.Count} TOUR", $"{tours.Count} TOURS",
+                $"{tours.Count} 条路线", $"{tours.Count}개 투어", $"{tours.Count} 件のツアー", $"{tours.Count} CIRCUITS");
+            noTourDataLabel.Text = UiText.NoTourData;
+            retryTourButton.IsVisible = false;
+            tourEmptyCard.IsVisible = tours.Count == 0;
         }
         catch (Exception ex)
         {
-            await DisplayAlert(
-                LanguageManager.Get("Lỗi", "Error", "错误", "오류", "エラー", "Erreur"),
-                ex.Message,
-                "OK");
+            System.Diagnostics.Debug.WriteLine($"[TOUR API] {ex.Message}");
+            noTourDataLabel.Text = LanguageManager.Get("Không tải được danh sách tour", "Could not load tours",
+                "无法加载路线", "투어를 불러올 수 없습니다", "ツアーを読み込めません", "Impossible de charger les circuits");
+            retryTourButton.IsVisible = tourEmptyCard.IsVisible = true;
+        }
+        finally
+        {
+            loading = tourLoading.IsRunning = tourLoading.IsVisible = false;
         }
     }
 
+    private async void OnRetryTourClicked(object sender, EventArgs e) => await LoadToursAsync();
+
     private async void OnTourSelected(object sender, SelectionChangedEventArgs e)
     {
-        var selectedTour = e.CurrentSelection.FirstOrDefault() as Tour;
-        if (selectedTour == null)
+        if (e.CurrentSelection.FirstOrDefault() is not Tour tour)
             return;
-
         ((CollectionView)sender).SelectedItem = null;
-
-        await Navigation.PushAsync(new TourDetailPage(selectedTour));
+        await Navigation.PushAsync(new TourDetailPage(tour));
     }
 }

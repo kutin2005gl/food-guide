@@ -28,26 +28,6 @@
     }
     .stop-pin.is-active { transform: scale(1.25); background: var(--fg-accent); }
 
-    .route-card {
-      position: absolute; top: 10px; left: 10px; z-index: 500;
-      max-width: calc(100% - 20px); box-sizing: border-box;
-      background: var(--fg-surface);
-      border: 2px solid var(--fg-ink); border-radius: 6px;
-      box-shadow: 3px 3px 0 var(--fg-ink);
-      padding: 8px 12px;
-    }
-    .route-card[hidden] { display: none; }
-    .route-card .summary { font-weight: 800; font-size: 15px; line-height: 1.3; }
-    .route-card .note {
-      display: inline-block; margin-top: 6px; padding: 2px 6px;
-      border: 2px solid var(--fg-accent); border-radius: 4px;
-      color: var(--fg-accent);
-      font: 700 11px/1.3 ui-monospace, "JetBrains Mono", Consolas, monospace;
-      text-transform: uppercase; letter-spacing: .06em;
-      transform: rotate(-2deg);
-    }
-    .route-card .note[hidden] { display: none; }
-
     .map-status {
       position: absolute; inset: 0; z-index: 600;
       display: flex; align-items: center; justify-content: center;
@@ -70,10 +50,6 @@
 </head>
 <body>
   <div id="map"></div>
-  <div class="route-card" id="routeCard" hidden>
-    <div class="summary" id="routeSummary"></div>
-    <div class="note" id="routeNote" hidden></div>
-  </div>
   <div class="map-status" id="mapStatus"><span id="mapStatusText">Đang tải lộ trình…</span></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -89,6 +65,7 @@
     let stopLayer = null;
     let markersByOrder = {};
     let activeOrder = null;
+    let tourBounds = null;
 
     function escapeHtml(text) {
       return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -129,7 +106,8 @@
       });
     }
 
-    // data: { stops:[{order,name,lat,lng}], route:{path:[[lat,lng]], estimated}, summary, note, labels:{stop, start, end} }
+    // data: { stops:[{order,name,lat,lng}], route:{path:[[lat,lng]], estimated}, emptyText, labels:{stop, start, end} }
+    // Quãng đường và ghi chú ước lượng do app hiển thị bên ngoài bản đồ.
     function renderTour(dataJson) {
       const data = typeof dataJson === 'string' ? JSON.parse(dataJson) : dataJson;
       ensureMap();
@@ -141,7 +119,6 @@
       const stops = data.stops || [];
       const labels = data.labels || {};
       if (stops.length === 0) {
-        document.getElementById('routeCard').hidden = true;
         setStatus(data.emptyText || 'Chưa có toạ độ cho các điểm trong tour.');
         return;
       }
@@ -182,24 +159,23 @@
         bounds.extend([s.lat, s.lng]);
       });
 
-      const card = document.getElementById('routeCard');
-      document.getElementById('routeSummary').textContent = data.summary || '';
-      const note = document.getElementById('routeNote');
-      note.textContent = data.note || '';
-      note.hidden = !data.note;
-      card.hidden = !data.summary;
-
       setStatus(null);
-      fitTour(bounds);
+      tourBounds = bounds;
+      resetMap();
     }
 
-    function fitTour(bounds) {
-      const card = document.getElementById('routeCard');
-      const topPad = card.hidden ? 32 : card.offsetHeight + 28;
+    // Vừa khít toàn tour; cũng là nút "Hiện tất cả điểm dừng" của app.
+    function resetMap() {
+      if (!map || !tourBounds || !tourBounds.isValid()) return;
+      map.closePopup();
       map.invalidateSize();
-      if (bounds.isValid()) {
-        map.fitBounds(bounds, { paddingTopLeft: [32, topPad], paddingBottomRight: [64, 40], maxZoom: 18, animate: false });
-      }
+      map.fitBounds(tourBounds, { paddingTopLeft: [32, 48], paddingBottomRight: [64, 40], maxZoom: 18, animate: false });
+    }
+
+    // Gọi từ app: dữ liệu base64 (UTF-8) để không bị hỏng ký tự khi truyền qua WebView.
+    function renderTourBase64(base64) {
+      const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+      renderTour(new TextDecoder().decode(bytes));
     }
 
     function highlight(order) {

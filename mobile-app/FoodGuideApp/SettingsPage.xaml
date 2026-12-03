@@ -2,313 +2,94 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="FoodGuideApp.SettingsPage"
-             Title="Cài đặt"
-             BackgroundColor="#F6F7FB">
-
+             Title="Cài đặt" Shell.NavBarIsVisible="False" BackgroundColor="{StaticResource Bg}">
     <ScrollView>
-        <VerticalStackLayout Padding="18,16,18,28" Spacing="16">
+        <VerticalStackLayout Padding="16,16,16,24" Spacing="16">
+            <Label x:Name="titleLabel" Text="Cài đặt" Style="{StaticResource PageHeading}" />
+            <Label x:Name="subTitleLabel" Style="{StaticResource SupportingText}" />
 
-            <Border BackgroundColor="#0F172A"
-                    StrokeThickness="0"
-                    StrokeShape="RoundRectangle 28"
-                    Padding="20">
-                <Border.Shadow>
-                    <Shadow Brush="#0F172A" Offset="0,12" Radius="24" Opacity="0.16" />
-                </Border.Shadow>
-
-                <VerticalStackLayout Spacing="8">
-                    <Label x:Name="titleLabel"
-                           Text="Cài đặt"
-                           FontSize="30"
-                           FontAttributes="Bold"
-                           TextColor="White"
-                           LineBreakMode="WordWrap" />
-
-                    <Label x:Name="subTitleLabel"
-                           Text="Tùy chỉnh ngôn ngữ và bán kính geofence cho ứng dụng"
-                           FontSize="14"
-                           TextColor="#CBD5E1"
-                           LineBreakMode="WordWrap" />
+            <VerticalStackLayout Spacing="8">
+                <VerticalStackLayout Spacing="2">
+                    <Label x:Name="languageTitleLabel" Style="{StaticResource StampLabel}"
+                           TextColor="{StaticResource Muted}" />
+                    <Label x:Name="languageDescLabel" Style="{StaticResource SupportingText}" />
                 </VerticalStackLayout>
-            </Border>
+                <Border Style="{StaticResource CardBorder}" Padding="12" Margin="0,0,3,3">
+                    <FlexLayout x:Name="languageOptions" Wrap="Wrap" />
+                </Border>
+            </VerticalStackLayout>
 
-            <Border BackgroundColor="White"
-                    Stroke="#E5E7EB"
-                    StrokeThickness="1"
-                    StrokeShape="RoundRectangle 24"
-                    Padding="18">
-                <Border.Shadow>
-                    <Shadow Brush="#64748B" Offset="0,8" Radius="18" Opacity="0.08" />
-                </Border.Shadow>
-
-                <VerticalStackLayout Spacing="14">
-                    <VerticalStackLayout Spacing="4">
-                        <Label x:Name="languageTitleLabel"
-                               Text="Ngôn ngữ"
-                               FontSize="20"
-                               FontAttributes="Bold"
-                               TextColor="#111827" />
-
-                        <Label x:Name="languageDescLabel"
-                               Text="Chọn ngôn ngữ hiển thị / thuyết minh"
-                               FontSize="14"
-                               TextColor="#64748B"
-                               LineBreakMode="WordWrap" />
+            <VerticalStackLayout Spacing="9">
+                <VerticalStackLayout Spacing="2">
+                    <Label x:Name="radiusTitleLabel" Style="{StaticResource StampLabel}"
+                           TextColor="{StaticResource Muted}" />
+                    <Label x:Name="radiusHintLabel" Style="{StaticResource SupportingText}" />
+                </VerticalStackLayout>
+                <Border x:Name="perPoiCard" Style="{StaticResource OutlineBorder}" Padding="10,5">
+                    <VerticalStackLayout Spacing="0">
+                        <RadioButton x:Name="perPoiRadiusButton" GroupName="GeofenceRadius"
+                                     MinimumHeightRequest="44" CheckedChanged="OnRadiusModeChanged" />
+                        <Label x:Name="perPoiHintLabel" Style="{StaticResource SupportingText}"
+                               Margin="34,0,0,8" />
                     </VerticalStackLayout>
+                </Border>
+                <Border x:Name="customCard" Style="{StaticResource OutlineBorder}" Padding="10,5">
+                    <VerticalStackLayout Spacing="0">
+                        <RadioButton x:Name="customRadiusButton" GroupName="GeofenceRadius"
+                                     MinimumHeightRequest="44" CheckedChanged="OnRadiusModeChanged" />
+                        <Label x:Name="customHintLabel" Style="{StaticResource SupportingText}"
+                               Margin="34,0,0,8" />
+                    </VerticalStackLayout>
+                </Border>
 
-                    <Border x:Name="langViBorder"
-                            Stroke="#CBD5E1"
-                            StrokeThickness="1"
-                            StrokeShape="RoundRectangle 18"
-                            BackgroundColor="#FFFFFF"
-                            Padding="14">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnLanguageOptionTapped" CommandParameter="vi" />
-                        </Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                            <Border BackgroundColor="#ECFDF5"
-                                    Stroke="#A7F3D0"
-                                    StrokeShape="RoundRectangle 14"
-                                    Padding="10,6"
-                                    VerticalOptions="Center">
-                                <Label Text="VI"
-                                       FontSize="12"
-                                       FontAttributes="Bold"
-                                       TextColor="#047857" />
-                            </Border>
-                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="Tiếng Việt"
-                                       FontSize="16"
-                                       FontAttributes="Bold"
-                                       TextColor="#111827" />
-                                <Label Text="Ngôn ngữ mặc định cho demo"
-                                       FontSize="12"
-                                       TextColor="#64748B" />
-                            </VerticalStackLayout>
-                            <RadioButton x:Name="viRadioButton"
-                                         Grid.Column="2"
-                                         GroupName="Language"
-                                         Value="vi"
-                                         CheckedChanged="OnLanguageChecked" />
+                <Border x:Name="radiusEditor" Style="{StaticResource OutlineBorder}" Padding="14">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,105" ColumnSpacing="6">
+                            <Label x:Name="sharedRadiusLabel" Text="Bán kính chung" FontAttributes="Bold"
+                                   VerticalOptions="Center" />
+                            <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                <Entry x:Name="radiusEntry" TextChanged="OnRadiusTextChanged" Keyboard="Numeric"
+                                       MinimumHeightRequest="44" HorizontalTextAlignment="End" FontSize="19"
+                                       FontAttributes="Bold" TextColor="{StaticResource Primary}"
+                                       SemanticProperties.Description="Bán kính tuỳ chỉnh, tính bằng mét" />
+                                <Label Grid.Column="1" Text="m" VerticalTextAlignment="Center" />
+                            </Grid>
                         </Grid>
-                    </Border>
-
-                    <Border x:Name="langEnBorder"
-                            Stroke="#CBD5E1"
-                            StrokeThickness="1"
-                            StrokeShape="RoundRectangle 18"
-                            BackgroundColor="#FFFFFF"
-                            Padding="14">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnLanguageOptionTapped" CommandParameter="en" />
-                        </Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                            <Border BackgroundColor="#EEF2FF"
-                                    Stroke="#C7D2FE"
-                                    StrokeShape="RoundRectangle 14"
-                                    Padding="10,6"
-                                    VerticalOptions="Center">
-                                <Label Text="EN"
-                                       FontSize="12"
-                                       FontAttributes="Bold"
-                                       TextColor="#3730A3" />
-                            </Border>
-                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="English"
-                                       FontSize="16"
-                                       FontAttributes="Bold"
-                                       TextColor="#111827" />
-                                <Label Text="Display and narration"
-                                       FontSize="12"
-                                       TextColor="#64748B" />
-                            </VerticalStackLayout>
-                            <RadioButton x:Name="enRadioButton"
-                                         Grid.Column="2"
-                                         GroupName="Language"
-                                         Value="en"
-                                         CheckedChanged="OnLanguageChecked" />
+                        <Slider x:Name="radiusSlider" Minimum="10" Maximum="200" ValueChanged="OnRadiusSliderChanged"
+                                MinimumHeightRequest="44" MinimumTrackColor="{StaticResource Primary}"
+                                MaximumTrackColor="{StaticResource Ink}"
+                                SemanticProperties.Description="Bán kính tuỳ chỉnh từ 10 đến 200 mét" />
+                        <Grid ColumnDefinitions="*,*">
+                            <Label Text="10 m" FontSize="12" Style="{StaticResource MonoLabel}" />
+                            <Label Grid.Column="1" Text="200 m" FontSize="12" Style="{StaticResource MonoLabel}"
+                                   HorizontalTextAlignment="End" />
                         </Grid>
-                    </Border>
+                        <Label x:Name="radiusEditorHint" Style="{StaticResource SupportingText}" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
 
-                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
-                        <Border x:Name="langZhBorder"
-                                Stroke="#CBD5E1"
-                                StrokeThickness="1"
-                                StrokeShape="RoundRectangle 18"
-                                BackgroundColor="#FFFFFF"
-                                Padding="12">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Tapped="OnLanguageOptionTapped" CommandParameter="zh" />
-                            </Border.GestureRecognizers>
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Label Text="中文"
-                                       FontSize="16"
-                                       FontAttributes="Bold"
-                                       TextColor="#111827"
-                                       VerticalOptions="Center" />
-                                <RadioButton x:Name="zhRadioButton"
-                                             Grid.Column="1"
-                                             GroupName="Language"
-                                             Value="zh"
-                                             CheckedChanged="OnLanguageChecked" />
-                            </Grid>
-                        </Border>
-
-                        <Border x:Name="langKoBorder"
-                                Grid.Column="1"
-                                Stroke="#CBD5E1"
-                                StrokeThickness="1"
-                                StrokeShape="RoundRectangle 18"
-                                BackgroundColor="#FFFFFF"
-                                Padding="12">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Tapped="OnLanguageOptionTapped" CommandParameter="ko" />
-                            </Border.GestureRecognizers>
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Label Text="한국어"
-                                       FontSize="16"
-                                       FontAttributes="Bold"
-                                       TextColor="#111827"
-                                       VerticalOptions="Center" />
-                                <RadioButton x:Name="koRadioButton"
-                                             Grid.Column="1"
-                                             GroupName="Language"
-                                             Value="ko"
-                                             CheckedChanged="OnLanguageChecked" />
-                            </Grid>
-                        </Border>
-
-                        <Border x:Name="langJaBorder"
-                                Grid.Row="1"
-                                Stroke="#CBD5E1"
-                                StrokeThickness="1"
-                                StrokeShape="RoundRectangle 18"
-                                BackgroundColor="#FFFFFF"
-                                Padding="12">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Tapped="OnLanguageOptionTapped" CommandParameter="ja" />
-                            </Border.GestureRecognizers>
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Label Text="日本語"
-                                       FontSize="16"
-                                       FontAttributes="Bold"
-                                       TextColor="#111827"
-                                       VerticalOptions="Center" />
-                                <RadioButton x:Name="jaRadioButton"
-                                             Grid.Column="1"
-                                             GroupName="Language"
-                                             Value="ja"
-                                             CheckedChanged="OnLanguageChecked" />
-                            </Grid>
-                        </Border>
-
-                        <Border x:Name="langFrBorder"
-                                Grid.Row="1"
-                                Grid.Column="1"
-                                Stroke="#CBD5E1"
-                                StrokeThickness="1"
-                                StrokeShape="RoundRectangle 18"
-                                BackgroundColor="#FFFFFF"
-                                Padding="12">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Tapped="OnLanguageOptionTapped" CommandParameter="fr" />
-                            </Border.GestureRecognizers>
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Label Text="Français"
-                                       FontSize="16"
-                                       FontAttributes="Bold"
-                                       TextColor="#111827"
-                                       VerticalOptions="Center" />
-                                <RadioButton x:Name="frRadioButton"
-                                             Grid.Column="1"
-                                             GroupName="Language"
-                                             Value="fr"
-                                             CheckedChanged="OnLanguageChecked" />
-                            </Grid>
-                        </Border>
+            <VerticalStackLayout Spacing="8">
+                <Label x:Name="aboutTitleLabel" Style="{StaticResource StampLabel}" TextColor="{StaticResource Muted}" />
+                <Border Style="{StaticResource CardBorder}" Padding="14" Margin="0,0,3,3">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <VerticalStackLayout Spacing="4">
+                            <Label x:Name="versionTitleLabel" Text="Phiên bản" FontAttributes="Bold" />
+                            <Label Text="Food Guide · Thuyết Minh Ẩm Thực" Style="{StaticResource SupportingText}" />
+                        </VerticalStackLayout>
+                        <Label x:Name="versionLabel" Grid.Column="1" Style="{StaticResource MonoLabel}"
+                               VerticalOptions="Center" />
                     </Grid>
-                </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+
+            <Button x:Name="saveButton" Text="Lưu cài đặt" Style="{StaticResource PrimaryButton}"
+                    Clicked="OnSaveSettingsClicked" />
+            <Border Style="{StaticResource OutlineBorder}" Padding="10,8"
+                    Stroke="{StaticResource Primary}" BackgroundColor="{StaticResource SelectedSurface}">
+                <Label x:Name="statusLabel" Style="{StaticResource SupportingText}"
+                       FontAttributes="Bold" TextColor="{StaticResource Primary}" />
             </Border>
-
-            <Border BackgroundColor="White"
-                    Stroke="#E5E7EB"
-                    StrokeThickness="1"
-                    StrokeShape="RoundRectangle 24"
-                    Padding="18">
-                <Border.Shadow>
-                    <Shadow Brush="#64748B" Offset="0,8" Radius="18" Opacity="0.08" />
-                </Border.Shadow>
-
-                <VerticalStackLayout Spacing="13">
-                    <VerticalStackLayout Spacing="4">
-                            <Label x:Name="radiusTitleLabel"
-                                   Text="Bán kính geofence"
-                                   FontSize="20"
-                                   FontAttributes="Bold"
-                                   TextColor="#111827" />
-
-                            <Label x:Name="radiusHintLabel"
-                                   Text="Khoảng cách kích hoạt thuyết minh khi đến gần địa điểm"
-                                   FontSize="14"
-                                   TextColor="#64748B"
-                                   LineBreakMode="WordWrap" />
-                    </VerticalStackLayout>
-
-                    <RadioButton x:Name="perPoiRadiusButton"
-                                 GroupName="GeofenceRadius"
-                                 Content="Theo từng quán"
-                                 MinimumHeightRequest="44"
-                                 TextColor="#111827" />
-                    <RadioButton x:Name="customRadiusButton"
-                                 GroupName="GeofenceRadius"
-                                 Content="Tuỳ chỉnh"
-                                 MinimumHeightRequest="44"
-                                 TextColor="#111827" />
-                    <VerticalStackLayout Spacing="6"
-                                         IsVisible="{Binding IsChecked, Source={x:Reference customRadiusButton}}">
-                        <Label Text="Bán kính áp dụng cho mọi quán (10–200 m)"
-                               FontSize="14"
-                               TextColor="#475569" />
-
-                    <Border Stroke="#CBD5E1"
-                            StrokeThickness="1"
-                            StrokeShape="RoundRectangle 16"
-                            BackgroundColor="#F8FAFC"
-                            Padding="12,2">
-                        <Entry x:Name="radiusEntry"
-                               Placeholder="30"
-                               SemanticProperties.Description="Bán kính tuỳ chỉnh, tính bằng mét"
-                               Keyboard="Numeric"
-                               MinimumHeightRequest="44"
-                               TextColor="#111827"
-                               PlaceholderColor="#64748B"
-                               BackgroundColor="Transparent" />
-                    </Border>
-                    </VerticalStackLayout>
-                </VerticalStackLayout>
-            </Border>
-
-            <Button x:Name="saveButton"
-                    Text="Lưu cài đặt"
-                    Clicked="OnSaveSettingsClicked"
-                    HeightRequest="52"
-                    CornerRadius="18"
-                    BackgroundColor="#0F766E"
-                    TextColor="White"
-                    FontAttributes="Bold" />
-
-            <Border BackgroundColor="#ECFDF5"
-                    Stroke="#A7F3D0"
-                    StrokeShape="RoundRectangle 16"
-                    Padding="14">
-                <Label x:Name="statusLabel"
-                       Text="Chưa có thay đổi"
-                       TextColor="#047857"
-                       FontAttributes="Bold"
-                       FontSize="14"
-                       LineBreakMode="WordWrap" />
-            </Border>
-
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

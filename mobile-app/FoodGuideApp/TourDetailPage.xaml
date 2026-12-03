@@ -1,96 +1,98 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:models="clr-namespace:FoodGuideApp.Models"
              x:Class="FoodGuideApp.TourDetailPage"
-             BackgroundColor="#FAF6EE">
+             Shell.NavBarIsVisible="False" BackgroundColor="{StaticResource Bg}">
+    <!-- Bản đồ cố định ở trên (không nằm trong CollectionView để kéo bản đồ không cuộn trang). -->
+    <Grid RowDefinitions="Auto,Auto,*" Padding="16,8,16,0" RowSpacing="12">
+        <Grid ColumnDefinitions="44,*" ColumnSpacing="12">
+            <Button Text="‹" FontSize="28" Padding="0" Style="{StaticResource SecondaryButton}"
+                    Clicked="OnBackClicked" SemanticProperties.Description="Quay lại" />
+            <Label x:Name="tourNameLabel" Grid.Column="1" Style="{StaticResource SectionHeading}"
+                   LineBreakMode="TailTruncation" MaxLines="2" VerticalOptions="Center" FontSize="18" />
+        </Grid>
 
-    <!-- Bản đồ cố định ở trên (không nằm trong ScrollView để kéo bản đồ không cuộn trang), danh sách điểm cuộn ở dưới. -->
-    <Grid RowDefinitions="Auto,5*,Auto,4*"
-          Padding="16,12,16,0"
-          RowSpacing="12">
-
-        <VerticalStackLayout Grid.Row="0" Spacing="4">
-            <Label x:Name="tourNameLabel"
-                   FontSize="24"
-                   FontAttributes="Bold"
-                   TextColor="#1C1A16"
-                   SemanticProperties.HeadingLevel="Level1" />
-
-            <Label x:Name="tourDescriptionLabel"
-                   FontSize="15"
-                   TextColor="#5D574C"
-                   MaxLines="3"
-                   LineBreakMode="TailTruncation" />
-        </VerticalStackLayout>
-
-        <Border Grid.Row="1"
-                Stroke="#1C1A16"
-                StrokeThickness="2"
-                StrokeShape="RoundRectangle 6"
-                BackgroundColor="#FAF6EE"
-                Padding="0">
-            <WebView x:Name="routeMapWebView"
-                     Navigated="OnRouteMapNavigated" />
+        <Border x:Name="tourMapCard" Grid.Row="1" Style="{StaticResource CardBorder}" Margin="0,0,3,0"
+                BackgroundColor="{StaticResource MapSurface}">
+            <Grid HeightRequest="246">
+                <WebView x:Name="tourMap" Navigated="OnTourMapNavigated" />
+                <Border x:Name="estimateStamp" IsVisible="False" Margin="10" Style="{StaticResource StampBorder}"
+                        BackgroundColor="{StaticResource Surface}"
+                        HorizontalOptions="Start" VerticalOptions="Start">
+                    <Label x:Name="estimateLabel" Style="{StaticResource StampLabel}" />
+                </Border>
+                <Button Text="◎" FontSize="22" Margin="10" Padding="0"
+                        HorizontalOptions="End" VerticalOptions="Start"
+                        Style="{StaticResource SecondaryButton}" Clicked="OnResetMapClicked"
+                        SemanticProperties.Description="Hiện tất cả điểm dừng" />
+            </Grid>
         </Border>
 
-        <Label Grid.Row="2"
-               x:Name="poiSectionTitleLabel"
-               FontSize="18"
-               FontAttributes="Bold"
-               TextColor="#1C1A16"
-               SemanticProperties.HeadingLevel="Level2" />
-
-        <CollectionView Grid.Row="3"
-                        x:Name="poiCollectionView"
-                        SelectionMode="Single"
-                        SelectionChanged="OnPoiSelected">
-            <CollectionView.ItemTemplate>
-                <DataTemplate>
-                    <Border Stroke="#1C1A16"
-                            StrokeThickness="2"
-                            StrokeShape="RoundRectangle 6"
-                            BackgroundColor="White"
-                            Padding="12,8"
-                            Margin="0,0,0,10">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                            <Border Grid.Column="0"
-                                    WidthRequest="32"
-                                    HeightRequest="32"
-                                    StrokeShape="Ellipse"
-                                    Stroke="#1C1A16"
-                                    StrokeThickness="2"
-                                    BackgroundColor="#00704A"
-                                    VerticalOptions="Center">
-                                <Label Text="{Binding Order}"
-                                       FontSize="14"
-                                       FontAttributes="Bold"
-                                       TextColor="White"
-                                       HorizontalOptions="Center"
-                                       VerticalOptions="Center" />
+        <CollectionView x:Name="poiCollectionView" Grid.Row="2"
+                        SelectionMode="Single" SelectionChanged="OnPoiSelected">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="9" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="12" Padding="0,0,3,12">
+                    <Border Style="{StaticResource CardBorder}" Padding="14">
+                        <VerticalStackLayout Spacing="5">
+                            <Label x:Name="summaryLabel" IsVisible="False" Style="{StaticResource MonoLabel}"
+                                   FontSize="17" FontAttributes="Bold" />
+                            <Label x:Name="tourDescriptionLabel" Style="{StaticResource SupportingText}" />
+                            <Border x:Name="stopCountStamp" Style="{StaticResource StampBorder}"
+                                    Stroke="{StaticResource Primary}" BackgroundColor="{StaticResource SelectedSurface}"
+                                    HorizontalOptions="Start">
+                                <Label x:Name="stopCountLabel" Style="{StaticResource StampLabel}" TextColor="{StaticResource Primary}" />
                             </Border>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border x:Name="routeErrorCard" IsVisible="False" Style="{StaticResource CardBorder}"
+                            Stroke="{StaticResource Accent}" BackgroundColor="{StaticResource ErrorSurface}" Padding="14">
+                        <VerticalStackLayout Spacing="9">
+                            <Label x:Name="routeErrorTitle" Style="{StaticResource SectionHeading}" FontSize="17" />
+                            <Label x:Name="routeErrorLabel" Style="{StaticResource SupportingText}" />
+                            <Button x:Name="retryRouteButton" Style="{StaticResource DangerButton}"
+                                    Clicked="OnRetryRouteClicked" />
+                        </VerticalStackLayout>
+                    </Border>
 
-                            <Label Grid.Column="1"
-                                   Text="{Binding DisplayName}"
-                                   FontSize="16"
-                                   TextColor="#1C1A16"
-                                   VerticalOptions="Center"
-                                   LineBreakMode="WordWrap" />
-
-                            <Button Grid.Column="2"
-                                    Text="{Binding DetailButtonText}"
-                                    Clicked="OnPoiDetailClicked"
-                                    FontSize="14"
-                                    FontAttributes="Bold"
-                                    TextColor="#1C1A16"
-                                    BackgroundColor="White"
-                                    BorderColor="#1C1A16"
-                                    BorderWidth="2"
-                                    CornerRadius="6"
-                                    Padding="12,0"
-                                    MinimumHeightRequest="44"
-                                    MinimumWidthRequest="44"
-                                    VerticalOptions="Center" />
-                        </Grid>
+                    <Label x:Name="poiSectionTitleLabel" Style="{StaticResource SectionHeading}" FontSize="18" />
+                    <Label x:Name="emptyStopsLabel" IsVisible="False" Style="{StaticResource SupportingText}" />
+                </VerticalStackLayout>
+            </CollectionView.Header>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:TourPoiDisplayItem">
+                    <Border Style="{StaticResource OutlineBorder}" Padding="10" Margin="0,0,3,0" MinimumHeightRequest="54">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup Name="CommonStates">
+                                <VisualState Name="Normal" />
+                                <VisualState Name="Selected">
+                                    <VisualState.Setters>
+                                        <Setter Property="BackgroundColor" Value="{StaticResource SelectedSurface}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <VerticalStackLayout Spacing="8">
+                            <Grid ColumnDefinitions="28,*,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                                <Border Style="{StaticResource OutlineBorder}" BackgroundColor="{StaticResource Ink}"
+                                        WidthRequest="28" HeightRequest="28">
+                                    <Label Text="{Binding Order}" Style="{StaticResource MonoLabel}"
+                                           FontSize="13" TextColor="{StaticResource Surface}"
+                                           VerticalTextAlignment="Center" HorizontalTextAlignment="Center" />
+                                </Border>
+                                <Label Grid.Column="1" Text="{Binding DisplayName}" FontSize="15"
+                                       VerticalOptions="Center" />
+                                <Label Grid.Column="2" Text="{Binding SegmentDistance}" FontSize="12"
+                                       Style="{StaticResource MonoLabel}" TextColor="{StaticResource Muted}"
+                                       VerticalOptions="Center" />
+                            </Grid>
+                            <Button Text="{Binding DetailsLabel}" CommandParameter="{Binding .}"
+                                    IsVisible="{Binding IsSelected}" HorizontalOptions="End"
+                                    Style="{StaticResource SecondaryButton}" Clicked="OnOpenStopClicked" />
+                        </VerticalStackLayout>
                     </Border>
                 </DataTemplate>
             </CollectionView.ItemTemplate>

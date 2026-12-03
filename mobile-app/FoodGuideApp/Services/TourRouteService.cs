@@ -12,7 +12,8 @@ public sealed record TourRoute(
     IReadOnlyList<double[]> Path,
     double DistanceMeters,
     double DurationSeconds,
-    bool IsEstimated);
+    bool IsEstimated,
+    IReadOnlyList<double> LegMeters);
 
 /// <summary>
 /// Lấy đường đi bộ thật giữa các điểm dừng từ OSRM (profile foot, dịch vụ công khai của openstreetmap.de).
@@ -28,7 +29,12 @@ public class TourRouteService
     // Tốc độ đi bộ dùng khi phải ước lượng (km/h).
     public const double FallbackWalkingSpeedKmh = 4.5;
 
-    private static readonly HttpClient SharedClient = new() { Timeout = RouteTimeout };
+    // Máy chủ định tuyến công khai yêu cầu client tự xưng tên; thiếu User-Agent dễ bị trả 403.
+    private static readonly HttpClient SharedClient = new()
+    {
+        Timeout = RouteTimeout,
+        DefaultRequestHeaders = { { "User-Agent", "FoodGuideApp/1.0" } }
+    };
 
     private readonly HttpClient _httpClient;
 
@@ -98,19 +104,22 @@ public class TourRouteService
             path,
             route.GetProperty("distance").GetDouble(),
             route.GetProperty("duration").GetDouble(),
-            IsEstimated: false);
+            IsEstimated: false,
+            LegMeters: route.GetProperty("legs").EnumerateArray()
+                .Select(leg => leg.GetProperty("distance").GetDouble()).ToList());
     }
 
     public static TourRoute BuildEstimatedRoute(IReadOnlyList<TourStop> stops)
     {
         var path = stops.Select(s => new[] { s.Latitude, s.Longitude }).ToList();
 
-        double meters = 0;
+        var legs = new List<double>();
         for (int i = 1; i < stops.Count; i++)
-            meters += HaversineMeters(stops[i - 1], stops[i]);
+            legs.Add(HaversineMeters(stops[i - 1], stops[i]));
 
+        double meters = legs.Sum();
         double seconds = meters / (FallbackWalkingSpeedKmh * 1000 / 3600);
-        return new TourRoute(path, meters, seconds, IsEstimated: true);
+        return new TourRoute(path, meters, seconds, IsEstimated: true, legs);
     }
 
     private static double HaversineMeters(TourStop a, TourStop b)
