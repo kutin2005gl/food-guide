@@ -6,6 +6,13 @@
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>FoodGuide dùng vị trí của bạn để tìm các địa điểm gần đó và tự động phát thuyết minh.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>FoodGuide dùng vị trí khi bạn bật theo dõi để tự động thuyết minh khi ứng dụng ở nền hoặc màn hình bị khóa.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>audio</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>FoodGuide dùng camera để quét mã QR của địa điểm.</string>
 	<key>NSLocalNetworkUsageDescription</key>

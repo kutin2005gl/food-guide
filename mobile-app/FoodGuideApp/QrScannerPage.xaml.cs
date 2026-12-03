@@ -7,63 +7,67 @@ public partial class QrScannerPage : ContentPage
 {
     private bool isProcessing = false;
     private readonly UsageTrackingService _usageTrackingService = new();
-    private readonly QrScanOutcomeService _qrScanOutcomeService = new();
 
     public QrScannerPage()
     {
         InitializeComponent();
     }
 
-    private async void BarcodeReader_BarcodesDetected(object sender, ZXing.Net.Maui.BarcodeDetectionEventArgs e)
+    private void BarcodeReader_BarcodesDetected(object sender, ZXing.Net.Maui.BarcodeDetectionEventArgs e)
     {
-        if (isProcessing) return;
-
         var result = e.Results?.FirstOrDefault();
-        if (result == null || string.IsNullOrWhiteSpace(result.Value))
+        if (result == null)
             return;
-
-        isProcessing = true;
 
         MainThread.BeginInvokeOnMainThread(async () =>
         {
+            if (isProcessing || Navigation.ModalStack.LastOrDefault() != this)
+                return;
+
+            isProcessing = true;
+            barcodeReader.IsDetecting = false;
             try
             {
-                string rawValue = result.Value.Trim();
+                string rawValue = result.Value?.Trim() ?? string.Empty;
 
-                if (!TryParsePoiId(rawValue, out int poiId))
+                if (!TryParsePoiId(rawValue, out int poiId) || poiId <= 0)
                 {
-                    await DisplayAlert("Lỗi", $"QR không hợp lệ: {rawValue}", "OK");
-                    isProcessing = false;
+                    await DisplayAlert("Mã QR không hợp lệ", "Hãy quét mã QR của một địa điểm FoodGuide.", "OK");
                     return;
                 }
 
                 var loaded = await PoiNavigationService.LoadPoiToPreferencesAsync(poiId);
+                if (Navigation.ModalStack.LastOrDefault() != this)
+                    return;
+
                 if (!loaded)
                 {
-                    await DisplayAlert("Lỗi", "Không đọc được dữ liệu POI từ API.", "OK");
-                    isProcessing = false;
+                    await DisplayAlert("Không mở được địa điểm", "Kiểm tra mã QR và kết nối mạng rồi thử lại.", "OK");
                     return;
                 }
 
-                // Code mới: chỉ chạy sau khi QR hợp lệ và load POI thành công, không thay đổi luồng QR cũ.
-                var scanOutcome = _qrScanOutcomeService.Generate();
-                await DisplayAlert("Kết quả QR", $"Kết quả: {scanOutcome.Result}", "OK");
-
-                await _usageTrackingService.TrackQrScanAsync(poiId);
-                await Shell.Current.GoToAsync("//pois");
-                await Shell.Current.Navigation.PushAsync(new PoiInfoPage());
+                _ = _usageTrackingService.TrackQrScanAsync(poiId);
+                var shell = Shell.Current;
+                // Điều hướng tab bằng Shell để cùng lúc đóng modal quét mã.
+                await shell.GoToAsync("//pois", animate: false);
+                await shell.Navigation.PushAsync(new PoiInfoPage());
             }
             catch (HttpRequestException)
             {
-                await DisplayAlert("Lỗi", "Không gọi được API POI. Kiểm tra WebAPI có đang chạy không.", "OK");
+                if (Navigation.ModalStack.LastOrDefault() == this)
+                    await DisplayAlert("Lỗi kết nối", "Không tải được địa điểm. Hãy kiểm tra kết nối và thử lại.", "OK");
             }
             catch (Exception ex)
             {
-                await DisplayAlert("Lỗi", ex.Message, "OK");
+                System.Diagnostics.Debug.WriteLine($"[QR ERROR] {ex}");
+                var page = Navigation.ModalStack.LastOrDefault() ?? Shell.Current.CurrentPage;
+                await page.DisplayAlert("Lỗi", "Không mở được địa điểm từ mã QR.", "OK");
             }
             finally
             {
                 isProcessing = false;
+                if (Navigation.ModalStack.LastOrDefault() == this)
+                    barcodeReader.IsDetecting = true;
             }
         });
     }
@@ -83,6 +87,10 @@ public partial class QrScannerPage : ContentPage
 
         if (Uri.TryCreate(rawValue, UriKind.Absolute, out var absoluteUri))
         {
+            if (absoluteUri.Scheme.Equals("foodguide", StringComparison.OrdinalIgnoreCase) &&
+                absoluteUri.Host.Equals("poi", StringComparison.OrdinalIgnoreCase))
+                return int.TryParse(absoluteUri.AbsolutePath.Trim('/'), out poiId);
+
             return TryParsePoiIdFromPath(absoluteUri.AbsolutePath, out poiId);
         }
 

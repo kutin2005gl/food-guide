@@ -13,6 +13,8 @@ public partial class App : Application
     public App(IServiceProvider services)
     {
         InitializeComponent();
+        // Tạo mã phiên trước khi các trang bắt đầu tải dữ liệu song song.
+        _ = GuestSessionService.GetOrCreateSessionId();
         _shell = services.GetRequiredService<AppShell>();
         MainPage = _shell;
         _ = _usageTrackingService.TrackAppOpenAsync();

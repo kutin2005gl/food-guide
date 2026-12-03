@@ -1,4 +1,4 @@
-﻿using FoodGuideApp.Services;
+using FoodGuideApp.Services;
 using Microsoft.Maui.Storage;
 
 namespace FoodGuideApp;
@@ -6,7 +6,6 @@ namespace FoodGuideApp;
 public partial class SettingsPage : ContentPage
 {
     private string selectedLanguage = "vi";
-    private bool isSyncingRadius = false;
 
     // Công dụng: khởi tạo giao diện cài đặt và nạp cấu hình đã lưu.
     public SettingsPage()
@@ -29,15 +28,10 @@ public partial class SettingsPage : ContentPage
     {
         selectedLanguage = Preferences.Get("app_language", "vi");
 
-        double savedRadius = Preferences.Get("geofence_radius", 30.0);
-        if (savedRadius <= 0)
-            savedRadius = 30.0;
-
-        isSyncingRadius = true;
-        radiusEntry.Text = savedRadius.ToString("0");
-        radiusSlider.Value = Math.Clamp(savedRadius, radiusSlider.Minimum, radiusSlider.Maximum);
-        radiusValueLabel.Text = $"{savedRadius:0} m";
-        isSyncingRadius = false;
+        var settings = GeofenceSettings.Load();
+        radiusEntry.Text = GeofenceSettings.LoadSavedRadius().ToString("0.##");
+        perPoiRadiusButton.IsChecked = !settings.CustomRadius.HasValue;
+        customRadiusButton.IsChecked = settings.CustomRadius.HasValue;
 
         viRadioButton.IsChecked = selectedLanguage == "vi";
         enRadioButton.IsChecked = selectedLanguage == "en";
@@ -115,24 +109,6 @@ public partial class SettingsPage : ContentPage
             "Ajuster la distance qui déclenche la narration près d'un POI"
         );
 
-        radiusEntry.Placeholder = LanguageManager.Get(
-            "Ví dụ: 30",
-            "Example: 30",
-            "例如：30",
-            "예: 30",
-            "例: 30",
-            "Exemple : 30"
-        );
-
-        radiusSuggestLabel.Text = LanguageManager.Get(
-            "Gợi ý: 20-40m ngoài trời, 10-20m khu vực đông/nhỏ",
-            "Suggested: 20-40m outdoors, 10-20m in dense/small areas",
-            "建议：室外20-40米，小区域10-20米",
-            "권장: 실외 20-40m, 좁은 공간 10-20m",
-            "推奨: 屋外20-40m、小さい場所10-20m",
-            "Conseil : 20-40 m extérieur, 10-20 m zones denses"
-        );
-
         saveButton.Text = LanguageManager.Get(
             "Lưu cài đặt",
             "Save settings",
@@ -190,94 +166,31 @@ public partial class SettingsPage : ContentPage
         UpdateLanguageCards();
     }
 
-    // Công dụng: đồng bộ ô nhập bán kính khi kéo slider.
-    private void OnRadiusSliderValueChanged(object sender, ValueChangedEventArgs e)
-    {
-        if (isSyncingRadius)
-            return;
-
-        double radius = Math.Round(e.NewValue);
-
-        isSyncingRadius = true;
-        radiusEntry.Text = radius.ToString("0");
-        radiusValueLabel.Text = $"{radius:0} m";
-        isSyncingRadius = false;
-    }
-
-    // Công dụng: đồng bộ slider khi người dùng nhập bán kính bằng bàn phím.
-    private void OnRadiusEntryTextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (isSyncingRadius)
-            return;
-
-        string radiusText = e.NewTextValue?.Trim() ?? "";
-        if (!double.TryParse(radiusText, out double radius))
-            return;
-
-        radiusValueLabel.Text = $"{radius:0} m";
-
-        if (radius < radiusSlider.Minimum || radius > radiusSlider.Maximum)
-            return;
-
-        isSyncingRadius = true;
-        radiusSlider.Value = radius;
-        isSyncingRadius = false;
-    }
-
-    // Công dụng: lưu ngôn ngữ và bán kính geofence vào Preferences.
+    // Công dụng: lưu ngôn ngữ và chế độ bán kính vào Preferences.
     private async void OnSaveSettingsClicked(object sender, EventArgs e)
     {
-        string radiusText = radiusEntry.Text?.Trim() ?? "";
-
-        if (!double.TryParse(radiusText, out double radius))
+        double? customRadius = null;
+        if (customRadiusButton.IsChecked)
         {
-            await DisplayAlert(
-                LanguageManager.Get("Lỗi", "Error", "错误", "오류", "エラー", "Erreur"),
-                LanguageManager.Get(
-                    "Vui lòng nhập số hợp lệ",
-                    "Please enter a valid number",
-                    "请输入有效数字",
-                    "유효한 숫자를 입력하세요",
-                    "有効な数値を入力してください",
-                    "Veuillez entrer un nombre valide"
-                ),
-                "OK"
-            );
-            return;
-        }
+            if (!double.TryParse(radiusEntry.Text, out double radius) || !GeofenceSettings.IsValidRadius(radius))
+            {
+                await DisplayAlert("Bán kính tuỳ chỉnh", "Vui lòng nhập bán kính từ 10 đến 200 mét.", "OK");
+                return;
+            }
 
-        if (radius < 5 || radius > 100)
-        {
-            await DisplayAlert(
-                LanguageManager.Get("Thông báo", "Notice", "通知", "알림", "お知らせ", "Notification"),
-                LanguageManager.Get(
-                    "Nên nhập bán kính từ 5 đến 100 mét",
-                    "Radius should be between 5 and 100 meters",
-                    "半径应在 5 到 100 米之间",
-                    "반경은 5~100미터 사이여야 합니다",
-                    "半径は5〜100メートルにしてください",
-                    "Le rayon doit être compris entre 5 et 100 mètres"
-                ),
-                "OK"
-            );
-            return;
+            customRadius = radius;
         }
 
         Preferences.Set("app_language", selectedLanguage);
-        Preferences.Set("geofence_radius", radius);
+        GeofenceSettings.Save(customRadius);
 
         ApplyLanguageToUI();
         UpdateLanguageCards();
         (Shell.Current as AppShell)?.RefreshTabTitles();
 
-        statusLabel.Text = LanguageManager.Get(
-            $"Đã lưu: ngôn ngữ = {selectedLanguage}, bán kính = {radius:0}m",
-            $"Saved: language = {selectedLanguage}, radius = {radius:0}m",
-            $"已保存：语言 = {selectedLanguage}，半径 = {radius:0}m",
-            $"저장됨: 언어 = {selectedLanguage}, 반경 = {radius:0}m",
-            $"保存済み: 言語 = {selectedLanguage}, 半径 = {radius:0}m",
-            $"Enregistré : langue = {selectedLanguage}, rayon = {radius:0}m"
-        );
+        statusLabel.Text = customRadius is double savedRadius
+            ? $"Đã lưu bán kính tuỳ chỉnh {savedRadius:0.##} m."
+            : "Đã lưu bán kính theo từng quán.";
     }
 
     // Công dụng: cập nhật màu viền/nền để thấy rõ ngôn ngữ đang được chọn.

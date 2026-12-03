@@ -10,11 +10,12 @@ namespace FoodGuideApp
 {
     public partial class MainPage : ContentPage
     {
-        private bool isTracking = false;
-        private CancellationTokenSource trackingCts = new CancellationTokenSource();
+        private volatile bool isTracking;
+        private CancellationTokenSource? trackingCts;
+        private Task? trackingTask;
 
         // Danh sách POI chính dùng cho marker + geofence + TTS
-        private List<Poi> geoPois = new();
+        private volatile List<Poi> geoPois = new();
 
         // Lưu trạng thái runtime của từng POI (đã vào, đã gần, cooldown...)
         private Dictionary<int, PoiRuntimeState> poiStates = new();
@@ -41,8 +42,7 @@ namespace FoodGuideApp
         // Ngôn ngữ hiện tại đang chọn
         private string currentLanguage = "vi";
 
-        // Bán kính geofence mặc định nếu POI từ API không có radius
-        private double currentGeofenceRadius = 30.0;
+        private GeofenceSettings displayedGeofenceSettings;
 
         // Tránh chồng nhiều lệnh TTS cùng lúc
         //private bool isSpeaking = false;
@@ -139,7 +139,7 @@ namespace FoodGuideApp
         const stroke = p.isNearest ? 'rgba(245,158,11,0.95)' : 'rgba(239,68,68,0.65)';
         const fill = p.isNearest ? 'rgba(245,158,11,0.18)' : 'rgba(239,68,68,0.12)';
         L.circle([p.lat, p.lng], {
-          radius: Math.max(p.radius, 80),
+          radius: p.radius,
           color: stroke,
           fillColor: fill,
           fillOpacity: p.isNearest ? 0.26 : 0.18,
@@ -160,11 +160,9 @@ namespace FoodGuideApp
             // audio
             audioManager = new AudioQueueManager(audioFocusService);
             audioManager.IsStillRelevant = poiId =>
-                !isTracking ||
-                stablePoiId == poiId ||
-                nearestPoiId == poiId;
+                isTracking && (stablePoiId == poiId || nearestPoiId == poiId);
             audioManager.PlaybackStarted += OnPlaybackStarted;
-            audioManager.PlaybackEnded += _ => HideSpeakingBanner();
+            audioManager.PlaybackEnded += OnPlaybackEnded;
 
             mapWebView.Source = new HtmlWebViewSource
             {
@@ -174,6 +172,7 @@ namespace FoodGuideApp
             audioManager.Start();
 
             LoadAppSettings();
+            displayedGeofenceSettings = GeofenceSettings.Load();
 
             _ = InitializeData();
         }
@@ -182,23 +181,7 @@ namespace FoodGuideApp
         private async Task InitializeData()
         {
             await LoadPois();
-            InitializePoiStates();
             await ShowPoisOnMap();
-            await DrawGeofenceCircles();
-        }
-
-        // Công dụng: tạo state runtime cho từng POI để quản lý near/inside/cooldown
-        private void InitializePoiStates()
-        {
-            poiStates.Clear();
-
-            foreach (var poi in geoPois)
-            {
-                if (!poiStates.ContainsKey(poi.Id))
-                {
-                    poiStates[poi.Id] = new PoiRuntimeState();
-                }
-            }
         }
 
         // Công dụng: tải danh sách POI từ API và loại bỏ POI có tọa độ sai
@@ -206,8 +189,11 @@ namespace FoodGuideApp
         {
             try
             {
-                var data = await poiService.GetPoisAsync();
-                geoPois = NormalizePoisForTracking(data);
+                var validPois = await Task.Run(async () =>
+                    NormalizePoisForTracking(await poiService.GetPoisAsync()));
+                poiStates = validPois.DistinctBy(poi => poi.Id)
+                    .ToDictionary(poi => poi.Id, _ => new PoiRuntimeState());
+                geoPois = validPois;
                 var cacheSuffix = poiService.LastResultFromCache ? " (cache)" : "";
 
                 Debug.WriteLine($"Đã tải {geoPois.Count} POI hợp lệ");
@@ -232,7 +218,7 @@ namespace FoodGuideApp
             }
         }
 
-        // Công dụng: lọc POI có tọa độ hợp lệ và chuẩn hóa bán kính trước khi dùng cho map/geofence.
+        // Công dụng: lọc POI có tọa độ hợp lệ trước khi dùng cho map/geofence.
         private List<Poi> NormalizePoisForTracking(IEnumerable<Poi> data)
         {
             var validPois = (data ?? Array.Empty<Poi>())
@@ -249,33 +235,41 @@ namespace FoodGuideApp
                 })
                 .ToList();
 
-            foreach (var poi in validPois)
-            {
-                if (poi.RadiusMeters <= 0)
-                {
-                    poi.RadiusMeters = currentGeofenceRadius;
-                }
-
-                poi.NearRadiusMeters = poi.NearRadiusMeters > 0
-                    ? poi.NearRadiusMeters
-                    : poi.RadiusMeters + 50;
-
-                Debug.WriteLine($"[POI OK] {poi.Name} | radius={poi.RadiusMeters} | near={poi.NearRadiusMeters}");
-            }
-
             return validPois;
         }
 
         // Công dụng: xử lý nút bắt đầu theo dõi vị trí.
         private async void OnStartTrackingClicked(object sender, EventArgs e)
         {
-            if (isTracking) return;
+            if (!startTrackingButton.IsEnabled || isTracking) return;
 
-            var status = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
-            if (status != PermissionStatus.Granted)
+            startTrackingButton.IsEnabled = false;
+            try
             {
-                await DisplayAlert("Lỗi", "Bạn chưa cấp quyền vị trí", "OK");
+                var status = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
+                if (status != PermissionStatus.Granted && status != PermissionStatus.Limited)
+                {
+                    await DisplayAlert("Lỗi", "Bạn chưa cấp quyền vị trí", "OK");
+                    return;
+                }
+
+#if ANDROID
+                if (OperatingSystem.IsAndroidVersionAtLeast(33))
+                    await Permissions.RequestAsync<Permissions.PostNotifications>();
+#endif
+
+                foregroundTrackingService.Start();
+            }
+            catch (Exception ex)
+            {
+                foregroundTrackingService.Stop();
+                Debug.WriteLine($"[TRACKING ERROR] {ex}");
+                await DisplayAlert("Lỗi", "Không thể bắt đầu theo dõi vị trí.", "OK");
                 return;
+            }
+            finally
+            {
+                startTrackingButton.IsEnabled = true;
             }
 
             resultLabel.Text = LanguageManager.Get(
@@ -311,30 +305,25 @@ namespace FoodGuideApp
             lastPoiCheckTime = DateTime.MinValue;
             lastAnalyticsLocationTime = DateTime.MinValue;
 
-            trackingCts?.Cancel();
-            trackingCts = new CancellationTokenSource();
-
-            try
-            {
-                foregroundTrackingService.Start();
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[FOREGROUND TRACKING ERROR] {ex.Message}");
-            }
-
-            _ = Task.Run(() => StartTracking(trackingCts.Token));
+            var session = new CancellationTokenSource();
+            trackingCts = session;
+            trackingTask = Task.Run(() => StartTracking(session.Token));
         }
         // Công dụng: xử lý nút dừng theo dõi vị trí.
-        private void OnStopTrackingClicked(object sender, EventArgs e)
+        private async void OnStopTrackingClicked(object sender, EventArgs e)
         {
             if (!isTracking) return;
+            startTrackingButton.IsEnabled = false;
+            isTracking = false;
+            trackingCts!.Cancel();
             audioManager.StopAll();
             HideSpeakingBanner();
             foregroundTrackingService.Stop();
-            isTracking = false;
-            trackingCts.Cancel();
-            trackingCts = new CancellationTokenSource();
+            await trackingTask!;
+            trackingCts.Dispose();
+            trackingCts = null;
+            trackingTask = null;
+            startTrackingButton.IsEnabled = true;
             stablePoiId = null;
             pendingPoiId = null;
             pendingPoiSince = DateTime.MinValue;
@@ -378,15 +367,19 @@ namespace FoodGuideApp
 
                 try
                 {
-                    var location = await GetLocation(cancellationToken);
+                    var location = foregroundTrackingService.IsRunning
+                        ? foregroundTrackingService.LatestLocation
+                        : await GetLocation(cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
 
-                    if (location != null)
+                    if (location != null && DateTimeOffset.UtcNow - location.Timestamp <= TimeSpan.FromMinutes(2))
                     {
+                        var geofenceSettings = GeofenceSettings.Load();
                         nullLocationCount = 0;
                         TrackLocationIfNeeded(location);
                         Debug.WriteLine($"[TRACKING] Current: {location.Latitude}, {location.Longitude}");
                         Debug.WriteLine($"[UI CHECK] Lat={location.Latitude:F6}, Lng={location.Longitude:F6}");
-                        string nearbyName = geoPois.Count > 0 ? GetNearbyPoiName(location) : "";
+                        string nearbyName = geoPois.Count > 0 ? GetNearbyPoiName(location, geofenceSettings) : "";
 
                         MainThread.BeginInvokeOnMainThread(() =>
                         {
@@ -432,7 +425,7 @@ namespace FoodGuideApp
                                 nearestPoiId = nearestPoi.Poi.Id;
                                 nearestPoiCurrent = nearestPoi.Poi;
 
-                                Debug.WriteLine($"[TRACKING] POI gần nhất: {nearestPoi.Poi.Name} - {nearestPoi.Distance:F1}m / {nearestPoi.Poi.RadiusMeters}m");
+                                Debug.WriteLine($"[TRACKING] POI gần nhất: {nearestPoi.Poi.Name} - {nearestPoi.Distance:F1}m / {geofenceSettings.EffectiveRadius(nearestPoi.Poi.RadiusMeters)}m");
 
                                 MainThread.BeginInvokeOnMainThread(() =>
                                 {
@@ -447,8 +440,8 @@ namespace FoodGuideApp
                         {
                             lastPoiCheckTime = now;
 
-                            CheckNearPoi(location);
-                            await CheckEnterPoi(location);
+                            CheckNearPoi(location, geofenceSettings);
+                            await CheckEnterPoi(location, geofenceSettings);
                         }
 
                         if (DateTime.Now - lastMapUpdateTime >= trackingInterval)
@@ -485,7 +478,7 @@ namespace FoodGuideApp
 
                     await Task.Delay(nextDelay, cancellationToken);
                 }
-                catch (TaskCanceledException)
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
                     break;
                 }
@@ -580,7 +573,7 @@ namespace FoodGuideApp
         // Hàm sẽ chọn POI phù hợp nhất theo ưu tiên và khoảng cách,
         // cập nhật trạng thái geofence trên giao diện,
         // rồi đưa nội dung thuyết minh vào hàng chờ audio nếu chưa phát trước đó.
-        private async Task CheckEnterPoi(SensorLocation location)
+        private async Task CheckEnterPoi(SensorLocation location, GeofenceSettings geofenceSettings)
         {
             Poi? bestPoi = null;
             double bestDistance = double.MaxValue;
@@ -607,9 +600,10 @@ namespace FoodGuideApp
                     new SensorLocation(poi.Latitude, poi.Longitude),
                     DistanceUnits.Kilometers) * 1000;
 
-                bool isInside = distanceMeters <= poi.RadiusMeters;
+                double radius = geofenceSettings.EffectiveRadius(poi.RadiusMeters);
+                bool isInside = distanceMeters <= radius;
 
-                Debug.WriteLine($"[ENTER] {poi.Name} | dist={distanceMeters:F1}m | radius={poi.RadiusMeters}m | inside={isInside}");
+                Debug.WriteLine($"[ENTER] {poi.Name} | dist={distanceMeters:F1}m | radius={radius}m | inside={isInside}");
 
                 if (!isInside)
                     continue;
@@ -632,6 +626,8 @@ namespace FoodGuideApp
                     location,
                     new SensorLocation(bestPoi.Latitude, bestPoi.Longitude),
                     DistanceUnits.Kilometers) * 1000;
+                if (bestDistance > geofenceSettings.EffectiveRadius(bestPoi.RadiusMeters))
+                    bestPoi = null;
             }
 
             // 3. Cập nhật label geofence trên UI thread
@@ -741,7 +737,6 @@ namespace FoodGuideApp
 
             try
             {
-                _ = analytics.TrackListen(bestPoi.Id, 10);
                 await audioManager.EnqueueAsync(new AudioJob
                 {
                     PoiId = bestPoi.Id,
@@ -772,7 +767,7 @@ namespace FoodGuideApp
         }
 
         // Công dụng: kiểm tra khi người dùng đang đến gần POI nhưng chưa vào hẳn geofence
-        private void CheckNearPoi(SensorLocation location)
+        private void CheckNearPoi(SensorLocation location, GeofenceSettings geofenceSettings)
         {
             Poi? bestPoi = null;
             double bestDistance = double.MaxValue;
@@ -797,8 +792,8 @@ namespace FoodGuideApp
                     new SensorLocation(poi.Latitude, poi.Longitude),
                     DistanceUnits.Kilometers) * 1000;
 
-                bool isNear = distanceMeters <= poi.NearRadiusMeters;
-                bool isInside = distanceMeters <= poi.RadiusMeters;
+                bool isNear = distanceMeters <= geofenceSettings.EffectiveNearRadius(poi.RadiusMeters, poi.NearRadiusMeters);
+                bool isInside = distanceMeters <= geofenceSettings.EffectiveRadius(poi.RadiusMeters);
 
                 Debug.WriteLine($"[NEAR] {poi.Name} - {distanceMeters:F1}m | near={isNear} | inside={isInside}");
 
@@ -875,7 +870,7 @@ namespace FoodGuideApp
         }
 
         // Công dụng: lấy tên POI gần nhất để hiển thị debug/trạng thái
-        private string GetNearbyPoiName(SensorLocation location)
+        private string GetNearbyPoiName(SensorLocation location, GeofenceSettings geofenceSettings)
         {
             Poi? nearestPoi = null;
             double nearestDistance = double.MaxValue;
@@ -899,7 +894,8 @@ namespace FoodGuideApp
             }
 
             // 🔥 QUAN TRỌNG: chỉ hiển thị khi ở gần (ví dụ 80m)
-            if (nearestPoi != null && nearestDistance <= nearestPoi.NearRadiusMeters)
+            if (nearestPoi != null && nearestDistance <=
+                geofenceSettings.EffectiveNearRadius(nearestPoi.RadiusMeters, nearestPoi.NearRadiusMeters))
             {
                 return nearestPoi.Name;
             }
@@ -961,10 +957,6 @@ namespace FoodGuideApp
 
         // Công dụng: render lại marker để POI gần nhất được highlight trên bản đồ.
         private async Task HighlightNearestPoi()
-            => await RenderMapDataAsync();
-
-        // Công dụng: vẽ vòng tròn geofence của từng POI trên bản đồ
-        private async Task DrawGeofenceCircles()
             => await RenderMapDataAsync();
 
         // Công dụng: cập nhật card POI gần nhất trên màn map mà không thay đổi logic tracking.
@@ -1034,6 +1026,11 @@ namespace FoodGuideApp
         // Công dụng: render dữ liệu POI và geofence lên bản đồ WebView.
         private async Task RenderMapDataAsync()
         {
+            if (!isMapReady)
+                return;
+
+            var settings = GeofenceSettings.Load();
+            displayedGeofenceSettings = settings;
             var mapPois = geoPois
                 .Where(p => IsValidCoordinate(p.Latitude, p.Longitude))
                 .Select(p => new
@@ -1042,14 +1039,14 @@ namespace FoodGuideApp
                     name = p.Name,
                     lat = p.Latitude,
                     lng = p.Longitude,
-                    radius = p.RadiusMeters,
+                    radius = settings.EffectiveRadius(p.RadiusMeters),
                     isNearest = nearestPoiId.HasValue && p.Id == nearestPoiId.Value
                 })
                 .ToList();
 
             var poiJson = JsonSerializer.Serialize(mapPois);
-            await EvaluateMapScriptAsync($"renderPois({JsonSerializer.Serialize(poiJson)});");
-            await EvaluateMapScriptAsync($"renderGeofences({JsonSerializer.Serialize(poiJson)});");
+            var jsArgument = JsonSerializer.Serialize(poiJson);
+            await EvaluateMapScriptAsync($"renderPois({jsArgument}); renderGeofences({jsArgument});");
 
             var focusPoi = mapPois.FirstOrDefault(p => p.isNearest) ?? mapPois.FirstOrDefault();
             if (focusPoi != null)
@@ -1117,7 +1114,6 @@ namespace FoodGuideApp
         private void LoadAppSettings()
         {
             currentLanguage = Preferences.Get("app_language", "vi");
-            currentGeofenceRadius = Preferences.Get("geofence_radius", 30.0);
         }
 
         // Công dụng: trả về message hiển thị tương ứng với ngôn ngữ hiện tại
@@ -1147,9 +1143,10 @@ namespace FoodGuideApp
         protected override void OnAppearing()
         {
             base.OnAppearing();
-            _ = analytics.TrackAppOpen();
             LoadAppSettings();
             ApplyLanguageToUI();
+            if (displayedGeofenceSettings != GeofenceSettings.Load())
+                _ = RenderMapDataAsync();
 
             int poiId = Preferences.Get("highlight_poi_id", -1);
 
@@ -1192,6 +1189,13 @@ namespace FoodGuideApp
                 ttsPoiNameLabel.Text = string.IsNullOrWhiteSpace(poiName) ? "Điểm đến" : poiName;
                 ttsBannerBorder.IsVisible = true;
             });
+        }
+
+        private void OnPlaybackEnded(AudioJob job, TimeSpan? duration)
+        {
+            HideSpeakingBanner();
+            if (duration is TimeSpan elapsed)
+                _ = analytics.TrackListen(job.PoiId, (int)elapsed.TotalSeconds);
         }
 
         // Công dụng: ẩn tem ĐANG THUYẾT MINH.

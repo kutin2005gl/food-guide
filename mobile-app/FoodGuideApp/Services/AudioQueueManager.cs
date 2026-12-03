@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Channels;
@@ -47,7 +48,7 @@ public class AudioQueueManager
 
     // Công dụng: báo cho UI khi TTS thật sự bắt đầu / kết thúc (xong, bị dừng hoặc lỗi).
     public event Action<AudioJob>? PlaybackStarted;
-    public event Action<AudioJob>? PlaybackEnded;
+    public event Action<AudioJob, TimeSpan?>? PlaybackEnded;
 
     // Công dụng: khởi tạo queue audio, bộ nhớ chống trùng,
     // và gắn sự kiện mất audio focus để dừng audio hiện tại.
@@ -128,7 +129,8 @@ public class AudioQueueManager
         await foreach (var job in _channel.Reader.ReadAllAsync())
         {
             string? key = null;
-            bool started = false;
+            Stopwatch? playbackTimer = null;
+            TimeSpan? playedDuration = null;
 
             try
             {
@@ -155,6 +157,10 @@ public class AudioQueueManager
 
                 _currentSpeakCts?.Dispose();
                 _currentSpeakCts = new CancellationTokenSource();
+                var speakToken = _currentSpeakCts.Token;
+
+                if (IsStillRelevant?.Invoke(job.PoiId) == false)
+                    continue;
 
                 bool focusGranted = _audioFocusService.RequestFocus();
                 if (!focusGranted)
@@ -175,29 +181,33 @@ public class AudioQueueManager
                 System.Diagnostics.Debug.WriteLine(
                     $"[AUDIO] Playing | PoiId={job.PoiId} | Lang={job.Language} | Priority={job.Priority}");
 
-                var startedAt = DateTime.UtcNow;
-                started = true;
+                speakToken.ThrowIfCancellationRequested();
                 PlaybackStarted?.Invoke(job);
+                playbackTimer = Stopwatch.StartNew();
 
                 await TextToSpeech.Default.SpeakAsync(
                     job.Text,
                     options,
-                    _currentSpeakCts.Token
+                    speakToken
                 );
 
-                if (SpeechGuard.CompletedTooFast(job.Text, DateTime.UtcNow - startedAt))
+                playbackTimer.Stop();
+                speakToken.ThrowIfCancellationRequested();
+                if (SpeechGuard.CompletedTooFast(job.Text, playbackTimer.Elapsed))
                 {
                     // TTS lỗi âm thầm: không đánh dấu đã phát để lần sau còn thử lại.
                     System.Diagnostics.Debug.WriteLine($"[AUDIO ERROR] TTS không phát được: {key}");
                     continue;
                 }
 
+                playedDuration = playbackTimer.Elapsed;
                 _recentPlayed[key] = DateTime.UtcNow;
 
                 System.Diagnostics.Debug.WriteLine($"[AUDIO] Done: {key}");
             }
             catch (OperationCanceledException)
             {
+                playedDuration = playbackTimer?.Elapsed;
                 System.Diagnostics.Debug.WriteLine("[AUDIO] Audio bị hủy");
             }
             catch (Exception ex)
@@ -213,9 +223,9 @@ public class AudioQueueManager
 
                 _audioFocusService.AbandonFocus();
 
-                if (started)
+                if (playbackTimer != null)
                 {
-                    PlaybackEnded?.Invoke(job);
+                    PlaybackEnded?.Invoke(job, playedDuration);
                 }
             }
         }
@@ -316,6 +326,5 @@ public class AudioQueueManager
         StopCurrent();
         ClearQueue();
         _currentPlayingKey = null;
-        _audioFocusService.AbandonFocus();
     }
 }
