@@ -182,7 +182,8 @@
     }
 
     function retryTiles() {
-      tileLayer?.redraw();
+      // Không dùng redraw(): Leaflet 1.9.4 xin tile ở zoom lẻ (zoomSnap 0.25) nên tile lỗi.
+      tileLayer?.remove().addTo(map);
     }
 
     // Gọi từ app: dữ liệu base64 (UTF-8) để không bị hỏng ký tự khi truyền qua WebView.
