@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Mvc;
 using WebAPI.Authentication;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Data;
-using WebAPI.Models.Entities;
 
 namespace WebAPI.Controllers
 {
@@ -57,34 +56,12 @@ namespace WebAPI.Controllers
 
             try
             {
-                // 4. LOGIC QUAN TRỌNG: Lưu hoặc Cập nhật vào bảng Translations
-                var translation = await _db.Translations
-                    .FirstOrDefaultAsync(t => t.PoiId == request.PoiId && t.Language == language);
-
-                if (translation == null)
-                {
-                    // Nếu chưa có ngôn ngữ này cho POI này -> Tạo mới
-                    translation = new Translation
-                    {
-                        PoiId = request.PoiId,
-                        Language = language,
-                        Text = request.Text
-                    };
-                    _db.Translations.Add(translation);
-                }
-                else
-                {
-                    // Nếu đã có rồi -> Cập nhật nội dung mới
-                    translation.Text = request.Text;
-                    _db.Entry(translation).State = EntityState.Modified;
-                }
-
-                // 5. Lưu xuống file Database (SQLite)
-                await _db.SaveChangesAsync();
+                // Nội dung trên dashboard có thể cũ nếu bản dịch đã được chỉnh sửa ở nơi khác.
+                await _db.InsertTranslationIfMissingAsync(request.PoiId, language, request.Text);
 
                 return Ok(new
                 {
-                    message = $"Đã cập nhật thành công nội dung tiếng {language.ToUpper()}. App mobile sẽ nhận được bản dịch mới này.",
+                    message = $"Đã đồng bộ nội dung tiếng {language.ToUpper()}. App mobile sẽ đọc bản dịch mới nhất.",
                     audioUrl = (string?)null
                 });
             }
