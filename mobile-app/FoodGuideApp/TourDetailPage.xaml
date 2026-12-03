@@ -1,50 +1,99 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="FoodGuideApp.TourDetailPage">
+             x:Class="FoodGuideApp.TourDetailPage"
+             BackgroundColor="#FAF6EE">
 
-    <ScrollView>
-        <VerticalStackLayout Padding="20" Spacing="15">
+    <!-- Bản đồ cố định ở trên (không nằm trong ScrollView để kéo bản đồ không cuộn trang), danh sách điểm cuộn ở dưới. -->
+    <Grid RowDefinitions="Auto,5*,Auto,4*"
+          Padding="16,12,16,0"
+          RowSpacing="12">
 
+        <VerticalStackLayout Grid.Row="0" Spacing="4">
             <Label x:Name="tourNameLabel"
-                   FontSize="26"
+                   FontSize="24"
                    FontAttributes="Bold"
-                   TextColor="Black" />
+                   TextColor="#1C1A16"
+                   SemanticProperties.HeadingLevel="Level1" />
 
             <Label x:Name="tourDescriptionLabel"
-                   FontSize="16"
-                   TextColor="Gray" />
-
-            <Label x:Name="poiSectionTitleLabel"
-                   FontSize="18"
-                   FontAttributes="Bold"
-                   TextColor="Black" />
-
-            <CollectionView x:Name="poiCollectionView"
-                            SelectionMode="Single"
-                            SelectionChanged="OnPoiSelected">
-                <CollectionView.ItemTemplate>
-                    <DataTemplate>
-                        <Border Stroke="#E0E0E0"
-                                StrokeThickness="1"
-                                StrokeShape="RoundRectangle 10"
-                                Padding="12"
-                                Margin="0,0,0,10">
-                            <HorizontalStackLayout Spacing="10">
-                                <Label Text="{Binding Order}"
-                                       FontSize="18"
-                                       FontAttributes="Bold"
-                                       TextColor="Orange" />
-
-                                <Label Text="{Binding DisplayName}"
-                                       FontSize="16"
-                                       TextColor="Black"
-                                       VerticalOptions="Center" />
-                            </HorizontalStackLayout>
-                        </Border>
-                    </DataTemplate>
-                </CollectionView.ItemTemplate>
-            </CollectionView>
+                   FontSize="15"
+                   TextColor="#5D574C"
+                   MaxLines="3"
+                   LineBreakMode="TailTruncation" />
         </VerticalStackLayout>
-    </ScrollView>
+
+        <Border Grid.Row="1"
+                Stroke="#1C1A16"
+                StrokeThickness="2"
+                StrokeShape="RoundRectangle 6"
+                BackgroundColor="#FAF6EE"
+                Padding="0">
+            <WebView x:Name="routeMapWebView"
+                     Navigated="OnRouteMapNavigated" />
+        </Border>
+
+        <Label Grid.Row="2"
+               x:Name="poiSectionTitleLabel"
+               FontSize="18"
+               FontAttributes="Bold"
+               TextColor="#1C1A16"
+               SemanticProperties.HeadingLevel="Level2" />
+
+        <CollectionView Grid.Row="3"
+                        x:Name="poiCollectionView"
+                        SelectionMode="Single"
+                        SelectionChanged="OnPoiSelected">
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+                    <Border Stroke="#1C1A16"
+                            StrokeThickness="2"
+                            StrokeShape="RoundRectangle 6"
+                            BackgroundColor="White"
+                            Padding="12,8"
+                            Margin="0,0,0,10">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <Border Grid.Column="0"
+                                    WidthRequest="32"
+                                    HeightRequest="32"
+                                    StrokeShape="Ellipse"
+                                    Stroke="#1C1A16"
+                                    StrokeThickness="2"
+                                    BackgroundColor="#00704A"
+                                    VerticalOptions="Center">
+                                <Label Text="{Binding Order}"
+                                       FontSize="14"
+                                       FontAttributes="Bold"
+                                       TextColor="White"
+                                       HorizontalOptions="Center"
+                                       VerticalOptions="Center" />
+                            </Border>
+
+                            <Label Grid.Column="1"
+                                   Text="{Binding DisplayName}"
+                                   FontSize="16"
+                                   TextColor="#1C1A16"
+                                   VerticalOptions="Center"
+                                   LineBreakMode="WordWrap" />
+
+                            <Button Grid.Column="2"
+                                    Text="{Binding DetailButtonText}"
+                                    Clicked="OnPoiDetailClicked"
+                                    FontSize="14"
+                                    FontAttributes="Bold"
+                                    TextColor="#1C1A16"
+                                    BackgroundColor="White"
+                                    BorderColor="#1C1A16"
+                                    BorderWidth="2"
+                                    CornerRadius="6"
+                                    Padding="12,0"
+                                    MinimumHeightRequest="44"
+                                    MinimumWidthRequest="44"
+                                    VerticalOptions="Center" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
 </ContentPage>
