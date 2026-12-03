@@ -40,9 +40,10 @@ export const homeHeading = 'Tổng quan quản trị thuyết minh ẩm thực';
 export const poiHeading = 'Điểm tham quan';
 
 export async function openLogin(page: Page) {
-  await page.goto('/login');
-  // The first Blazor circuit can initialize after the server answers /login.
-  await expect(page.getByRole('heading', { name: 'Đăng nhập Admin' })).toBeVisible({ timeout: 30_000 });
+  await page.goto('/login', { waitUntil: 'commit' });
+  // The login form appears after the Blazor circuit connects.
+  await expect(page.getByRole('heading', { name: 'Đăng nhập Admin', exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Đăng nhập', exact: true })).toBeEnabled();
   await expect(page.locator('.sidebar, .bottom-nav')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Tổng quan', exact: true, includeHidden: true })).toHaveCount(0);
 }
@@ -53,12 +54,14 @@ export async function login(page: Page, beforeSubmit?: () => Promise<void>) {
   await page.getByLabel('Tài khoản', { exact: true }).fill(process.env.E2E_USERNAME!);
   await page.getByLabel('Mật khẩu', { exact: true }).fill(process.env.E2E_PASSWORD!);
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
-  await expect(page).toHaveURL(/\/pois$/);
-  await expect(page.getByRole('heading', { name: poiHeading, exact: true })).toBeVisible();
-  await waitForPoiMap(page);
+  await waitForPoiPageAfterLogin(page);
 }
 
-export async function waitForPoiMap(page: Page) {
+export async function waitForPoiPageAfterLogin(page: Page) {
+  // The URL can change before Blazor renders the destination.
+  await expect(page.getByRole('heading', { name: poiHeading, exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/\/pois$/);
+
   // Login redirects to POIs. Let map interop finish before leaving that page.
   const map = page.getByRole('region', { name: 'Bản đồ các điểm tham quan' });
   await expect(map.locator('.leaflet-overlay-pane path.leaflet-interactive').first()).toBeAttached();
