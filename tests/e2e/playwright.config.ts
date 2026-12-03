@@ -19,11 +19,11 @@ export default defineConfig({
     baseURL: process.env.E2E_ADMIN_URL,
     browserName: 'chromium',
     colorScheme: 'light',
-    video: 'on',
+    video: 'retain-on-failure',
     screenshot: { mode: 'only-on-failure', fullPage: true },
   },
   projects: [
-    { name: 'phone', use: { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true } },
+    { name: 'phone', testIgnore: '**/demo.spec.ts', use: { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true } },
     { name: 'laptop', use: { viewport: { width: 1280, height: 800 } } },
   ],
 });

@@ -1,4 +1,4 @@
-import { test as base, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { test as base, expect, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 const transparentTile = Buffer.from(
@@ -8,26 +8,30 @@ const transparentTile = Buffer.from(
 
 export const test = base.extend({
   page: async ({ context, page }, use) => {
-    await context.route(/https:\/\/([a-z]+\.)?tile\.openstreetmap\.org\//, route =>
-      route.fulfill({ body: transparentTile, contentType: 'image/png' }));
-    // Use the same pinned JS, CSS, markers and fonts as WebAdmin, even offline.
-    await context.route('https://unpkg.com/leaflet@1.9.4/dist/**', route => {
-      const url = new URL(route.request().url());
-      const asset = url.pathname.split('/').at(-1);
-      const folder = url.pathname.includes('/images/') ? 'images/' : '';
-      const path = fileURLToPath(new URL(`../node_modules/leaflet/dist/${folder}${asset}`, import.meta.url));
-      return route.fulfill({ path });
-    });
-    await context.route('https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/**', route => {
-      const url = new URL(route.request().url());
-      const asset = url.pathname.split('/').at(-1);
-      const folder = url.pathname.includes('/fonts/') ? 'fonts/' : '';
-      const path = fileURLToPath(new URL(`../node_modules/bootstrap-icons/font/${folder}${asset}`, import.meta.url));
-      return route.fulfill({ path });
-    });
+    await stubMapAssets(context);
     await use(page);
   },
 });
+
+export async function stubMapAssets(context: BrowserContext) {
+  await context.route(/https:\/\/([a-z]+\.)?tile\.openstreetmap\.org\//, route =>
+    route.fulfill({ body: transparentTile, contentType: 'image/png' }));
+  // Use the same pinned JS, CSS, markers and fonts as WebAdmin, even offline.
+  await context.route('https://unpkg.com/leaflet@1.9.4/dist/**', route => {
+    const url = new URL(route.request().url());
+    const asset = url.pathname.split('/').at(-1);
+    const folder = url.pathname.includes('/images/') ? 'images/' : '';
+    const path = fileURLToPath(new URL(`../node_modules/leaflet/dist/${folder}${asset}`, import.meta.url));
+    return route.fulfill({ path });
+  });
+  await context.route('https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/**', route => {
+    const url = new URL(route.request().url());
+    const asset = url.pathname.split('/').at(-1);
+    const folder = url.pathname.includes('/fonts/') ? 'fonts/' : '';
+    const path = fileURLToPath(new URL(`../node_modules/bootstrap-icons/font/${folder}${asset}`, import.meta.url));
+    return route.fulfill({ path });
+  });
+}
 
 export { expect };
 export const seededPoi = 'Quán Ốc Vũ';
@@ -37,16 +41,27 @@ export const poiHeading = 'Điểm tham quan';
 
 export async function openLogin(page: Page) {
   await page.goto('/login');
-  await expect(page.getByRole('heading', { name: 'Đăng nhập Admin' })).toBeVisible();
+  // The first Blazor circuit can initialize after the server answers /login.
+  await expect(page.getByRole('heading', { name: 'Đăng nhập Admin' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.sidebar, .bottom-nav')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Tổng quan', exact: true, includeHidden: true })).toHaveCount(0);
 }
 
-export async function login(page: Page) {
+export async function login(page: Page, beforeSubmit?: () => Promise<void>) {
   await openLogin(page);
+  await beforeSubmit?.();
   await page.getByLabel('Tài khoản', { exact: true }).fill(process.env.E2E_USERNAME!);
   await page.getByLabel('Mật khẩu', { exact: true }).fill(process.env.E2E_PASSWORD!);
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/pois$/);
   await expect(page.getByRole('heading', { name: poiHeading, exact: true })).toBeVisible();
+  await waitForPoiMap(page);
+}
+
+export async function waitForPoiMap(page: Page) {
+  // Login redirects to POIs. Let map interop finish before leaving that page.
+  const map = page.getByRole('region', { name: 'Bản đồ các điểm tham quan' });
+  await expect(map.locator('.leaflet-overlay-pane path.leaflet-interactive').first()).toBeAttached();
 }
 
 export async function openMainMenu(page: Page): Promise<Locator> {

@@ -46,7 +46,15 @@ export function createApiProxy(apiUrl) {
       headers: { ...incoming.headers, host: target.host },
     }, response => {
       if (['POST', 'PUT'].includes(incoming.method) && /^\/api\/tour(?:\/\d+)?$/i.test(pathname)) {
-        tourWrites.push({ method: incoming.method, path: pathname, status: response.statusCode });
+        const chunks = [];
+        response.on('data', chunk => chunks.push(chunk));
+        response.on('end', () => {
+          tourWrites.push({
+            method: incoming.method,
+            status: response.statusCode,
+            body: Buffer.concat(chunks).toString('utf8'),
+          });
+        });
       }
       outgoing.writeHead(response.statusCode, response.headers);
       response.pipe(outgoing);
