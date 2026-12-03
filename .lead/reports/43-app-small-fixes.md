@@ -1,0 +1,6 @@
+## Report: 43
+
+- **Tóm tắt** — Nút **Thử lại** trên chi tiết tour tải lại nền bản đồ. Chú thích OSRM chỉ xuất hiện khi hiển thị tuyến OSRM. Tab **Bản đồ** báo lỗi và hiện nút **Thử lại** bằng đủ 6 ngôn ngữ khi Leaflet không tải được. Analytics và usage lưu hàng đợi tối đa 64 sự kiện vào file, gửi lại ở lần ghi nhận tiếp theo hoặc khi mở app, và xóa sự kiện sau phản hồi `2xx`. Thay đổi chỉ nằm trong `mobile-app/` và chưa commit.
+- **File đã sửa** — `MainPage.xaml`, `MainPage.xaml.cs`, `TourDetailPage.xaml.cs`, `Resources/Raw/tour-map.html`, `Services/AnalyticsService.cs`, `Services/UsageTrackingService.cs` và `Services/TrackingEventQueue.cs`.
+- **Lệnh và kết quả** — `dotnet build` cho `net9.0-android` tạo APK đã ký với **0 lỗi, 11 cảnh báo có sẵn**. `node task-43-smoke.cjs` và `git diff --check` đều đạt. Smoke test kiểm tra trạng thái thiếu Leaflet, tải lại tile, chú thích OSRM và gửi lại sự kiện sau khi khởi động lại tiến trình.
+- **Cần hỗ trợ** — `dotnet test` dừng sau hai lần do Windows từ chối quyền đọc `NuGet.Config`. Chưa kiểm tra trên emulator. Nếu máy chủ đã lưu sự kiện nhưng app mất phản hồi, lần gửi lại vẫn có thể tạo bản ghi trùng vì API hiện tại thiếu khóa idempotency.

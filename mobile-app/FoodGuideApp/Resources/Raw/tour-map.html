@@ -61,11 +61,13 @@
     const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let map = null;
+    let tileLayer = null;
     let routeLayer = null;
     let stopLayer = null;
     let markersByOrder = {};
     let activeOrder = null;
     let tourBounds = null;
+    let hasOsrmAttribution = false;
 
     function escapeHtml(text) {
       return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -76,9 +78,9 @@
       // zoomSnap nhỏ để fitBounds ôm sát cả tour ngắn (vài trăm mét).
       map = L.map('map', { zoomControl: false, zoomSnap: 0.25 }).setView([10.7600, 106.7045], 16);
       L.control.zoom({ position: 'bottomright' }).addTo(map);
-      L.tileLayer(TILE_URL, {
+      tileLayer = L.tileLayer(TILE_URL, {
         maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors · OSRM'
+        attribution: '&copy; OpenStreetMap contributors'
       }).addTo(map);
       routeLayer = L.layerGroup().addTo(map);
       stopLayer = L.layerGroup().addTo(map);
@@ -118,13 +120,20 @@
 
       const stops = data.stops || [];
       const labels = data.labels || {};
+      const path = data.route?.path || [];
+      const usesOsrm = stops.length > 0 && path.length >= 2 && !data.route.estimated;
+      if (usesOsrm !== hasOsrmAttribution) {
+        if (usesOsrm) map.attributionControl.addAttribution('OSRM');
+        else map.attributionControl.removeAttribution('OSRM');
+        hasOsrmAttribution = usesOsrm;
+      }
+
       if (stops.length === 0) {
         setStatus(data.emptyText || 'Chưa có toạ độ cho các điểm trong tour.');
         return;
       }
 
       const bounds = L.latLngBounds([]);
-      const path = (data.route && data.route.path) || [];
       if (path.length >= 2) {
         const estimated = !!data.route.estimated;
         // Viền trắng bên dưới để đường nổi trên nền bản đồ.
@@ -170,6 +179,10 @@
       map.closePopup();
       map.invalidateSize();
       map.fitBounds(tourBounds, { paddingTopLeft: [32, 48], paddingBottomRight: [64, 40], maxZoom: 18, animate: false });
+    }
+
+    function retryTiles() {
+      tileLayer?.redraw();
     }
 
     // Gọi từ app: dữ liệu base64 (UTF-8) để không bị hỏng ký tự khi truyền qua WebView.

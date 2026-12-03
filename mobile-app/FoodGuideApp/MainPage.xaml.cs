@@ -21,7 +21,11 @@ namespace FoodGuideApp
         private Dictionary<int, PoiRuntimeState> poiStates = new();
 
         private bool isMapReady = false;
+        private bool mapLoadFailed;
         private bool isInitializing;
+        private static readonly TimeSpan MapLoadTimeout = TimeSpan.FromSeconds(10);
+        private (string Id, TaskCompletionSource<bool> Readiness)? mapLoad;
+        private Task? poiLoad;
         private TimeSpan? narrationDuration;
         private int? narratingPoiId;
         private Poi? nearestPoiCurrent = null;
@@ -64,10 +68,10 @@ namespace FoodGuideApp
         private readonly PoiService poiService = new();
         private const string LeafletHtmlContent = """
 <!DOCTYPE html>
-<html>
+<html data-load-id="__MAP_LOAD_ID__">
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link id="leafletStyles" rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     html, body, #map { height: 100%; margin: 0; padding: 0; background: #eee5d0; }
     .leaflet-popup-content-wrapper { border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px #1c1a16; }
@@ -87,8 +91,8 @@ namespace FoodGuideApp
   <script>
     let map;
     let userMarker = null;
-    let poiLayer = L.layerGroup();
-    let geofenceLayer = L.layerGroup();
+    let poiLayer;
+    let geofenceLayer;
 
     function initMap() {
       if (map) return;
@@ -99,8 +103,20 @@ namespace FoodGuideApp
       }).addTo(map);
       L.control.zoom({ position: 'topright' }).addTo(map);
       L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
-      poiLayer.addTo(map);
-      geofenceLayer.addTo(map);
+      poiLayer = L.layerGroup().addTo(map);
+      geofenceLayer = L.layerGroup().addTo(map);
+    }
+
+    function getMapReadiness() {
+      const loadId = document.documentElement.dataset.loadId;
+      try {
+        if (!document.getElementById('leafletStyles').sheet) return loadId + ':failed';
+        initMap();
+        return loadId + ':ready';
+      } catch (error) {
+        console.error(error);
+        return loadId + ':failed';
+      }
     }
 
     function setView(lat, lng, zoom) {
@@ -194,9 +210,17 @@ namespace FoodGuideApp
         }
 
         // Công dụng: khởi tạo dữ liệu ban đầu của trang
-        private async Task InitializeData()
+        private Task InitializeData()
         {
-            mapWebView.Source = new HtmlWebViewSource { Html = LeafletHtmlContent };
+            var mapTask = LoadMapSourceAsync();
+            if (poiLoad is null || (poiLoad.IsCompleted && poiService.LastLoadFailed))
+                poiLoad = LoadMapPoisAsync();
+
+            return Task.WhenAll(mapTask, poiLoad);
+        }
+
+        private async Task LoadMapPoisAsync()
+        {
             await LoadPois();
             await ShowPoisOnMap();
         }
@@ -912,12 +936,73 @@ namespace FoodGuideApp
             return "";
         }
 
-        // Công dụng: đánh dấu WebView bản đồ đã sẵn sàng rồi render POI/geofence lên map.
-        private void OnMapWebViewNavigated(object sender, WebNavigatedEventArgs e)
+        private async Task LoadMapSourceAsync()
         {
-            isMapReady = true;
-            _ = EvaluateMapScriptAsync("initMap();");
-            _ = RenderMapDataAsync();
+            if (isMapReady || mapLoad is not null)
+                return;
+
+            var loadId = Guid.NewGuid().ToString("N");
+            var readiness = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            mapLoad = (loadId, readiness);
+            UpdateMapStatus();
+
+            try
+            {
+                mapWebView.Source = new HtmlWebViewSource { Html = LeafletHtmlContent.Replace("__MAP_LOAD_ID__", loadId) };
+                isMapReady = await readiness.Task.WaitAsync(MapLoadTimeout);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[MAP] Không tải được bản đồ: {ex.Message}");
+            }
+            finally
+            {
+                mapLoad = null;
+                mapLoadFailed = !isMapReady;
+                UpdateMapStatus();
+            }
+
+            if (isMapReady)
+            {
+                await RenderMapDataAsync();
+                if (mapFeatureCount > 0)
+                    ShowMapResultText();
+            }
+        }
+
+        private async void OnMapWebViewNavigated(object? sender, WebNavigatedEventArgs e)
+        {
+            if (e.Result != WebNavigationResult.Success || mapLoad is not { } load)
+                return;
+
+            try
+            {
+                var status = await mapWebView.EvaluateJavaScriptAsync(
+                    "typeof getMapReadiness === 'function' ? getMapReadiness() : ''");
+                status = status?.Trim('"');
+                if (status == $"{load.Id}:ready")
+                    load.Readiness.TrySetResult(true);
+                else if (status == $"{load.Id}:failed")
+                    load.Readiness.TrySetResult(false);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[MAP JS ERROR] {ex.Message}");
+            }
+        }
+
+        private async void OnRetryMapClicked(object? sender, EventArgs e) => await InitializeData();
+
+        private void UpdateMapStatus()
+        {
+            mapStatusOverlay.IsVisible = !isMapReady;
+            retryMapButton.IsVisible = mapLoadFailed && mapLoad is null;
+            retryMapButton.Text = LanguageManager.Get("Thử lại", "Retry", "重试", "다시 시도", "再試行", "Réessayer");
+            mapStatusLabel.Text = retryMapButton.IsVisible
+                ? LanguageManager.Get("Không tải được bản đồ", "Could not load the map",
+                    "无法加载地图", "지도를 불러올 수 없습니다", "地図を読み込めません", "Impossible de charger la carte")
+                : LanguageManager.Get("Đang tải bản đồ…", "Loading map…",
+                    "正在加载地图…", "지도를 불러오는 중…", "地図を読み込み中…", "Chargement de la carte…");
         }
 
         // Công dụng: di chuyển tâm bản đồ theo vị trí hiện tại của người dùng
@@ -952,7 +1037,7 @@ namespace FoodGuideApp
 
         private void ShowMapResultText()
         {
-            if (mapFeatureCount <= 0)
+            if (!isMapReady || mapFeatureCount <= 0)
                 return;
 
             resultLabel.Text = lastMapResultText = LanguageManager.Get(
@@ -1366,6 +1451,7 @@ namespace FoodGuideApp
         // Công dụng: áp dụng ngôn ngữ đang chọn cho các thành phần UI chính của trang map.
         private void ApplyLanguageToUI()
         {
+            UpdateMapStatus();
             RefreshMapResultTextIfShown();
             tourMapTitleLabel.Text = UiText.TourMap;
             mapYouLabel.Text = UiText.You;
