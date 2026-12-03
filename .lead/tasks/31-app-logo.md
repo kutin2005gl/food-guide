@@ -1,0 +1,12 @@
+# 31: Logo + icon + splash cho app MAUI (Claude Code)
+
+- **Worker:** Claude Code CLI, `claude-opus-5-5` (owner giao lead toàn quyền chọn logo, 2026-12-03; Opus vì là việc thiết kế cần gu thẩm mỹ).
+- **Goal:** thay icon/splash mặc định .NET MAUI (tím `#512BD4`) bằng logo riêng cho app "Thuyết Minh Ẩm Thực" (Food Guide): khách đi phố ẩm thực Vĩnh Khánh (Q4, TP.HCM), app định vị và tự phát thuyết minh audio khi tới gần quán.
+- **Ngôn ngữ thiết kế (đọc `DESIGN.md`, `mobile-app/FoodGuideApp/Resources/Styles/Colors.xaml`):** xanh lá `#00704a` (chính), đỏ cam `#c8431f` (nhấn), nền kem `#faf6ee`, mực `#1c1a16`; viền đậm, hình khối phẳng, cảm giác "con tem"/bản đồ. Ý tưởng gợi ý (chọn hoặc kết hợp): ghim bản đồ + bát/đũa/con ốc (Vĩnh Khánh nổi tiếng ốc) + sóng âm (thuyết minh). Đơn giản, đọc rõ ở 48px, không chữ nhỏ, không gradient phức tạp, không dùng logo/thương hiệu có sẵn.
+- **Làm:**
+  1. Vẽ 3 phương án SVG, render 1 ảnh so sánh `.lead/evidence/31/concepts.png` (mỗi phương án ở 512px, 96px, 48px, và dạng mask tròn của Android). Render bằng Chromium của Playwright (`D:/DoAnTMAT/feature_update/wt-agy-readme/tests/e2e/node_modules/playwright`, dùng `file:///` URL khi import trong ESM trên Windows) hoặc cách tương đương; TỰ MỞ XEM ảnh.
+  2. Chọn phương án tốt nhất (ghi lý do), áp dụng: `Resources/AppIcon/appicon.svg` (nền), `appiconfg.svg` (hình chính, trong vùng an toàn ~66% giữa), `Resources/Splash/splash.svg`; sửa `Color=` của `MauiIcon` và `MauiSplashScreen` trong `FoodGuideApp.csproj` cho hợp nền. Render `.lead/evidence/31/final.png` (icon 512 + 48 + mask tròn + splash trên nền).
+  3. SVG phải tương thích bộ chuyển SVG của MAUI (Resizetizer): chỉ path/rect/circle/g/fill/stroke cơ bản, KHÔNG text, filter, mask, clipPath phức tạp, gradient, CSS. `viewBox` vuông.
+- **Scope:** `mobile-app/FoodGuideApp/Resources/AppIcon/*`, `Resources/Splash/*`, 2 dòng `MauiIcon`/`MauiSplashScreen` trong `FoodGuideApp.csproj`, `.lead/evidence/31/*` (không commit). KHÔNG sửa code/XAML khác.
+- **Acceptance:** 2 ảnh evidence đã tự xem; SVG hợp lệ; nếu build được thì `dotnet build mobile-app/FoodGuideApp/FoodGuideApp.csproj -f net9.0-android` 0 error (máy có thể lỗi NETSDK1147 wasm-tools-net9 — ghi lại, không cố sửa môi trường). Commit trên nhánh `claude/app-logo` (`feat(app): ...`), KHÔNG push.
+- **Report (tiếng Việt, cuối output):** phương án đã chọn + lý do, files changed, lệnh + kết quả.

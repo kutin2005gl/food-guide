@@ -3,15 +3,14 @@ namespace FoodGuideApp.Services;
 // Công dụng: service dự phòng cho platform không hỗ trợ Android ForegroundService.
 public class NullForegroundTrackingService : IForegroundTrackingService
 {
-    public bool IsRunning { get; private set; }
+    public bool IsRunning => false;
+    public Microsoft.Maui.Devices.Sensors.Location? LatestLocation => null;
 
     public void Start()
     {
-        IsRunning = true;
     }
 
     public void Stop()
     {
-        IsRunning = false;
     }
 }

@@ -5,11 +5,12 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using WebAPI.Data;
 using WebAPI.Models.Entities;
 using Xunit;
+using Xunit.Abstractions;
 using Updater = UpdateRealDb.Program;
 
 namespace WebAPI.Tests;
 
-public sealed class VinhKhanhSeedTests
+public sealed class VinhKhanhSeedTests(ITestOutputHelper output)
 {
     private const string TourName = "Food Tour Vĩnh Khánh – Từ đầu phố đến cuối phố";
     private static readonly string[] TourOrder =
@@ -31,7 +32,7 @@ public sealed class VinhKhanhSeedTests
             Assert.Contains("Vĩnh Khánh", poi.Description);
             Assert.InRange(poi.Latitude, 10.75, 10.77);
             Assert.InRange(poi.Longitude, 106.69, 106.71);
-            Assert.InRange(poi.RadiusMeters, 30, 80);
+            Assert.Equal(25, poi.RadiusMeters);
             Assert.Equal(languageCodes, poi.Translations.Select(translation => translation.Language).Order());
             Assert.All(poi.Translations, translation => Assert.False(string.IsNullOrWhiteSpace(translation.Text)));
         });
@@ -41,6 +42,39 @@ public sealed class VinhKhanhSeedTests
         Assert.Equal(TourName, tour.Name);
         Assert.Equal(TourOrder, tour.TourPois.OrderBy(stop => stop.Order).Select(stop => stop.Poi!.Name));
         Assert.Equal(Enumerable.Range(1, 7), tour.TourPois.Select(stop => stop.Order).Order());
+    }
+
+    [Fact]
+    public async Task SeededGeofencesDoNotOverlap()
+    {
+        await using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        await using var db = factory.OpenDatabaseContext();
+
+        var pois = (await db.Pois.ToListAsync()).OrderBy(poi => Array.IndexOf(TourOrder, poi.Name)).ToArray();
+        Assert.Equal(7, pois.Length);
+        for (var first = 0; first < pois.Length; first++)
+        {
+            for (var second = first + 1; second < pois.Length; second++)
+            {
+                var (a, b) = (pois[first], pois[second]);
+                var distance = DistanceMeters(a, b);
+                if (second == first + 1)
+                    output.WriteLine($"{a.Name} -> {b.Name}: {distance:F1} m, radii {a.RadiusMeters} + {b.RadiusMeters}");
+                Assert.True(a.RadiusMeters + b.RadiusMeters < distance,
+                    $"{a.Name} and {b.Name} overlap: {distance:F1} m apart, radii {a.RadiusMeters} + {b.RadiusMeters}");
+            }
+        }
+    }
+
+    // Haversine distance on a spherical Earth.
+    private static double DistanceMeters(Poi a, Poi b)
+    {
+        static double Radians(double degrees) => degrees * Math.PI / 180;
+        var h = Math.Pow(Math.Sin(Radians(b.Latitude - a.Latitude) / 2), 2) +
+            Math.Cos(Radians(a.Latitude)) * Math.Cos(Radians(b.Latitude)) *
+            Math.Pow(Math.Sin(Radians(b.Longitude - a.Longitude) / 2), 2);
+        return 2 * 6_371_000 * Math.Asin(Math.Sqrt(h));
     }
 
     [Fact]

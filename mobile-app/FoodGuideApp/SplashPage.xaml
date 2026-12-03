@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="FoodGuideApp.SplashPage"
+             BackgroundColor="{StaticResource Bg}">
+    <Grid RowDefinitions="*,Auto,*" Padding="24">
+        <VerticalStackLayout Grid.Row="1" Spacing="8" HorizontalOptions="Center">
+            <Image Source="splash.png" HeightRequest="225" WidthRequest="225" Margin="0,0,0,14"
+                   SemanticProperties.Description="Food Guide" />
+            <Label Text="Food Guide" Style="{StaticResource PageHeading}" FontSize="34"
+                   HorizontalTextAlignment="Center" />
+            <Label Text="Thuyết Minh Ẩm Thực" FontSize="19" FontAttributes="Bold"
+                   TextColor="{StaticResource Primary}" HorizontalTextAlignment="Center" />
+            <Border Style="{StaticResource StampBorder}" HorizontalOptions="Center"
+                    BackgroundColor="{StaticResource MapSurface}">
+                <Label Text="PHỐ VĨNH KHÁNH · QUẬN 4" Style="{StaticResource StampLabel}" />
+            </Border>
+        </VerticalStackLayout>
+        <VerticalStackLayout Grid.Row="2" VerticalOptions="End" Spacing="8" Margin="0,0,0,20">
+            <ActivityIndicator IsRunning="True" SemanticProperties.Description="Đang mở Food Guide" />
+            <Label x:Name="splashVersion" Style="{StaticResource MonoLabel}" FontSize="12"
+                   HorizontalTextAlignment="Center" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

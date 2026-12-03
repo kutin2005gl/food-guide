@@ -32,6 +32,8 @@ Visitors exploring a food street often have no easy way to learn the story behin
 | Admin | Manages all POIs, tours, languages, users, and QR codes; views analytics and monitoring |
 | Staff (stall owner) | Manages the content, audio page, and QR code of their assigned POI |
 
+The product requirements document (Vietnamese) is [docs/PRD.md](docs/PRD.md): features with acceptance criteria, main user flows, app screens for design, and a field test checklist.
+
 ## 2. Features
 
 ### Visitor app
@@ -41,7 +43,7 @@ Visitors exploring a food street often have no easy way to learn the story behin
 - **Audio queue** that plays one narration at a time, suppresses duplicates, applies cooldowns, drops stale jobs, and responds to Android audio focus.
 - **On-device text-to-speech** in the selected language.
 - **POI list, POI details, and tours.**
-- **QR scanning** (Android) to open a POI. After a successful scan, the app also shows a randomly generated demo result.
+- **QR scanning** (Android and iOS) to open a POI. After a successful scan, the app also shows a randomly generated demo result.
 - **Deep links** in the form `foodguide://poi/{id}`.
 - **Six languages:** Vietnamese, English, Chinese, Korean, Japanese, and French.
 - **Offline fallback** to the last downloaded POI list.
@@ -72,23 +74,56 @@ Scanning a POI's QR code with a phone camera opens `/p/{poiId}`: a web page with
 
 ## 3. Architecture
 
+The visitor app, the admin dashboard, and the QR landing page share one Web API. The app reads narration with the phone's text-to-speech; server speech through Azure is optional and the app does not call it yet. Diagram labels are in Vietnamese.
+
 ```mermaid
 flowchart LR
-    Visitor([Visitor]) --> App["Visitor app<br/>.NET MAUI"]
-    Visitor -- scans QR --> Landing["Landing page<br/>/p/{poiId}"]
-    Staff([Admin / Staff]) --> Admin["Admin dashboard<br/>Blazor Server"]
-    App -- REST over HTTP/HTTPS --> API["Web API<br/>ASP.NET Core"]
-    Admin -- REST --> API
-    Landing --- API
-    API -- EF Core --> DB[(SQLite)]
-    API -- translation --> GT[Google Translate<br/>via GTranslate]
+    subgraph PHONE["Điện thoại khách"]
+        APP["App khách<br/>.NET MAUI"]
+        MAPV["Bản đồ Leaflet<br/>trong WebView"]
+        TTSD["TTS của thiết bị"]
+        LOCAL[("Preferences +<br/>poi-cache.json")]
+        CAM["Camera trình duyệt"]
+    end
+
+    subgraph SERVER["Máy chủ"]
+        API["Web API<br/>ASP.NET Core .NET 10"]
+        DB[("SQLite<br/>EF Core 9")]
+        FILES[("wwwroot<br/>ảnh POI, audio cache")]
+        LAND["Landing page<br/>/p/{poiId}"]
+    end
+
+    ADMIN["WebAdmin<br/>Blazor Server"]
+    STAFF(["Admin / Staff"])
+
+    subgraph EXT["Dịch vụ bên ngoài"]
+        OSM["Tile bản đồ<br/>OpenStreetMap"]
+        GT["Google Translate<br/>qua GTranslate"]
+        AZ["Azure AI Speech<br/>tuỳ chọn"]
+    end
+
+    APP --> MAPV
+    APP --> TTSD
+    APP --> LOCAL
+    MAPV -->|tải tile| OSM
+    APP -->|"REST, ẩn danh<br/>X-Guest-Session-Id"| API
+    CAM -->|quét QR| LAND
+    LAND -->|"nút Mở trong ứng dụng<br/>foodguide://poi/{id}"| APP
+    STAFF --> ADMIN
+    ADMIN -->|"REST + JWT Bearer"| API
+    ADMIN -->|tải tile| OSM
+    API --> LAND
+    API -->|EF Core| DB
+    API --> FILES
+    API -->|dịch tự động| GT
+    API -.->|"GET /api/Audio"| AZ
 ```
 
 ## 4. Tech stack
 
 | Layer | Technology |
 | --- | --- |
-| Visitor app | .NET MAUI (.NET 9), Android and Windows, ZXing.Net.Maui, Leaflet |
+| Visitor app | .NET MAUI (.NET 9), Android, iOS and Windows, ZXing.Net.Maui, Leaflet |
 | Web API | ASP.NET Core (.NET 10), Entity Framework Core 9, Swagger |
 | Admin dashboard | Blazor Server (.NET 10), Bootstrap, Leaflet |
 | Database | SQLite |
@@ -116,7 +151,9 @@ flowchart LR
 ├── Shared/                    # Data transfer objects
 ├── tests/
 │   └── WebAPI.Tests/          # API integration tests
-└── docs/images/               # Design diagrams
+├── tools/
+│   └── update-real-db/        # Upserts the Vĩnh Khánh data into an existing database
+└── docs/                      # PRD, design diagrams, roadmap
 ```
 
 ## 6. Getting started
@@ -162,7 +199,7 @@ Once signed in as an Admin on the dashboard (`/users`) or with a bearer token on
 
 #### Using a new database
 
-The database is not included in the repository. On first run (or if you delete `WebAPI/FoodGuide.db`), the API creates a new one with three sample POIs, their Vietnamese and English narration, and six supported languages (`vi`, `en`, `zh`, `ko`, `ja`, `fr`).
+The database is not included in the repository. On first run (or if you delete `WebAPI/FoodGuide.db`), the API creates a new one with seven food stalls on Vĩnh Khánh street (District 4, Ho Chi Minh City), each with a 25 m geofence and narration in all six supported languages (`vi`, `en`, `zh`, `ko`, `ja`, `fr`), plus one walking tour that visits them in order. Stall coordinates are approximate.
 
 ### Step 3: Expose the API with ngrok
 
@@ -191,6 +228,12 @@ The API base URL is embedded at build time via the `ApiBaseUrl` MSBuild property
 | Physical Android device | Override with `-p:ApiBaseUrl=<your-ngrok-url>` or `FoodGuideApp.csproj.user` |
 
 Open [FoodGuideApp.slnx](mobile-app/FoodGuideApp.slnx), select a target, and run. Grant location permission for geofence narration and camera permission for QR scanning.
+
+### iOS (IPA không ký)
+
+1. Trên GitHub, mở **Actions → iOS unsigned IPA → Run workflow**. Chọn nhánh và nhập `api_base_url` mà iPhone có thể truy cập, ví dụ địa chỉ HTTPS từ ngrok hoặc URL HTTP của máy chủ trong cùng mạng Wi-Fi. Workflow cũng chạy khi đẩy tag `v*`. Tag và lượt chạy không nhập URL dùng mặc định `http://localhost:5000` (trên iPhone, `localhost` là chính điện thoại). Bản build trên macOS cũng nhận tham số `-p:ApiBaseUrl=<url>`.
+2. Khi workflow hoàn tất, tải artifact **FoodGuideApp-unsigned-ipa** ở mục **Artifacts** và giải nén để lấy `FoodGuideApp-unsigned.ipa`.
+3. Mở IPA trong eSign với chứng chỉ và hồ sơ cấp phép của bạn, hoặc dùng Sideloadly với Apple ID để ký và cài lên iPhone. Bản cài ký bằng Apple ID miễn phí hết hạn sau 7 ngày và cần ký lại.
 
 ### Running tests
 
@@ -284,7 +327,7 @@ erDiagram
 | --- | --- |
 | `Pois` | Name, description, image, coordinates, geofence radius, active flag |
 | `Translations` | Narration text per POI and language |
-| `AudioFiles` | Audio file path per POI and language |
+| `AudioFiles` | Audio file path per POI and language (in the schema; the code does not write to it yet) |
 | `Tours`, `TourPois` | Tours and the ordered POIs in each |
 | `SupportedLanguages` | Language code, name, voice name |
 | `AdminUsers` | Username, password hash, role, assigned POI, active flag |
@@ -293,35 +336,15 @@ erDiagram
 
 ## 10. Design diagrams
 
-These diagrams come from the design phase and are labelled in Vietnamese and English. Some names and endpoints differ from the implementation; the source code is authoritative.
+All design diagrams are in [docs/diagrams.md](docs/diagrams.md). They are drawn in Mermaid from the current code and labelled in Vietnamese:
 
-<details>
-<summary>Use case diagram</summary>
+- Overall architecture
+- Use cases (Visitor, Staff, Admin)
+- Activity: geofence to automatic narration
+- Sequences: visitor app, QR scan and deep link, admin dashboard
+- Entity relationship diagram (ERD)
 
-![Use case diagram](docs/images/use-case.png)
-
-</details>
-
-<details>
-<summary>Activity diagrams</summary>
-
-![Activity diagrams](docs/images/activity.png)
-
-</details>
-
-<details>
-<summary>Sequence diagrams: visitor app</summary>
-
-![Visitor app sequence diagrams](docs/images/sequence-mobile.png)
-
-</details>
-
-<details>
-<summary>Sequence diagrams: admin dashboard</summary>
-
-![Admin dashboard sequence diagrams](docs/images/sequence-admin.png)
-
-</details>
+The full product description, with feature acceptance criteria and a field test checklist, is in [docs/PRD.md](docs/PRD.md).
 
 ## 11. Demo
 
@@ -337,7 +360,7 @@ To try the main flow:
 1. Start the API and admin dashboard.
 2. Create a POI and enter its narration on the translations page.
 3. Open the QR page and scan the landing page code with a phone (requires ngrok).
-4. In the visitor app, open the POI or enter its geofence to hear the narration.
+4. In the visitor app, enter the POI's geofence while tracking to hear the narration, or open the POI and tap **Nghe lại**.
 
 ## 12. Troubleshooting
 
@@ -355,7 +378,8 @@ To try the main flow:
 **Current limitations**
 
 - The visitor app's `ApiBaseUrl` is embedded at build time, so changing it requires rebuilding the app.
-- The visitor app and the landing page still use device or browser text-to-speech; they do not play the server audio yet.
+- The visitor app uses the device's text-to-speech and does not play the server audio yet.
+- The QR landing page shows the narration as text only; it does not read it aloud.
 - Server text-to-speech needs your own Azure Speech key.
 
 **Suggested next steps**

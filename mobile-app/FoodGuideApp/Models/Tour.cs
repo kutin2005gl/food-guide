@@ -50,7 +50,7 @@ public class Tour
             int count = Pois?.Count ?? 0;
 
             return LanguageManager.Get(
-                $"Số điểm: {count}",
+                $"{count} điểm dừng",
                 $"Number of places: {count}",
                 $"景点数量: {count}",
                 $"장소 수: {count}",

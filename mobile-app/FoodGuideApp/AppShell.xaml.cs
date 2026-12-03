@@ -1,86 +1,51 @@
-﻿using FoodGuideApp.Services;
+using FoodGuideApp.Services;
 
 namespace FoodGuideApp;
 
 public partial class AppShell : Shell
 {
-    public AppShell(IServiceProvider serviceProvider)
+    public AppShell(IServiceProvider services)
     {
         InitializeComponent();
 
-        var mainPage = serviceProvider.GetRequiredService<MainPage>();
-
-        var tabBar = new TabBar();
-
-        tabBar.Items.Add(new ShellContent
+        var tabs = new TabBar();
+        tabs.Items.Add(new ShellContent
         {
-            Title = LanguageManager.Get(
-                "Trang chủ",
-                "Home",
-                "首页",
-                "홈",
-                "ホーム",
-                "Accueil"
-            ),
             Route = "home",
-            Content = mainPage
+            Icon = "home_tab.png",
+            Content = services.GetRequiredService<MainPage>()
         });
-
-        tabBar.Items.Add(new ShellContent
+        tabs.Items.Add(new ShellContent
         {
-            Title = LanguageManager.Get(
-                "Tour",
-                "Tours",
-                "旅游",
-                "투어",
-                "ツアー",
-                "Circuits"
-            ),
-            Route = "tours",
-            Content = new TourPage()
-        });
-
-        tabBar.Items.Add(new ShellContent
-        {
-            Title = LanguageManager.Get(
-                "Địa điểm",
-                "POIs",
-                "地点",
-                "장소",
-                "場所",
-                "Lieux"
-            ),
             Route = "pois",
-            Content = new PoiListPage()
+            Icon = "poi_tab.png",
+            ContentTemplate = new DataTemplate(typeof(PoiListPage))
         });
-
-        tabBar.Items.Add(new ShellContent
+        tabs.Items.Add(new ShellContent
         {
-            Title = LanguageManager.Get(
-                "Cài đặt",
-                "Settings",
-                "设置",
-                "설정",
-                "設定",
-                "Paramètres"
-            ),
-            Route = "settings",
-            Content = new SettingsPage()
+            Route = "tours",
+            Icon = "tour_tab.png",
+            ContentTemplate = new DataTemplate(typeof(TourPage))
         });
-
-        Items.Add(tabBar);
+        tabs.Items.Add(new ShellContent
+        {
+            Route = "settings",
+            Icon = "settings_tab.png",
+            ContentTemplate = new DataTemplate(typeof(SettingsPage))
+        });
+        Items.Add(tabs);
+        RefreshTabTitles();
     }
 
-    // Công dụng: đổi lại tên tab theo ngôn ngữ đang chọn (tab được tạo một lần lúc mở app).
     public void RefreshTabTitles()
     {
-        foreach (var content in Items.SelectMany(i => i.Items).SelectMany(sec => sec.Items))
+        foreach (var content in Items.SelectMany(item => item.Items).SelectMany(tab => tab.Items))
         {
-            content.Title = (content.Route ?? "").ToLowerInvariant() switch
+            content.Title = content.Route switch
             {
-                "home" => LanguageManager.Get("Trang chủ", "Home", "首页", "홈", "ホーム", "Accueil"),
+                "home" => LanguageManager.Get("Bản đồ", "Map", "地图", "지도", "地図", "Carte"),
+                "pois" => LanguageManager.Get("Quán ăn", "Places", "餐馆", "식당", "飲食店", "Restaurants"),
                 "tours" => LanguageManager.Get("Tour", "Tours", "旅游", "투어", "ツアー", "Circuits"),
-                "pois" => LanguageManager.Get("Địa điểm", "POIs", "地点", "장소", "場所", "Lieux"),
                 "settings" => LanguageManager.Get("Cài đặt", "Settings", "设置", "설정", "設定", "Paramètres"),
                 _ => content.Title
             };

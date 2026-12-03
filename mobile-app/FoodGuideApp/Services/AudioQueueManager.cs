@@ -1,10 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
-using System.Linq;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
-using Microsoft.Maui.Media;
 
 namespace FoodGuideApp.Services;
 
@@ -33,7 +31,7 @@ public class AudioQueueManager
     // Giữ cache dedupe vừa đủ để tránh phình bộ nhớ khi tracking lâu.
     private readonly TimeSpan _dedupeRetention = TimeSpan.FromMinutes(5);
 
-    private readonly IAudioFocusService _audioFocusService;
+    private readonly NarrationPlaybackService _narration;
 
     private CancellationTokenSource? _currentSpeakCts;
     private string? _currentPlayingKey;
@@ -46,19 +44,18 @@ public class AudioQueueManager
     public Func<int, bool>? IsStillRelevant { get; set; }
 
     // Công dụng: báo cho UI khi TTS thật sự bắt đầu / kết thúc (xong, bị dừng hoặc lỗi).
-    public event Action<AudioJob>? PlaybackStarted;
-    public event Action<AudioJob>? PlaybackEnded;
+    public event Action<AudioJob, TimeSpan?>? PlaybackStarted;
+    public event Action<TimeSpan>? PlaybackProgress;
+    public event Action<AudioJob, TimeSpan?>? PlaybackEnded;
 
     // Công dụng: khởi tạo queue audio, bộ nhớ chống trùng,
     // và gắn sự kiện mất audio focus để dừng audio hiện tại.
-    public AudioQueueManager(IAudioFocusService audioFocusService)
+    public AudioQueueManager(NarrationPlaybackService narration)
     {
         _channel = Channel.CreateUnbounded<AudioJob>();
         _recentQueued = new ConcurrentDictionary<string, DateTime>();
         _recentPlayed = new ConcurrentDictionary<string, DateTime>();
-        _audioFocusService = audioFocusService;
-
-        _audioFocusService.FocusLost += StopCurrent;
+        _narration = narration;
     }
 
     // Công dụng: khởi động worker nền để đọc queue và phát audio tuần tự.
@@ -80,7 +77,7 @@ public class AudioQueueManager
     // - Bỏ nếu vừa mới phát xong và còn cooldown
     public async Task EnqueueAsync(AudioJob job)
     {
-        if (job == null || string.IsNullOrWhiteSpace(job.Text))
+        if (job == null)
             return;
 
         string key = BuildKey(job);
@@ -121,84 +118,36 @@ public class AudioQueueManager
         System.Diagnostics.Debug.WriteLine($"[AUDIO] Enqueued | {key}");
     }
 
-    // Công dụng: lấy từng job từ queue và phát bằng Text-to-Speech.
-    // Trước khi phát sẽ xin audio focus, phát xong sẽ nhả focus.
     private async Task ProcessQueueAsync()
     {
         await foreach (var job in _channel.Reader.ReadAllAsync())
         {
-            string? key = null;
-            bool started = false;
+            if (DateTime.UtcNow - job.CreatedAt > _staleJobWindow ||
+                IsStillRelevant?.Invoke(job.PoiId) == false)
+                continue;
 
+            var key = BuildKey(job);
+            using var playback = new CancellationTokenSource();
+            lock (_lock)
+            {
+                _currentPlayingKey = key;
+                _currentSpeakCts = playback;
+            }
+
+            var started = false;
+            TimeSpan? duration = null;
             try
             {
-                if (job == null || string.IsNullOrWhiteSpace(job.Text))
-                    continue;
-
-                key = BuildKey(job);
-
-                // Bỏ job quá cũ
-                if (DateTime.UtcNow - job.CreatedAt > _staleJobWindow)
+                var result = await _narration.PlayAsync(job.PoiId, job.Language, job.Text, total =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[AUDIO] Bỏ job cũ: {key}");
-                    continue;
-                }
+                    started = true;
+                    PlaybackStarted?.Invoke(job, total);
+                }, position => PlaybackProgress?.Invoke(position), playback.Token,
+                    () => IsStillRelevant?.Invoke(job.PoiId) != false);
 
-                // Bỏ job không còn phù hợp với POI hiện tại
-                if (IsStillRelevant != null && !IsStillRelevant(job.PoiId))
-                {
-                    System.Diagnostics.Debug.WriteLine($"[AUDIO] Bỏ job không còn hợp lệ: {key}");
-                    continue;
-                }
-
-                _currentPlayingKey = key;
-
-                _currentSpeakCts?.Dispose();
-                _currentSpeakCts = new CancellationTokenSource();
-
-                bool focusGranted = _audioFocusService.RequestFocus();
-                if (!focusGranted)
-                {
-                    System.Diagnostics.Debug.WriteLine("[AUDIO] Không xin được audio focus");
-                    continue;
-                }
-
-                var locale = await ResolveLocaleAsync(job.Language);
-
-                var options = new SpeechOptions
-                {
-                    Locale = locale,
-                    Pitch = 1.0f,
-                    Volume = 1.0f
-                };
-
-                System.Diagnostics.Debug.WriteLine(
-                    $"[AUDIO] Playing | PoiId={job.PoiId} | Lang={job.Language} | Priority={job.Priority}");
-
-                var startedAt = DateTime.UtcNow;
-                started = true;
-                PlaybackStarted?.Invoke(job);
-
-                await TextToSpeech.Default.SpeakAsync(
-                    job.Text,
-                    options,
-                    _currentSpeakCts.Token
-                );
-
-                if (SpeechGuard.CompletedTooFast(job.Text, DateTime.UtcNow - startedAt))
-                {
-                    // TTS lỗi âm thầm: không đánh dấu đã phát để lần sau còn thử lại.
-                    System.Diagnostics.Debug.WriteLine($"[AUDIO ERROR] TTS không phát được: {key}");
-                    continue;
-                }
-
-                _recentPlayed[key] = DateTime.UtcNow;
-
-                System.Diagnostics.Debug.WriteLine($"[AUDIO] Done: {key}");
-            }
-            catch (OperationCanceledException)
-            {
-                System.Diagnostics.Debug.WriteLine("[AUDIO] Audio bị hủy");
+                duration = result.Played;
+                if (result.Status == NarrationStatus.Completed)
+                    _recentPlayed[key] = DateTime.UtcNow;
             }
             catch (Exception ex)
             {
@@ -206,17 +155,14 @@ public class AudioQueueManager
             }
             finally
             {
-                if (key != null && string.Equals(_currentPlayingKey, key, StringComparison.OrdinalIgnoreCase))
+                lock (_lock)
                 {
+                    _currentSpeakCts = null;
                     _currentPlayingKey = null;
                 }
 
-                _audioFocusService.AbandonFocus();
-
                 if (started)
-                {
-                    PlaybackEnded?.Invoke(job);
-                }
+                    PlaybackEnded?.Invoke(job, duration);
             }
         }
     }
@@ -248,56 +194,11 @@ public class AudioQueueManager
         }
     }
 
-    // Công dụng: tìm locale TTS phù hợp với mã ngôn ngữ truyền vào.
-    // Nếu không tìm thấy, fallback về tiếng Việt hoặc locale đầu tiên có sẵn.
-    private async Task<Locale?> ResolveLocaleAsync(string languageCode)
-    {
-        var locales = await TextToSpeech.Default.GetLocalesAsync();
-
-        if (locales == null || !locales.Any())
-            return null;
-
-        string lang = (languageCode ?? "vi").Trim().ToLowerInvariant();
-
-        var locale = locales.FirstOrDefault(l =>
-            !string.IsNullOrWhiteSpace(l.Language) &&
-            l.Language.StartsWith(lang, StringComparison.OrdinalIgnoreCase));
-
-        if (locale == null && lang.Contains("-"))
-        {
-            string shortLang = lang.Split('-')[0];
-
-            locale = locales.FirstOrDefault(l =>
-                !string.IsNullOrWhiteSpace(l.Language) &&
-                l.Language.StartsWith(shortLang, StringComparison.OrdinalIgnoreCase));
-        }
-
-        if (locale == null)
-        {
-            locale = locales.FirstOrDefault(l =>
-                !string.IsNullOrWhiteSpace(l.Language) &&
-                l.Language.StartsWith("vi", StringComparison.OrdinalIgnoreCase));
-        }
-
-        if (locale == null)
-        {
-            locale = locales.FirstOrDefault();
-        }
-
-        return locale;
-    }
-
-    // Công dụng: dừng audio đang phát ngay lập tức.
-    // Dùng khi bấm STOP hoặc khi mất audio focus.
     public void StopCurrent()
     {
-        try
+        lock (_lock)
         {
             _currentSpeakCts?.Cancel();
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[AUDIO STOP ERROR] {ex.Message}");
         }
     }
 
@@ -315,7 +216,5 @@ public class AudioQueueManager
     {
         StopCurrent();
         ClearQueue();
-        _currentPlayingKey = null;
-        _audioFocusService.AbandonFocus();
     }
 }

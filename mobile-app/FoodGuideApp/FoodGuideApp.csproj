@@ -2,6 +2,7 @@
 
 	<PropertyGroup>
 		<TargetFrameworks>net9.0-android;net9.0-windows10.0.19041.0</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('OSX'))">$(TargetFrameworks);net9.0-ios</TargetFrameworks>
 		<OutputType>Exe</OutputType>
 		<RootNamespace>FoodGuideApp</RootNamespace>
 		<UseMaui>true</UseMaui>
@@ -17,9 +18,11 @@
 		<WindowsPackageType>None</WindowsPackageType>
 
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">21.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
 		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
 		<ApiBaseUrl Condition="'$(ApiBaseUrl)' == '' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">http://10.0.2.2:5000</ApiBaseUrl>
+		<ApiBaseUrl Condition="'$(ApiBaseUrl)' == '' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">http://localhost:5000</ApiBaseUrl>
 		<ApiBaseUrl Condition="'$(ApiBaseUrl)' == '' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">http://localhost:5000</ApiBaseUrl>
 	</PropertyGroup>
 
@@ -32,8 +35,9 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
-		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#00704A" />
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#FAF6EE" BaseSize="128,128" />
+		<MauiImage Include="Resources\Splash\splash.svg" BaseSize="225,225" />
 		<MauiImage Include="Resources\Images\*" Exclude="Resources\Images\dotnet_bot.png" />
 		<MauiFont Include="Resources\Fonts\OpenSans-Regular.ttf" />
 		<MauiAsset Include="Resources\Raw\**" Exclude="Resources\Raw\AboutAssets.txt" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
@@ -44,9 +48,6 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<MauiXaml Update="PoiDetailPage.xaml">
-		  <Generator>MSBuild:Compile</Generator>
-		</MauiXaml>
 		<MauiXaml Update="PoiInfoPage.xaml">
 		  <Generator>MSBuild:Compile</Generator>
 		</MauiXaml>
