@@ -1,0 +1,14 @@
+{
+  "name": "foodguide-webadmin-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
+    "bootstrap-icons": "1.11.1",
+    "leaflet": "1.9.4"
+  }
+}

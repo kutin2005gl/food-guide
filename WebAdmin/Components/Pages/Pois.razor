@@ -475,6 +475,8 @@
                                 if (!this.map) {
                                     el.innerHTML = '';
                                     this.container = el;
+                                    // Map mới (div được Blazor tạo lại sau skeleton/lỗi/lưu): buộc fit lại theo marker.
+                                    this.lastFitKey = '';
                                     this.map = L.map(el, { zoomControl: true }).setView([10.7769, 106.7009], 15);
                                     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                                         maxZoom: 19,
@@ -533,16 +535,24 @@
                                 }, this);
 
                                 var fitKey = items.map(function (i) { return i.id; }).join(',');
-                                if ((fitBounds || this.lastFitKey !== fitKey) && bounds.length > 0) {
+                                var shouldFit = (fitBounds || this.lastFitKey !== fitKey) && bounds.length > 0;
+                                if (shouldFit) {
                                     this.lastFitKey = fitKey;
-                                    this.map.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
-                                } else if (panToSelected && selectedLatLng) {
-                                    this.map.panTo(selectedLatLng, { animate: true });
                                 }
 
-                                setTimeout(function () {
-                                    if (window.fgPoiMap.map) window.fgPoiMap.map.invalidateSize();
-                                }, 60);
+                                // Cập nhật kích thước trước rồi mới fit/pan, tránh fit trên khung 0px khi layout chưa xong.
+                                var map = this.map;
+                                var applyView = function () {
+                                    if (window.fgPoiMap.map !== map) return;
+                                    map.invalidateSize();
+                                    if (shouldFit) {
+                                        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
+                                    } else if (panToSelected && selectedLatLng) {
+                                        map.panTo(selectedLatLng, { animate: true });
+                                    }
+                                };
+                                applyView();
+                                setTimeout(applyView, 60);
                             }
                         };
                     }");

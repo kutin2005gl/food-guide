@@ -427,5 +427,7 @@ FodyWeavers.xsd
 # local evidence (videos not committed)
 .lead/evidence/*
 !.lead/evidence/.gitkeep
+/tests/e2e/playwright-report/
+/tests/e2e/test-results/
 .lead/research/*
 !.lead/research/poi-data.md
