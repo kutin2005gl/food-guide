@@ -38,12 +38,14 @@ The product requirements document (Vietnamese) is [docs/PRD.md](docs/PRD.md): fe
 
 ### Visitor app
 
-- **Map and GPS tracking** on a Leaflet / OpenStreetMap view, with POI markers and geofence circles.
-- **Automatic narration** when the visitor enters a geofence. Higher priority wins, then the shorter distance.
+- **Map and GPS tracking** on a Leaflet / OpenStreetMap view, with POI markers and geofence circles. The map occupies about 60% of the home screen at the top, with the nearest POI card below. Bottom tabs lead to the map, the POI list, tours, and settings.
+- **Automatic narration** when the visitor enters a geofence. Higher priority wins, then the shorter distance. During playback, a card shows the “Đang thuyết minh” badge, the POI name, the language, playback progress, and a **Dừng** button to stop narration immediately. The card hides automatically when playback ends.
 - **Audio queue** that plays one narration at a time, suppresses duplicates, applies cooldowns, drops stale jobs, and responds to Android audio focus.
-- **On-device text-to-speech** in the selected language.
-- **POI list, POI details, and tours.**
-- **QR scanning** (Android and iOS) to open a POI. After a successful scan, the app also shows a randomly generated demo result.
+- **Server MP3 narration with a text-to-speech fallback:** the app plays the API's audio for the selected language and uses the phone's text-to-speech when that audio is unavailable.
+- **POI list** with search and sorting by distance or name, and **POI details**.
+- **Tours** with numbered stops and a walking route from a public OSRM server (a straight-line estimate when routing fails).
+- **Geofence radius setting:** each POI's own radius, or one custom radius from 10 to 200 m.
+- **QR scanning** (Android and iOS) to open a POI.
 - **Deep links** in the form `foodguide://poi/{id}`.
 - **Six languages:** Vietnamese, English, Chinese, Korean, Japanese, and French.
 - **Offline fallback** to the last downloaded POI list.
@@ -51,6 +53,8 @@ The product requirements document (Vietnamese) is [docs/PRD.md](docs/PRD.md): fe
 - **Background location tracking** through an Android foreground service.
 
 ### Admin dashboard
+
+The dashboard uses a warm light theme only, with a sidebar on laptops and bottom navigation on phones. The sign-in page hides the navigation menu. The design targets WCAG AA accessibility. See [DESIGN.md](DESIGN.md) for the design tokens.
 
 | Page | Route | Admin | Staff |
 | --- | --- | :---: | :---: |
@@ -72,14 +76,14 @@ Scanning a POI's QR code with a phone camera opens `/p/{poiId}`: a web page with
 
 ## 3. Architecture
 
-The visitor app, the admin dashboard, and the QR landing page share one Web API. The app reads narration with the phone's text-to-speech; server speech through Azure is optional and the app does not call it yet. Diagram labels are in Vietnamese.
+The visitor app, the admin dashboard, and the QR landing page share one Web API. The app plays MP3 narration from the API, which needs the optional Azure speech key, and otherwise reads the text with the phone's text-to-speech. Diagram labels are in Vietnamese.
 
 ```mermaid
 flowchart LR
     subgraph PHONE["Điện thoại khách"]
         APP["App khách<br/>.NET MAUI"]
         MAPV["Bản đồ Leaflet<br/>trong WebView"]
-        TTSD["TTS của thiết bị"]
+        TTSD["TTS của thiết bị<br/>(dự phòng)"]
         LOCAL[("Preferences +<br/>poi-cache.json")]
         CAM["Camera trình duyệt"]
     end
@@ -96,6 +100,7 @@ flowchart LR
 
     subgraph EXT["Dịch vụ bên ngoài"]
         OSM["Tile bản đồ<br/>OpenStreetMap"]
+        OSRM["OSRM<br/>đường đi bộ"]
         GT["Google Translate<br/>qua GTranslate"]
         AZ["Azure AI Speech<br/>tuỳ chọn"]
     end
@@ -104,6 +109,7 @@ flowchart LR
     APP --> TTSD
     APP --> LOCAL
     MAPV -->|tải tile| OSM
+    APP -->|lộ trình tour| OSRM
     APP -->|"REST, ẩn danh<br/>X-Guest-Session-Id"| API
     CAM -->|quét QR| LAND
     LAND -->|"nút Mở trong ứng dụng<br/>foodguide://poi/{id}"| APP
@@ -257,7 +263,7 @@ dotnet test tests/WebAPI.Tests
 
 ### Server text-to-speech
 
-The API can create MP3 narration with Azure AI Speech, for devices that have no voice for a language. Create a Speech resource (the free F0 tier is enough for local use), then store its key outside the repository:
+The API can create MP3 narration with Azure AI Speech, which the visitor app plays in preference to the phone's voice. Create a Speech resource (the free F0 tier is enough for local use), then store its key outside the repository:
 
 ```powershell
 dotnet user-secrets set "AzureTts:Key" "<key>" --project WebAPI/WebAPI.csproj
@@ -346,12 +352,19 @@ The full product description, with feature acceptance criteria and a field test 
 
 ## 11. Demo
 
-Screenshots are not yet included. To try the main flow:
+### Screenshots
+
+| Admin dashboard | Visitor app |
+| --- | --- |
+| ![Admin: POI management (laptop)](docs/images/screenshots/admin-pois-laptop.png) | <img src="docs/images/screenshots/app-map.png" alt="Visitor app: map and nearest POI" width="300"> |
+| ![Admin: POI management (phone)](docs/images/screenshots/admin-pois-phone.png) | <img src="docs/images/screenshots/app-narrating.png" alt="Visitor app: narration in progress" width="300"> |
+
+To try the main flow:
 
 1. Start the API and admin dashboard.
 2. Create a POI and enter its narration on the translations page.
 3. Open the QR page and scan the landing page code with a phone (requires ngrok).
-4. In the visitor app, enter the POI's geofence while tracking to hear the narration, or open the POI and tap **Nghe lại**.
+4. In the visitor app, enter the POI's geofence while tracking to hear the narration, or open the POI and tap **Nghe thuyết minh**.
 
 ## 12. Troubleshooting
 
@@ -362,18 +375,16 @@ Screenshots are not yet included. To try the main flow:
 | Dashboard cannot load data | The API is on port 5000, or update `Api:BaseUrl` in [WebAdmin/appsettings.json](WebAdmin/appsettings.json) (or set `Api__BaseUrl`) |
 | Cannot sign in | See [Accounts](#accounts) |
 | Auto-translation returns the original text | The machine needs internet access; the translation service may be unavailable |
-| No narration in a language | Install that language's text-to-speech voice on the device |
+| No narration in a language | Configure [server text-to-speech](#server-text-to-speech), or install that language's text-to-speech voice on the device |
 
 ## 13. Limitations and future work
 
 **Current limitations**
 
 - The visitor app's `ApiBaseUrl` is embedded at build time, so changing it requires rebuilding the app.
-- The visitor app uses the device's text-to-speech and does not play the server audio yet.
 - The QR landing page shows the narration as text only; it does not read it aloud.
 - Server text-to-speech needs your own Azure Speech key.
 
 **Suggested next steps**
 
-- Play the server audio in the visitor app when the device has no voice for the language.
-- Add app screenshots.
+- Read the narration aloud on the QR landing page.
