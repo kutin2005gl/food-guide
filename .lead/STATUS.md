@@ -25,22 +25,28 @@ Cập nhật: 2026-12-01
 | 23 | P3 | Fix Tour response vòng tham chiếu + test | Codex | gpt-6.2-sol (high) | xong, PR #35 (71 test) | – |
 | 24 | P3 A1 | App MAUI: bản đồ trên, tem Đang thuyết minh + Dừng | agy + lead | gemini-4-hydrogen-medium | xong, PR #36 | – |
 | 24b | fix | Trang đăng nhập không hiện menu | Lead | – | xong, PR #37 | – |
-| 25 | P3 T1 | Playwright video + WCAG + responsive (vòng 2: 1 video TONG-HOP, slowMo) | Codex | gpt-6.2-sol (medium) | vòng 2 đang chạy, chưa commit | `codex/t1-e2e` (`../wt-codex-t1-e2e`) |
-| 26 | P3 A2 | Test app trên emulator (screenrecord) | Codex | gpt-6.2-sol (medium+) | chờ T1 merge | `codex/a2-emulator` (`../wt-codex-a2-emulator`) |
-| 27 | fix | Bản đồ POI laptop trống sau lưu/Thử lại (refit Leaflet) | Lead | – | PR #38 mở, chờ kiểm bằng test T1 | `lead/poi-map-refit` |
-| 28 | P3 | README: UI sáng, banner thuyết minh, khung 4 ảnh | Codex (agy hết quota) | gpt-6.2-sol (medium) | text xong + commit local, chờ ảnh rồi mới PR | `codex/readme` (`../wt-agy-readme`) |
+| 25 | P3 T1 | Playwright video + WCAG + responsive (vòng 2: 1 video TONG-HOP, slowMo) | Codex | gpt-6.2-sol (medium) | xong, PR #39 (31/31 pass, fix bản đồ xác nhận) | – |
+| 26 | P3 A2 | Test app trên emulator (screenrecord) | Codex | gpt-6.2-sol (high) | đang chạy (2026-12-03), log `../codex-26.log` | `codex/a2-emulator` (`../wt-codex-a2-emulator`) |
+| 27 | fix | Bản đồ POI laptop trống sau lưu/Thử lại (refit Leaflet) | Lead | – | xong, PR #38 | – |
+| 28 | P3 | README: UI sáng, banner thuyết minh, khung 4 ảnh | Codex → Claude Code (28b ảnh web) | gpt-6.2-sol (medium); 28b: claude-opus-5-5 | text xong; 28b chụp 2 ảnh web đang chạy (log `../claude-28b.log`); chờ 2 ảnh app từ A2 rồi PR | `codex/readme` (`../wt-agy-readme`) |
+| 40 | fix | Nền bản đồ trắng: tile OSM .org không vào được → `tile.openstreetmap.de` (CARTO cần API key, đã bỏ) | Lead | – | xong, PR #40 | – |
+| 29 | P3 | CI xuất IPA iOS không ký (owner ký bằng eSign/Sideloadly) | Codex | gpt-6.2-sol (high) | đang chạy, log `../codex-29.log` | `codex/ios-ipa` (`../wt-codex-ios-ipa`) |
 
 ## Git workflow (owner yêu cầu)
 - Mỗi task một branch từ `develop`, PR vào `develop` trên `kutin2005gl/food-guide` (private, remote `foodguide`). Lead review rồi merge (`gh pr merge --merge`). Không push thẳng `develop`/`main`.
 - `main` = commit import `07961d6` (không có DB, `ngrok.exe`). Local chỉ có `main`, `develop` và nhánh task đang làm; remote duy nhất là `foodguide`.
 - Dọn folder 2026-11-30: đã xoá các bản copy cũ và nhánh cũ; bản lưu ở `D:\DoAnTMAT\tham-khao` (xem `DOC-TRUOC.md`).
 
-## Đang làm / bước tiếp theo (cập nhật 2026-12-03 tối)
-1. Chờ Codex T1 vòng 2 xong (report `.lead/reports/25-t1-playwright-r2.md`; process Codex vẫn chạy độc lập dù session lead bị /clear). Review: diff a11y WebAdmin, `TONG-HOP.webm` 1280x800 + slowMo, `npm test` pass, `dotnet build/test`. Merge develop (có #38 nếu đã merge) vào `codex/t1-e2e`, chạy lại test `checkRestoredPoiMap` để xác nhận fix #38. Commit, PR, CI xanh thì merge.
-2. Merge #38 khi test bản đồ pass + CI xanh.
-3. Chụp 4 ảnh README (`docs/images/screenshots/admin-pois-laptop.png`, `admin-pois-phone.png` từ T1; `app-map.png`, `app-narrating.png` từ A2) vào nhánh `codex/readme`, rồi PR.
-4. A2: merge develop vào `codex/a2-emulator`, chạy Codex brief 26 (1 video TONG-HOP.mp4, API tạm port 58xx + DB tạm). Chỉ 1 task dùng emulator.
+## Đang làm / bước tiếp theo (cập nhật 2026-12-03 đêm)
+1. #38 (fix bản đồ) và #39 (T1 Playwright) ĐÃ MERGE. Lead chạy lại T1: 31/31 pass, không còn annotation "needs Căn giữa". Máy lead cần `npx playwright install chromium` (đã cài).
+2. A2 (brief 26) đang chạy: Codex gpt-6.2-sol high, `--add-dir D:/Android --add-dir ../tmp-a2`, report `.lead/reports/26-a2-emulator-test.md`. Brief thêm: nộp `app-map.png`, `app-narrating.png` trong `.lead/evidence/a2/`. Xong: review report + video, tắt process còn sót (của task), xoá `../tmp-a2`.
+3. 28b đang chạy: Claude Code Opus 5.5 (owner cho dùng Opus 2026-12-03) chụp `admin-pois-laptop.png`/`admin-pois-phone.png` bằng spec `@readme` (viewport, không full-page) trong `../wt-agy-readme`. Xong: review ảnh + diff, rồi chép 2 ảnh app từ A2 vào `docs/images/screenshots/`, push `codex/readme`, PR, CI xanh thì merge.
+4. Sau đó: commit STATUS qua PR nhỏ (`lead/status`).
+5. #40 merge (tile OSM Germany). Ảnh README phải chụp với tile THẬT (spec `@readme` bỏ mock tile) → giao 28b vòng 2 sau khi vòng 1 xong. Ảnh app từ A2 dùng build trước #40 (nền trắng) → chụp lại 2 ảnh app sau, khi rảnh emulator.
+6. Task 29 (iOS IPA): owner chốt 2026-12-03 có eSign/Sideloadly để tự ký → CI chỉ build IPA không ký, workflow chạy tay (`workflow_dispatch`) + tag `v*`, KHÔNG chạy mỗi PR (repo private: phút macOS x10). Xong: lead review, push, chạy workflow, lấy artifact.
 - Đề xuất sau: app phát MP3 server (Azure) khi TTS máy lỗi -7/thiếu giọng.
+- Worker mới: Claude Code CLI (owner đồng ý 2026-12-03; prompt phải nói rõ là WORKER, bỏ qua vai lead trong CLAUDE.md; cấp `--allowedTools` hẹp): `claude -p --model claude-sonnet-5-5 --permission-mode acceptEdits "..." < /dev/null > ../claude-NN.log`, worktree + branch `claude/<slug>`, dùng chung quota Claude với lead. Đề xuất task thử: 28 (chụp 4 ảnh README + hoàn tất).
+- Chọn model/effort theo việc (owner nhắc): Codex gpt-6.2-sol medium = test/backend rõ ràng, high = bug khó/auth/refactor/A2 emulator; Claude Code Sonnet 5.5 = docs/README/ảnh/UI, Opus 5.5 chỉ việc khó cắt ngang. Không low, không Haiku. Ghi model+effort+lý do vào brief/STATUS/report.
 - agy hết quota Antigravity Starter tới ~2026-12-09 (gói Plus không tăng quota) → owner chốt giao mọi việc cho Codex tới lúc đó.
 - Quy tắc owner mới: mỗi task test chỉ nộp 1 video tổng hợp (`.lead/evidence/<task>/TONG-HOP.*`); khi nói về worker gọi tên như đồng nghiệp, không gọi "nó".
 - Review video T1 vòng 1: bản đồ laptop trống sau lưu/Thử lại (fix #38); video quá nhanh, 800x500 (vòng 2 sửa); tile bản đồ mock (đúng ý).
