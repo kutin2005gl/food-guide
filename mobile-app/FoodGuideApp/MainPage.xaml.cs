@@ -83,7 +83,7 @@ namespace FoodGuideApp
     function initMap() {
       if (map) return;
       map = L.map('map').setView([16.0471, 108.2068], 15);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap contributors'
       }).addTo(map);
