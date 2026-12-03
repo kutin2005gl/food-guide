@@ -365,7 +365,13 @@ public partial class TourDetailPage : ContentPage
             await RunMapScriptAsync("resetMap();");
     }
 
-    private async void OnRetryRouteClicked(object? sender, EventArgs e) => await LoadMapAndRouteAsync();
+    private async void OnRetryRouteClicked(object? sender, EventArgs e)
+    {
+        if (isMapReady)
+            await RunMapScriptAsync("retryTiles();");
+
+        await LoadMapAndRouteAsync();
+    }
 
     private async void OnBackClicked(object? sender, EventArgs e) => await Navigation.PopAsync();
 

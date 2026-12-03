@@ -1,0 +1,6 @@
+## Report: 43 — Vòng 2
+
+- **Summary** — The app sends each `location` event once and drops failures. When the queue loads, it discards location events saved by the earlier implementation and retries the other events as before. All changes remain uncommitted.
+- **Files changed** — [AnalyticsService.cs](/D:/DoAnTMAT/feature_update/wt-codex-applast/mobile-app/FoodGuideApp/Services/AnalyticsService.cs), [TrackingEventQueue.cs](/D:/DoAnTMAT/feature_update/wt-codex-applast/mobile-app/FoodGuideApp/Services/TrackingEventQueue.cs).
+- **Commands run and results** — The loopback smoke test passed for single-attempt delivery, queue exclusion, legacy entry removal, and retry of other events. `git diff --check` passed. The Android build stopped after two `MSB4184` failures. `dotnet test` stopped during NuGet restore because it could not read the user-level `NuGet.Config`.
+- **Open issues for lead** — Cần hỗ trợ. MSBuild was denied access to `C:\Users\nhatt\AppData\Local\Microsoft SDKs`. Android build acceptance and device verification remain pending.

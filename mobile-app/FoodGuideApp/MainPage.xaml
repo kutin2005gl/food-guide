@@ -9,6 +9,15 @@
         <Grid BackgroundColor="{StaticResource MapSurface}">
             <WebView x:Name="mapWebView" Navigated="OnMapWebViewNavigated" />
 
+            <Grid x:Name="mapStatusOverlay" BackgroundColor="{StaticResource MapSurface}" Padding="16">
+                <VerticalStackLayout Spacing="8" VerticalOptions="Center" HorizontalOptions="Center">
+                    <Label x:Name="mapStatusLabel" Text="Đang tải bản đồ…" Style="{StaticResource SupportingText}"
+                           HorizontalTextAlignment="Center" />
+                    <Button x:Name="retryMapButton" Text="Thử lại" IsVisible="False" HorizontalOptions="Center"
+                            Style="{StaticResource SecondaryButton}" Clicked="OnRetryMapClicked" />
+                </VerticalStackLayout>
+            </Grid>
+
             <Border Style="{StaticResource CardBorder}" Margin="16,12,16,0"
                     Padding="12,8" VerticalOptions="Start">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
