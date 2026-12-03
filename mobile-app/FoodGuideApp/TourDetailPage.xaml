@@ -17,15 +17,23 @@
                 BackgroundColor="{StaticResource MapSurface}">
             <Grid HeightRequest="246">
                 <WebView x:Name="tourMap" Navigated="OnTourMapNavigated" />
-                <Border x:Name="estimateStamp" IsVisible="False" Margin="10" Style="{StaticResource StampBorder}"
+                <Border x:Name="estimateStamp" IsVisible="False" Margin="10" ZIndex="1" Style="{StaticResource StampBorder}"
                         BackgroundColor="{StaticResource Surface}"
                         HorizontalOptions="Start" VerticalOptions="Start">
                     <Label x:Name="estimateLabel" Style="{StaticResource StampLabel}" />
                 </Border>
-                <Button Text="◎" FontSize="22" Margin="10" Padding="0"
+                <Button x:Name="resetMapButton" IsVisible="False" Text="◎" FontSize="22" Margin="10" Padding="0"
                         HorizontalOptions="End" VerticalOptions="Start"
                         Style="{StaticResource SecondaryButton}" Clicked="OnResetMapClicked"
                         SemanticProperties.Description="Hiện tất cả điểm dừng" />
+                <Grid x:Name="mapStatusOverlay" BackgroundColor="{StaticResource MapSurface}" Padding="16">
+                    <VerticalStackLayout Spacing="8" VerticalOptions="Center" HorizontalOptions="Center">
+                        <Label x:Name="mapStatusLabel" Style="{StaticResource SupportingText}"
+                               HorizontalTextAlignment="Center" />
+                        <Button x:Name="retryMapButton" IsVisible="False" HorizontalOptions="Center"
+                                Style="{StaticResource SecondaryButton}" Clicked="OnRetryRouteClicked" />
+                    </VerticalStackLayout>
+                </Grid>
             </Grid>
         </Border>
 

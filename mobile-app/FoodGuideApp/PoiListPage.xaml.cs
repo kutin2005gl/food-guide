@@ -129,10 +129,13 @@ public partial class PoiListPage : ContentPage
         noPoiDataLabel.Text = items.Count > 0
             ? LanguageManager.Get("Không tìm thấy quán", "No matching places", "找不到匹配的餐馆",
                 "일치하는 식당이 없습니다", "該当する飲食店がありません", "Aucun restaurant trouvé")
-            : LanguageManager.Get("Chưa có quán nào", "No places yet", "暂无餐馆", "아직 식당이 없습니다",
-                "飲食店はまだありません", "Aucun restaurant pour l’instant");
+            : retryButton.IsVisible
+                ? LanguageManager.Get("Không tải được danh sách quán", "Could not load restaurants", "无法加载餐馆列表",
+                    "식당 목록을 불러올 수 없습니다", "飲食店一覧を読み込めません", "Impossible de charger la liste des restaurants")
+                : LanguageManager.Get("Chưa có quán nào", "No places yet", "暂无餐馆", "아직 식당이 없습니다",
+                    "飲食店はまだありません", "Aucun restaurant pour l’instant");
         emptyHintLabel.Text = retryButton.IsVisible
-            ? LanguageManager.Get("Không tải được danh sách quán. Kiểm tra kết nối mạng rồi thử lại.",
+            ? LanguageManager.Get("Kiểm tra kết nối mạng rồi thử lại.",
                 "Check your connection and try again.", "请检查网络连接并重试。", "연결을 확인하고 다시 시도하세요.",
                 "通信環境を確認して再試行してください。", "Vérifiez votre connexion puis réessayez.")
             : items.Count > 0

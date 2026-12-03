@@ -18,3 +18,8 @@ Nguyên nhân chậm (file:line), file đã sửa, lệnh + kết quả, việc 
 
 ## Môi trường (lead)
 Đã có `global.json` tạm (SDK 9.0.319) ở gốc worktree: không commit, không xoá. Package đã restore: build bằng `dotnet build mobile-app/FoodGuideApp/FoodGuideApp.csproj -f net9.0-android --no-restore -p:AndroidSdkDirectory=D:/Android/sdk` (JDK trong D:/Android).
+
+## Vòng 2 (từ test emulator, xem .lead/reports/41b-emulator.md)
+1. Bản đồ chi tiết tour kẹt "Đang tải lộ trình…" khi Leaflet CDN không tải được; bấm Thử lại (có mạng) vẫn kẹt vì `isMapSourceLoaded` đặt trước khi biết tải thành công (TourDetailPage.xaml.cs ~74-79). Sửa: Thử lại / mở lại phải nạp lại WebView khi bản đồ chưa sẵn sàng; khi không nạp được thì hiện thông báo thay vì "Đang tải" mãi.
+2. Tab Quán ăn: lỗi tải (không cache) đang ghi tiêu đề "Chưa có quán nào" → tiêu đề phải nói là không tải được (đủ 6 ngôn ngữ như hiện có).
+Chỉ 2 việc này. Build Android pass như trước.
