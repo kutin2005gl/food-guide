@@ -1,0 +1,10 @@
+## Report: 30-app-startup-crash
+
+- **Summary** — Đã sửa lỗi `StaticResource Bg` khi khởi động MAUI. App nạp `Colors.xaml` và `Styles.xaml` trước khi DI tạo `AppShell`. Cả 24 khóa `StaticResource` đều có định nghĩa. `Styles.xaml` chứa các kiểu giao diện sáng của A1.
+- **Files changed** — [App.xaml](D:/DoAnTMAT/feature_update/wt-codex-app-crash/mobile-app/FoodGuideApp/App.xaml) và [App.xaml.cs](D:/DoAnTMAT/feature_update/wt-codex-app-crash/mobile-app/FoodGuideApp/App.xaml.cs).
+- **Commands run + result**
+  - `dotnet build` với `-m:2 -nr:false` thành công trên Android (`net9.0-android`, 26 cảnh báo) và Windows (`net9.0-windows10.0.19041.0`, 17 cảnh báo). Lần build mặc định gặp `MSB4184` do sandbox chặn đường dẫn SDK. Build thành công với .NET SDK `9.0.319`, cấu hình A2 cho Android x64 và Windows SDK Build Tools từ cache. [Log Android](D:/DoAnTMAT/feature_update/tmp-30/build-android.log) · [Log Windows](D:/DoAnTMAT/feature_update/tmp-30/build-windows-sdktools.log)
+  - `dotnet test tests/WebAPI.Tests/WebAPI.Tests.csproj -m:2 -nr:false` đạt 71/71. `git diff --check` đạt.
+  - `adb install --no-incremental --no-streaming -g` cài APK thành công trên `foodguide_api35` headless. Trang chủ hiển thị bản đồ với 7 POI. Danh sách POI, Tour và Cài đặt mở trong cùng tiến trình. Deep link mở đúng chi tiết POI cả khi app đang chạy và khi khởi động nguội. Database thử nghiệm ghi 2 sự kiện `app_open`. Logcat không có `XamlParseException` hoặc crash của app. [Ảnh khởi động](D:/DoAnTMAT/feature_update/wt-codex-app-crash/.lead/evidence/30/app-launch.png) · [Logcat](D:/DoAnTMAT/feature_update/wt-codex-app-crash/.lead/evidence/30/logcat.log)
+  - Đã dừng emulator, ADB và API của tác vụ. Các cổng `5826`, `5860`, `5861` và `5879` đã đóng.
+- **Open issues for lead** — Emulator ghi một ANR ở lần mở đầu tiên trước khi trang chủ hiển thị. Thời gian khởi động trên thiết bị thật và luồng GPS/TTS chưa được kiểm chứng. Sandbox từ chối tạo `index.lock` khi chạy `git add`, nên hai file sửa còn trong worktree để lead commit.
