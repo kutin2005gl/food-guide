@@ -19,7 +19,7 @@ Mục lục: [1. Tổng quan](#1-tổng-quan-và-vấn-đề) · [2. Người d�
 - **WebAdmin** (Blazor Server): Admin và chủ quán (Staff) quản lý quán, nội dung thuyết minh (tự dịch sang 6 thứ tiếng), tour, mã QR, tài khoản, thống kê.
 - **Web API** (ASP.NET Core + SQLite): nguồn dữ liệu chung, có trang landing `/p/{id}` cho người quét QR bằng camera thường.
 
-**Dữ liệu mẫu** (tạo khi DB mới): 7 quán thật trên phố Vĩnh Khánh, bán kính 40–50 m, thuyết minh sẵn 6 ngôn ngữ, 1 tour "Food Tour Vĩnh Khánh – Từ đầu phố đến cuối phố" (~1,5 km).
+**Dữ liệu mẫu** (tạo khi DB mới): 7 quán thật trên phố Vĩnh Khánh (toạ độ gần đúng), bán kính 25 m, thuyết minh sẵn 6 ngôn ngữ, 1 tour "Food Tour Vĩnh Khánh – Từ đầu phố đến cuối phố" (~1,5 km).
 
 **Mục tiêu đo được** (dùng số liệu sẵn có trong trang Thống kê/Giám sát):
 
@@ -196,7 +196,7 @@ Mỗi chức năng có user story và tiêu chí đạt kiểm được. Số li
 *Là chủ quán, tôi viết giới thiệu một lần bằng tiếng Việt và có ngay 6 thứ tiếng.*
 
 - [ ] Lưu text một ngôn ngữ → API tự dịch (Google Translate qua GTranslate) sang mọi ngôn ngữ khác trong bảng ngôn ngữ, ghi đè bản cũ.
-- [ ] Dịch lỗi một ngôn ngữ thì bỏ qua ngôn ngữ đó, vẫn lưu các ngôn ngữ khác.
+- [ ] Dịch lỗi một ngôn ngữ thì ngôn ngữ đó nhận **text gốc** (ghi đè bản cũ), các ngôn ngữ khác vẫn dịch bình thường.
 - [ ] Xoá từng bản dịch.
 
 #### F-24 Quản lý Audio
@@ -350,7 +350,7 @@ Gợi ý khi thiết kế (chưa làm trong code): màn hình chào/onboarding 1
 
 | # | Rủi ro / phát hiện từ code | Ảnh hưởng | Đề xuất |
 | --- | --- | --- | --- |
-| R-01 | 7 quán cách nhau ~50–100 m nhưng bán kính 40–50 m → **geofence chồng nhau** | Đọc nhầm quán bên cạnh hoặc chuyển qua lại | Đo thực địa, giảm bán kính từng quán; nhập `Priority` (hiện luôn 1) |
+| R-01 | Quán liền nhau cách tối thiểu ~55 m (theo toạ độ gần đúng); bán kính seed 25 m nên geofence không chồng, nhưng chỗ sát nhất chỉ hở ~5 m và GPS có thể lệch hơn thế. Bản đồ trong app vẫn vẽ vòng tối thiểu 80 m nên **nhìn** vẫn chồng. DB tạo trước đây giữ bán kính cũ cho đến khi chạy `tools/update-real-db` | Có thể đọc nhầm quán bên cạnh, hoặc không kích hoạt vì vùng nhỏ | Đo toạ độ và thử bán kính tại thực địa; sửa cách vẽ vòng trên bản đồ |
 | R-02 | iOS chỉ có quyền "Khi dùng app", không có background location | Khoá màn hình là ngừng thuyết minh | Quyết định có cần chạy nền trên iOS không |
 | R-03 | Bán kính trong Cài đặt chỉ dùng khi quán không có bán kính; API luôn trả bán kính | Khách chỉnh nhưng không thấy khác | Bỏ mục này hoặc cho nó ghi đè thật |
 | R-04 | Popup "Kết quả QR: Mạnh/Yếu" là **giá trị ngẫu nhiên** | Khách khó hiểu, trông như lỗi | Bỏ popup |
