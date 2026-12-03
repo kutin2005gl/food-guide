@@ -15,11 +15,11 @@ Mục lục: [1. Tổng quan](#1-tổng-quan-và-vấn-đề) · [2. Người d�
 
 **Giải pháp.** Một hệ thống thuyết minh âm thanh theo vị trí:
 
-- **App khách** (.NET MAUI, Android/iOS/Windows): bản đồ các quán (POI); khi khách đi vào bán kính (geofence) của một quán, app **tự đọc thuyết minh** bằng giọng đọc (TTS) của điện thoại, theo ngôn ngữ khách chọn. Khách cũng có thể quét QR ở quán, xem danh sách quán, xem tour.
+- **App khách** (.NET MAUI, Android/iOS/Windows): bản đồ các quán (POI); khi khách đi vào bán kính (geofence) của một quán, app **tự phát thuyết minh** theo ngôn ngữ khách chọn. App ưu tiên MP3 từ server và dùng giọng đọc (TTS) của thiết bị khi không tải hoặc không phát được MP3. Khách cũng có thể quét QR ở quán, xem danh sách quán, xem tour.
 - **WebAdmin** (Blazor Server): Admin và chủ quán (Staff) quản lý quán, nội dung thuyết minh (tự dịch sang 6 thứ tiếng), tour, mã QR, tài khoản, thống kê.
 - **Web API** (ASP.NET Core + SQLite): nguồn dữ liệu chung, có trang landing `/p/{id}` cho người quét QR bằng camera thường.
 
-**Dữ liệu mẫu** (tạo khi DB mới): 7 quán thật trên phố Vĩnh Khánh (toạ độ gần đúng), bán kính 25 m, thuyết minh sẵn 6 ngôn ngữ, 1 tour "Food Tour Vĩnh Khánh – Từ đầu phố đến cuối phố" (~1,5 km).
+**Dữ liệu mẫu** (tạo khi DB mới): 7 quán thật trên phố Vĩnh Khánh (toạ độ gần đúng), bán kính 25 m, thuyết minh sẵn 6 ngôn ngữ, 1 tour "Food Tour Vĩnh Khánh – Từ đầu phố đến cuối phố" (khoảng 740 m theo đường đi bộ).
 
 **Mục tiêu đo được** (dùng số liệu sẵn có trong trang Thống kê/Giám sát):
 
@@ -40,17 +40,15 @@ Role lấy theo code: tài khoản chỉ có `Admin` và `Staff`; khách không 
 
 **Trong phạm vi (đã có trong code):**
 
-- App: bản đồ, theo dõi GPS, tự thuyết minh khi vào geofence, danh sách/chi tiết quán, nghe lại, quét QR, deep link `foodguide://poi/{id}`, tour, 6 ngôn ngữ, cache POI khi mất mạng, analytics ẩn danh.
+- App: bản đồ, theo dõi GPS (có hỗ trợ chạy nền trên Android/iOS), tự thuyết minh khi vào geofence và nghe lại (MP3 từ server, TTS thiết bị dự phòng), danh sách/chi tiết quán, quét QR, deep link `foodguide://poi/{id}`, bản đồ lộ trình đi bộ của tour, 6 ngôn ngữ, cache POI khi mất mạng, analytics ẩn danh.
 - WebAdmin: đăng nhập, POI + ảnh, thuyết minh + tự dịch, nghe thử, tour, QR, ngôn ngữ, tài khoản, thống kê, giám sát.
 - API: JWT + phân quyền theo role và POI được gán, landing page QR, ảnh QR, TTS server qua Azure (tuỳ chọn), seed dữ liệu Vĩnh Khánh.
 
 **Ngoài phạm vi / chưa làm:**
 
 - Tài khoản khách, đăng nhập khách, đánh giá/bình luận, đặt món, thanh toán.
-- App phát **audio MP3 từ server** (`GET /api/Audio/...`): API đã có, **app chưa dùng**; app chỉ dùng TTS của thiết bị.
 - Landing page **không đọc thành tiếng** (chỉ hiện chữ).
 - Bản đồ offline: tile bản đồ và thư viện Leaflet tải từ internet; mất mạng thì bản đồ trống (danh sách POI vẫn có từ cache).
-- Theo dõi nền trên **iOS** (khoá màn hình): chưa cấu hình background location; Android có foreground service.
 - Cache tour offline: tour chỉ tải từ API.
 - Trường `Priority` của POI: API luôn trả `1`, chưa có chỗ nhập.
 - Deploy demo công khai, Docker.
@@ -81,26 +79,26 @@ Mỗi chức năng có user story và tiêu chí đạt kiểm được. Số li
 *Là khách, tôi muốn bật/tắt việc app theo dõi vị trí của mình.*
 
 - [ ] Bấm "Bắt đầu theo dõi": nếu chưa cấp quyền vị trí thì hiện "Bạn chưa cấp quyền vị trí" và không bắt đầu.
-- [ ] Khi đã bắt đầu: hiện tem **LIVE**; Android hiện thông báo foreground service.
-- [ ] Mỗi lần lấy vị trí: thử 2 lần (mỗi lần tối đa 6 s); không được thì dùng vị trí cũ nếu dưới 2 phút; 3 lần liên tiếp không có vị trí thì báo "Tín hiệu GPS chưa ổn định...".
+- [ ] Khi đã bắt đầu: hiện tem **LIVE**. Android theo dõi nền qua foreground service có thông báo. iOS bật cập nhật vị trí nền và xin quyền "Luôn luôn" nếu hiện có quyền "Khi dùng app"; app khai báo chế độ nền cho vị trí và audio (chưa kiểm trên iPhone thật).
+- [ ] Android/iOS lấy vị trí mới nhất từ dịch vụ theo dõi khi dịch vụ đang chạy. Khi dùng GPS trực tiếp, app thử 2 lần (mỗi lần tối đa 6 s) rồi dùng vị trí cũ nếu dưới 2 phút. Sau 3 lần liên tiếp không có vị trí, app báo "Tín hiệu GPS chưa ổn định...".
 - [ ] Thẻ "POI gần nhất" hiện tên quán + "Cách bạn khoảng X m", tem **GẦN NHẤT**; khi chưa có thì tem **ĐANG CHỜ**, nút xem chi tiết bị tắt.
-- [ ] Bấm "Dừng theo dõi": tắt LIVE, dừng audio, xoá hàng chờ, tắt foreground service, hiện "Đã dừng theo dõi".
+- [ ] Bấm "Dừng theo dõi": tắt LIVE, dừng audio, xoá hàng chờ, tắt dịch vụ theo dõi vị trí, hiện "Đã dừng theo dõi".
 
 #### F-04 Báo "đang đến gần"
 *Là khách, tôi muốn biết mình sắp tới một quán.*
 
-- [ ] Given khoảng cách lớn hơn bán kính nhưng không quá bán kính + 50 m, Then hiện "Bạn đang đến gần: {tên} ({m}m)".
+- [ ] Khi còn ngoài geofence nhưng đã vào vùng báo gần, app hiện "Bạn đang đến gần: {tên} ({m}m)". Vùng báo gần dùng `NearRadiusMeters` nếu lớn hơn 0, nếu không thì dùng bán kính geofence đang áp dụng + 50 m.
 - [ ] Cùng một quán không báo lại trong 20 s.
 
 #### F-05 Tự thuyết minh khi vào geofence
 *Là khách, tôi muốn app tự đọc giới thiệu khi tôi bước tới quán, không cần bấm gì.*
 
-- [ ] Given đang theo dõi, When khoảng cách tới quán ≤ `RadiusMeters` của quán, Then app chọn **một** quán: Priority cao hơn trước, rồi gần hơn (lệch ≤ 3 m coi như bằng, giữ quán đang chọn).
+- [ ] Given đang theo dõi, When khoảng cách tới quán ≤ bán kính đang áp dụng (F-12), Then app chọn **một** quán: Priority cao hơn trước, rồi gần hơn (lệch ≤ 3 m coi như bằng, giữ quán đang chọn).
 - [ ] Khi đang ở quán A mà quán B trở nên tốt hơn, app chỉ đổi sang B nếu B dẫn đầu liên tục ≥ 2 s (chống nhảy do GPS rung).
 - [ ] Chỉ phát khi **vừa bước vào** vùng và đã qua **30 s** từ lần phát trước của quán đó; đứng yên trong vùng không phát lặp.
-- [ ] Text đọc: ngôn ngữ đang chọn → nếu không có thì tiếng Việt → bản dịch bất kỳ → `Description`. Nếu không có text: hiện "⚠ Không có nội dung thuyết minh cho: {tên}".
+- [ ] Text dự phòng cho TTS: ngôn ngữ đang chọn → tiếng Việt → bản dịch bất kỳ → `Description`. Nếu thiếu cả MP3 lẫn text thì không có bài để phát.
 - [ ] Nhãn geofence: "Đã vào vùng geofence: {tên} ({m}m)" (xanh) hoặc "Chưa vào vùng geofence" (cam).
-- [ ] Gửi analytics `enter_poi` và `listen` cho quán đó.
+- [ ] Gửi analytics `enter_poi` khi kích hoạt thuyết minh và `listen` với số giây thực nghe nếu đã phát ít nhất 1 s.
 
 #### F-06 Hàng chờ audio và TTS
 *Là khách, tôi muốn nghe từng bài một, không bị đọc chồng hoặc đọc lặp.*
@@ -108,8 +106,9 @@ Mỗi chức năng có user story và tiêu chí đạt kiểm được. Số li
 - [ ] Chỉ phát một bài tại một thời điểm, theo thứ tự.
 - [ ] Bỏ qua nếu cùng quán + ngôn ngữ đang phát, vừa xếp hàng dưới 10 s, hoặc vừa phát xong dưới 20 s.
 - [ ] Bỏ job đã chờ quá 15 s hoặc không còn là quán hiện tại.
+- [ ] App tải MP3 qua `GET /api/Audio/{poiId}/{lang}` (timeout 5 s). Nếu không tải hoặc không phát được MP3, app đọc nội dung bằng TTS của thiết bị khi có text.
 - [ ] Android: xin audio focus trước khi phát; mất focus (vd có cuộc gọi) thì dừng bài đang phát.
-- [ ] Khi TTS thật sự bắt đầu: hiện thẻ **ĐANG THUYẾT MINH** + tên quán + nút **Dừng** (cao ≥ 48 dp). Bấm Dừng hoặc rời trang thì ngừng đọc và ẩn thẻ.
+- [ ] Khi audio bắt đầu: hiện thẻ **ĐANG THUYẾT MINH** + tên quán + nút **Dừng** (cao ≥ 48 dp). Khi phát MP3, thẻ hiện thêm tiến độ và thời lượng. Bấm Dừng hoặc rời trang thì dừng phát và ẩn thẻ.
 - [ ] Nếu TTS "xong" quá nhanh so với độ dài text (thiết bị không có giọng), không đánh dấu đã phát để lần sau thử lại.
 
 #### F-07 Danh sách POI (tab POI)
@@ -121,17 +120,17 @@ Mỗi chức năng có user story và tiêu chí đạt kiểm được. Số li
 *Là khách, tôi muốn đọc và nghe lại giới thiệu của một quán bất kỳ.*
 
 - [ ] Hiện tên, ảnh (nếu có), mô tả theo ngôn ngữ, ngôn ngữ đang dùng, khoảng cách ("chưa xác định" nếu không biết).
-- [ ] Mở trang **không tự phát**; trạng thái "Sẵn sàng phát audio".
-- [ ] "Nghe lại": đọc bằng TTS, trạng thái "Đang phát audio..." → "Đã phát xong"; "Dừng" → "Đã dừng audio"; không có giọng → "Lỗi audio: thiết bị chưa có giọng đọc (TTS)".
-- [ ] Nghe ≥ 1 s thì gửi analytics `poi_listen` kèm số giây thực nghe.
+- [ ] Mở trang **không tự phát**; trạng thái "SẴN SÀNG".
+- [ ] "Nghe lại" ưu tiên MP3 từ server theo ngôn ngữ chọn trên trang chi tiết, dùng TTS thiết bị khi tải hoặc phát MP3 lỗi. Trạng thái chuyển từ "ĐANG TẢI…" sang "ĐANG PHÁT", rồi "ĐÃ PHÁT XONG", "ĐÃ DỪNG", "CHƯA CÓ BÀI ĐỌC" hoặc "LỖI ÂM THANH" tuỳ kết quả.
+- [ ] Nghe ≥ 1 s thì gửi analytics `listen` kèm số giây thực nghe.
 
 #### F-09 Quét QR trong app
 *Là khách, tôi muốn quét mã ở quán để mở đúng quán đó.*
 
 - [ ] Bấm "Quét QR": xin quyền camera; từ chối thì báo "Bạn chưa cấp quyền camera".
-- [ ] Nhận các dạng: `5`, `POI:5`, URL có đường dẫn `/p/5` hoặc `/poi/5` (QR landing do hệ thống tạo đều đọc được).
-- [ ] Mã khác: "QR không hợp lệ: {nội dung}". Không lấy được quán từ API: "Không đọc được dữ liệu POI từ API."
-- [ ] Hợp lệ: hiện popup "Kết quả QR" (xem rủi ro R-04), ghi `qr_scan`, chuyển sang tab POI và mở chi tiết quán.
+- [ ] Nhận các dạng: `5`, `POI:5`, đường dẫn hoặc URL có đường dẫn `/p/5` hoặc `/poi/5`, và `foodguide://poi/5`.
+- [ ] Mã sai báo "Mã QR không hợp lệ". Không tải được quán thì báo lỗi và cho quét lại.
+- [ ] Khi tải được quán, app ghi `qr_scan`, đóng màn hình quét, chuyển sang tab POI và mở thẳng chi tiết quán.
 
 #### F-10 Deep link `foodguide://poi/{id}`
 - [ ] Android và iOS đăng ký scheme `foodguide`. Mở link khi app đang tắt hoặc đang chạy đều mở chi tiết đúng quán.
@@ -141,18 +140,19 @@ Mỗi chức năng có user story và tiêu chí đạt kiểm được. Số li
 *Là khách, tôi muốn đi theo một lộ trình gợi ý.*
 
 - [ ] Tab Tour liệt kê tour đang hoạt động; không có tour thì hiện dòng "không có dữ liệu"; lỗi mạng thì hiện hộp thoại lỗi.
-- [ ] Chi tiết tour: tên, mô tả, các điểm theo thứ tự 1..n.
-- [ ] Chạm một điểm: mở chi tiết quán (cần mạng).
-- [ ] Chưa làm: chỉ đường giữa các điểm, đánh dấu điểm đã đi.
+- [ ] Chi tiết tour hiện tên, mô tả, các điểm theo thứ tự, bản đồ lộ trình đi bộ, tổng quãng đường, thời gian dự kiến và độ dài từng chặng khi có dữ liệu.
+- [ ] App lấy đường đi bộ giữa các điểm từ OSRM. Nếu dịch vụ lỗi hoặc quá 5 s, app nối thẳng các điểm có toạ độ, ghi "LỘ TRÌNH ƯỚC LƯỢNG" và cho thử lại.
+- [ ] Chạm một điểm trong danh sách để đưa bản đồ tới điểm đó. Nút "Chi tiết" mở trang quán.
+- [ ] Chưa làm: đánh dấu điểm đã đi.
 
 #### F-12 Cài đặt: ngôn ngữ và bán kính
 - [ ] Chọn 1 trong 6 ngôn ngữ: Tiếng Việt, English, 中文, 한국어, 日本語, Français; bấm "Lưu cài đặt" thì chữ trên app, tab và nội dung thuyết minh đổi theo.
-- [ ] Bán kính: nhập hoặc kéo, chỉ lưu khi 5–100 m; sai thì báo "Nên nhập bán kính từ 5 đến 100 mét". Lưu ý: giá trị này **chỉ dùng cho quán không có bán kính**; quán có `RadiusMeters` thì dùng của quán (xem R-03).
-- [ ] Sau khi lưu hiện "Đã lưu: ngôn ngữ = .., bán kính = ..m".
+- [ ] **Theo từng quán** (mặc định) dùng `RadiusMeters` hợp lệ của quán hoặc 30 m nếu giá trị thiếu hoặc không hợp lệ. **Tuỳ chỉnh** cho nhập hoặc kéo từ 10 đến 200 m và áp dụng bán kính đó cho mọi quán.
+- [ ] Bán kính đã lưu dùng để phát hiện vào geofence và vẽ vòng trên bản đồ. App báo nếu giá trị tuỳ chỉnh nằm ngoài khoảng cho phép, hoặc xác nhận chế độ bán kính sau khi lưu.
 
 #### F-13 Analytics ẩn danh
 - [ ] Mỗi máy có một `guest_session_id` (GUID) lưu trong Preferences, gửi qua header `X-Guest-Session-Id`; không gửi tên, email, số điện thoại.
-- [ ] Sự kiện: `app_open`, `location` (mỗi 15 s khi theo dõi; server bỏ nếu dưới 30 s), `enter_poi`, `listen`/`poi_listen`, `qr_scan`.
+- [ ] Sự kiện: `app_open`, `location` (mỗi 15 s khi theo dõi; server bỏ nếu dưới 30 s), `enter_poi`, `listen`, `qr_scan`.
 - [ ] Gửi lỗi thì bỏ qua, không làm gián đoạn khách.
 
 ### 4.2. WebAdmin
@@ -262,23 +262,23 @@ Sơ đồ chi tiết: [activity geofence](diagrams.md#3-activity-geofence--tự-
 
 1. Mở app → Trang chủ: bản đồ + thẻ "POI gần nhất" (ĐANG CHỜ). App tải POI (hoặc cache).
 2. Bấm "Bắt đầu theo dõi" → cấp quyền vị trí → tem LIVE, thẻ POI gần nhất cập nhật khoảng cách.
-3. Tới gần quán (≤ bán kính + 50 m): "Bạn đang đến gần: ...".
-4. Bước vào bán kính: thẻ **ĐANG THUYẾT MINH** + tên quán, điện thoại đọc thuyết minh.
+3. Tới vùng báo gần của quán (F-04): "Bạn đang đến gần: ...".
+4. Bước vào bán kính đang áp dụng: app phát MP3 hoặc dùng TTS dự phòng, hiện thẻ **ĐANG THUYẾT MINH** + tên quán.
 5. Muốn ngắt: bấm "Dừng" trên thẻ. Đi tiếp sang quán khác: lặp lại bước 3–4.
 6. Xong: bấm "Dừng theo dõi".
 
 **Flow 2: quét QR ở quán**
 
-- Trong app: Trang chủ → "Quét QR" → quét mã ở quán → popup kết quả → chi tiết quán → "Nghe lại".
+- Trong app: Trang chủ → "Quét QR" → quét mã ở quán → mở thẳng chi tiết quán → "Nghe lại".
 - Camera thường: quét → mở landing `/p/{id}` trên trình duyệt → đọc chữ, đổi ngôn ngữ → "Mở trong ứng dụng" → app mở chi tiết quán.
 
 **Flow 3: đi theo tour**
 
-Tab Tour → chọn tour → xem danh sách điểm theo thứ tự → chạm một điểm → chi tiết quán → "Nghe lại". (Tự thuyết minh vẫn chạy ở Trang chủ nếu đang theo dõi.)
+Tab Tour → chọn tour → xem bản đồ lộ trình và danh sách điểm theo thứ tự → bấm "Chi tiết" ở một điểm dừng → "Nghe lại".
 
 **Flow 4: đổi ngôn ngữ**
 
-Tab Cài đặt → chọn ngôn ngữ → "Lưu cài đặt" → tên tab và chữ trên app đổi; lần thuyết minh kế tiếp đọc bằng ngôn ngữ mới (cần máy có giọng đọc cho ngôn ngữ đó).
+Tab Cài đặt → chọn ngôn ngữ → "Lưu cài đặt" → tên tab và chữ trên app đổi; lần thuyết minh tự động kế tiếp ưu tiên MP3 bằng ngôn ngữ mới. Khi dùng TTS dự phòng, giọng đọc phụ thuộc các giọng có trên máy.
 
 **Flow 5: chủ quán cập nhật nội dung (WebAdmin)**
 
@@ -295,7 +295,7 @@ Tab Cài đặt → chọn ngôn ngữ → "Lưu cài đặt" → tên tab và c
 | Riêng tư | Khách ẩn danh (GUID); heatmap làm tròn toạ độ | Đã có. Chưa có màn hình xin đồng ý/thông báo quyền riêng tư |
 | Trợ năng | WCAG AA: tương phản chữ ≥ 4.5:1, vùng chạm ≥ 44 px (nút Dừng ≥ 48 dp), không chỉ dùng màu để báo trạng thái | Theo `DESIGN.md`; cần kiểm lại khi thiết kế Figma |
 | Đa ngôn ngữ | App: 6 ngôn ngữ (UI + nội dung). WebAdmin: tiếng Việt. Landing: 6 ngôn ngữ | Đã có. Một số thông báo lỗi trong app (QR, quyền vị trí) chỉ có tiếng Việt |
-| Nền tảng | Android (chính), iOS (IPA không ký qua GitHub Actions), Windows | iOS chưa theo dõi nền khi khoá màn hình |
+| Nền tảng | Android (chính), iOS (IPA không ký qua GitHub Actions), Windows | Có hỗ trợ theo dõi nền trên Android/iOS. Cần kiểm GPS và thuyết minh khi khoá màn hình trên iPhone thật |
 
 ## 7. Checklist test thực địa Vĩnh Khánh
 
@@ -318,12 +318,13 @@ Thiết bị: iPhone + 4G, API chạy trên laptop, mở ra ngoài bằng ngrok.
 - [ ] Đứng yên trong vùng 1 phút: **không** đọc lặp liên tục.
 - [ ] Bấm "Dừng" khi đang đọc: tắt tiếng ngay, thẻ ĐANG THUYẾT MINH biến mất.
 - [ ] Đổi sang English trong Cài đặt → quay lại quán: đọc tiếng Anh.
-- [ ] Khoá màn hình 30 s khi đang theo dõi: ghi lại có còn đọc không (dự kiến **không** trên iOS).
-- [ ] Có tiếng ồn/nhạc: âm lượng TTS có nghe rõ không.
+- [ ] Khi đang theo dõi, cấp quyền vị trí "Luôn luôn" nếu iPhone hỏi. Khoá màn hình khi đang phát để kiểm tra audio có tiếp tục không. Sau đó đi vào geofence của quán kế tiếp khi màn hình còn khoá để kiểm tra có tự phát không.
+- [ ] Thử với MP3 có sẵn từ server và khi MP3 không tải được để kiểm tra TTS dự phòng. Ghi lại âm lượng có đủ nghe ngoài phố không.
+- [ ] Trong Cài đặt, lưu một bán kính tuỳ chỉnh khác 25 m, kiểm tra vòng trên bản đồ và khoảng cách kích hoạt, rồi chuyển lại "Theo từng quán".
 - [ ] Quét QR in sẵn bằng **app**: mở đúng quán, "Nghe lại" đọc được.
 - [ ] Quét QR bằng **camera iPhone**: mở landing qua ngrok; đổi ngôn ngữ; "Mở trong ứng dụng" mở app đúng quán.
 - [ ] Bật chế độ máy bay → mở lại app: vẫn có danh sách POI "(cache)", bản đồ ra sao (ghi lại).
-- [ ] Tab Tour: thấy tour Vĩnh Khánh, 7 điểm đúng thứ tự.
+- [ ] Tab Tour: thấy tour Vĩnh Khánh với 7 điểm đúng thứ tự, lộ trình đi bộ khoảng 740 m khi định tuyến thành công và quãng đường từng chặng. Nếu dịch vụ định tuyến lỗi, kiểm tra nhãn ước lượng và nút "Thử lại".
 - [ ] Sau buổi test: WebAdmin → Thống kê/Giám sát thấy lượt mở app, quét QR, lượt nghe, heatmap đúng khu phố.
 - [ ] Ghi lại: pin tụt bao nhiêu % sau ~30 phút theo dõi.
 
@@ -336,11 +337,11 @@ Theo `DESIGN.md`: giao diện sáng ấm (không dark mode), viền 2 px đậm,
 | S1 | **Trang chủ / Bản đồ** | Bản đồ ≥ 55% chiều cao; chú thích (Bạn, Gần nhất); dòng trạng thái; tem LIVE; thẻ POI gần nhất (tên, khoảng cách, tem GẦN NHẤT/ĐANG CHỜ, nhãn geofence, nút "Xem POI gần nhất"); nút "Bắt đầu theo dõi", "Dừng theo dõi", "Quét QR" | Đang tải POI · tải từ cache (offline) · lỗi tải · chưa theo dõi · đang theo dõi (LIVE) · GPS chưa ổn định · đang đến gần · trong geofence · **đang thuyết minh** (thẻ ĐANG THUYẾT MINH + nút Dừng lớn) · quán không có nội dung · bản đồ không tải được |
 | S2 | **Hỏi quyền** (vị trí, camera) | Giải thích ngắn vì sao cần; nút cho phép | Chưa hỏi · bị từ chối (hướng dẫn mở Cài đặt) — hiện chỉ có hộp thoại "Lỗi" |
 | S3 | **Danh sách POI** | Tiêu đề, phụ đề; thẻ quán: ảnh, tên, mô tả 2–3 dòng, khoảng cách, nhãn ngôn ngữ | Loading · rỗng · lỗi/offline (cache) · không có ảnh · không rõ khoảng cách |
-| S4 | **Chi tiết POI** | Ảnh lớn, tên, ngôn ngữ, khoảng cách, mục "Mô tả", mục "Audio thuyết minh" (trạng thái + "Nghe lại" + "Dừng") | Sẵn sàng · đang phát · đã phát xong · đã dừng · lỗi audio (không có giọng) · không có ảnh · không có mô tả |
-| S5 | **Quét QR** (modal) | Khung camera, hướng dẫn, nút Đóng | Đang quét · QR không hợp lệ · không tải được quán · thành công (thay popup "Kết quả QR" hiện tại) |
+| S4 | **Chi tiết POI** | Ảnh lớn, tên, ngôn ngữ, khoảng cách, mục "Mô tả", mục "Audio thuyết minh" (trạng thái + "Nghe lại" + "Dừng") | Sẵn sàng · đang tải · đang phát · đã phát xong · đã dừng · chưa có bài đọc · lỗi âm thanh · không có ảnh · không có mô tả |
+| S5 | **Quét QR** (modal) | Khung camera, hướng dẫn, nút Đèn pin, nút Đóng | Đang quét · QR không hợp lệ · không tải được quán · thành công (mở chi tiết quán) |
 | S6 | **Danh sách tour** | Thẻ tour: tên, mô tả, số điểm | Loading · rỗng · lỗi mạng |
-| S7 | **Chi tiết tour** | Tên, mô tả, danh sách điểm đánh số 1..n | Bình thường · không tải được quán · (chưa làm: bản đồ lộ trình, điểm đã đi) |
-| S8 | **Cài đặt** | Thẻ chọn ngôn ngữ (6 lựa chọn, có cờ/tên bản địa), ô + thanh trượt bán kính 5–100 m, gợi ý, nút "Lưu cài đặt", dòng trạng thái | Chưa đổi · đã lưu · số không hợp lệ · ngoài 5–100 m |
+| S7 | **Chi tiết tour** | Tên, mô tả, bản đồ lộ trình đi bộ, tổng quãng đường và thời gian, danh sách điểm đánh số kèm độ dài từng chặng | Đã tải · lộ trình ước lượng (có nút "Thử lại") · thiếu vị trí điểm dừng · tour chưa có điểm dừng |
+| S8 | **Cài đặt** | Thẻ chọn ngôn ngữ (6 lựa chọn, có cờ/tên bản địa), chế độ "Theo từng quán" hoặc "Tuỳ chỉnh", ô + thanh trượt 10–200 m, nút "Lưu cài đặt", dòng trạng thái | Theo từng quán · tuỳ chỉnh · đã lưu · số không hợp lệ hoặc ngoài 10–200 m |
 | S9 | **Thông báo Android** (foreground service) | Biểu tượng, tiêu đề "đang theo dõi vị trí" | Đang theo dõi |
 | S10 | **Landing page web** `/p/{id}` (không phải app, nhưng cùng bộ nhận diện) | Thương hiệu, chọn ngôn ngữ, tên quán, ảnh, nội dung, toạ độ/bán kính, nút "Mở trong ứng dụng", "Tải ứng dụng" | Bình thường · không có ảnh · không có nội dung · 404 |
 
@@ -351,20 +352,13 @@ Gợi ý khi thiết kế (chưa làm trong code): màn hình chào/onboarding 1
 | # | Rủi ro / phát hiện từ code | Ảnh hưởng | Đề xuất |
 | --- | --- | --- | --- |
 | R-01 | Quán liền nhau cách tối thiểu ~55 m (theo toạ độ gần đúng); bán kính seed 25 m nên geofence không chồng, nhưng chỗ sát nhất chỉ hở ~5 m và GPS có thể lệch hơn thế. Bản đồ trong app vẫn vẽ vòng tối thiểu 80 m nên **nhìn** vẫn chồng. DB tạo trước đây giữ bán kính cũ cho đến khi chạy `tools/update-real-db` | Có thể đọc nhầm quán bên cạnh, hoặc không kích hoạt vì vùng nhỏ | Đo toạ độ và thử bán kính tại thực địa; sửa cách vẽ vòng trên bản đồ |
-| R-02 | iOS chỉ có quyền "Khi dùng app", không có background location | Khoá màn hình là ngừng thuyết minh | Quyết định có cần chạy nền trên iOS không |
-| R-03 | Bán kính trong Cài đặt chỉ dùng khi quán không có bán kính; API luôn trả bán kính | Khách chỉnh nhưng không thấy khác | Bỏ mục này hoặc cho nó ghi đè thật |
-| R-04 | Popup "Kết quả QR: Mạnh/Yếu" là **giá trị ngẫu nhiên** | Khách khó hiểu, trông như lỗi | Bỏ popup |
-| R-05 | Sự kiện `listen` khi tự thuyết minh luôn ghi 10 s, gửi **trước** khi phát | Thời gian nghe trung bình không đúng | Ghi thời gian thật sau khi phát |
+| R-02 | iOS đã cấu hình vị trí và audio nền, chưa kiểm trên iPhone thật | Chưa xác nhận GPS và thuyết minh khi khoá màn hình | Kiểm tra theo checklist thực địa |
 | R-06 | `app_open` ghi 2 lần (bảng Usage + Analytics) và mỗi lần quay lại Trang chủ; Giám sát cộng cả hai bảng | Số lần mở app bị phóng đại | Chỉ ghi một nơi, một lần mỗi phiên |
 | R-07 | Bản đồ cần internet (Leaflet CDN + tile OSM) | Mất 4G là bản đồ trống | Chấp nhận, hoặc đóng gói Leaflet trong app |
-| R-08 | Phụ thuộc giọng TTS có sẵn trên máy | Máy không có giọng zh/ko/ja thì im lặng hoặc đọc sai giọng | Dùng audio server (F-43) làm dự phòng |
+| R-08 | Khi MP3 không tải hoặc phát được, app dùng giọng TTS có sẵn trên máy | Nếu thiếu giọng đúng ngôn ngữ, app có thể dùng giọng khác hoặc báo lỗi âm thanh | Kiểm tra MP3 từ server (F-43) và giọng TTS dự phòng ở các ngôn ngữ cần thử |
 | R-09 | Tự dịch bằng Google Translate không chính thức (GTranslate) | Dịch sai tên món, có thể bị chặn | Cho sửa tay từng bản dịch (đã có) và rà lại 6 ngôn ngữ |
 | R-10 | Trang Tổng quan WebAdmin chỉ có lối tắt, chưa có số liệu | Ít giá trị | Thêm vài chỉ số chính |
 
 **Câu hỏi mở cho owner**
 
-1. Có cần app **chạy nền trên iPhone** (khoá màn hình vẫn đọc) không? Việc này đổi quyền vị trí sang "Luôn luôn".
-2. Bỏ popup "Kết quả QR: Mạnh/Yếu" được không?
-3. Mục "Bán kính geofence" trong Cài đặt: bỏ đi, hay cho nó thật sự thay bán kính của quán?
-4. Có muốn app phát **audio MP3 từ server** (giọng Azure, đồng đều mọi máy) thay vì TTS của máy? Cần key Azure.
-5. Tour có cần **bản đồ lộ trình** và đánh dấu điểm đã đi trong lần thiết kế Figma này không?
+- Tour có cần đánh dấu điểm đã đi trong lần thiết kế Figma này không?
