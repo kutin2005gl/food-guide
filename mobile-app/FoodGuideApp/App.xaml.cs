@@ -10,13 +10,11 @@ public partial class App : Application
     private readonly AppShell _shell;
     private readonly UsageTrackingService _usageTrackingService = new();
 
-    // Công dụng: nhận MainPage từ Dependency Injection
-    // để MainPage có thể dùng các service đã đăng ký trong MauiProgram.
-    public App(AppShell shell)
+    public App(IServiceProvider services)
     {
         InitializeComponent();
-        _shell = shell;
-        MainPage = shell;
+        _shell = services.GetRequiredService<AppShell>();
+        MainPage = _shell;
         _ = _usageTrackingService.TrackAppOpenAsync();
         _ = HandleInitialUriAsync();
     }
