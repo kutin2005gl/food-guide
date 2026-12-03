@@ -4,7 +4,8 @@
              xmlns:models="clr-namespace:FoodGuideApp.Models"
              x:Class="FoodGuideApp.TourDetailPage"
              Shell.NavBarIsVisible="False" BackgroundColor="{StaticResource Bg}">
-    <Grid RowDefinitions="Auto,*" Padding="16,8,16,0" RowSpacing="12">
+    <!-- Bản đồ cố định ở trên (không nằm trong CollectionView để kéo bản đồ không cuộn trang). -->
+    <Grid RowDefinitions="Auto,Auto,*" Padding="16,8,16,0" RowSpacing="12">
         <Grid ColumnDefinitions="44,*" ColumnSpacing="12">
             <Button Text="‹" FontSize="28" Padding="0" Style="{StaticResource SecondaryButton}"
                     Clicked="OnBackClicked" SemanticProperties.Description="Quay lại" />
@@ -12,33 +13,32 @@
                    LineBreakMode="TailTruncation" MaxLines="2" VerticalOptions="Center" FontSize="18" />
         </Grid>
 
-        <CollectionView x:Name="poiCollectionView" Grid.Row="1"
+        <Border x:Name="tourMapCard" Grid.Row="1" Style="{StaticResource CardBorder}" Margin="0,0,3,0"
+                BackgroundColor="{StaticResource MapSurface}">
+            <Grid HeightRequest="246">
+                <WebView x:Name="tourMap" Navigated="OnTourMapNavigated" />
+                <Border x:Name="estimateStamp" IsVisible="False" Margin="10" Style="{StaticResource StampBorder}"
+                        BackgroundColor="{StaticResource Surface}"
+                        HorizontalOptions="Start" VerticalOptions="Start">
+                    <Label x:Name="estimateLabel" Style="{StaticResource StampLabel}" />
+                </Border>
+                <Button Text="◎" FontSize="22" Margin="10" Padding="0"
+                        HorizontalOptions="End" VerticalOptions="Start"
+                        Style="{StaticResource SecondaryButton}" Clicked="OnResetMapClicked"
+                        SemanticProperties.Description="Hiện tất cả điểm dừng" />
+            </Grid>
+        </Border>
+
+        <CollectionView x:Name="poiCollectionView" Grid.Row="2"
                         SelectionMode="Single" SelectionChanged="OnPoiSelected">
             <CollectionView.ItemsLayout>
                 <LinearItemsLayout Orientation="Vertical" ItemSpacing="9" />
             </CollectionView.ItemsLayout>
             <CollectionView.Header>
                 <VerticalStackLayout Spacing="12" Padding="0,0,3,12">
-                    <Border x:Name="tourMapCard" Style="{StaticResource CardBorder}" IsVisible="False"
-                            BackgroundColor="{StaticResource MapSurface}">
-                        <Grid HeightRequest="246">
-                            <WebView x:Name="tourMap" SemanticProperties.Description="Bản đồ các điểm dừng" />
-                            <Border Margin="10" Style="{StaticResource StampBorder}"
-                                    BackgroundColor="{StaticResource Surface}"
-                                    HorizontalOptions="Start" VerticalOptions="Start">
-                                <Label x:Name="estimateLabel" Text="LỘ TRÌNH ƯỚC LƯỢNG"
-                                       Style="{StaticResource StampLabel}" />
-                            </Border>
-                            <Button Text="◎" FontSize="22" Margin="10" Padding="0"
-                                    HorizontalOptions="End" VerticalOptions="Start"
-                                    Style="{StaticResource SecondaryButton}" Clicked="OnResetMapClicked"
-                                    SemanticProperties.Description="Hiện tất cả điểm dừng" />
-                        </Grid>
-                    </Border>
-
                     <Border Style="{StaticResource CardBorder}" Padding="14">
                         <VerticalStackLayout Spacing="5">
-                            <Label x:Name="summaryLabel" Style="{StaticResource MonoLabel}"
+                            <Label x:Name="summaryLabel" IsVisible="False" Style="{StaticResource MonoLabel}"
                                    FontSize="17" FontAttributes="Bold" />
                             <Label x:Name="tourDescriptionLabel" Style="{StaticResource SupportingText}" />
                             <Border x:Name="stopCountStamp" Style="{StaticResource StampBorder}"
@@ -48,23 +48,18 @@
                             </Border>
                         </VerticalStackLayout>
                     </Border>
-                    <ActivityIndicator x:Name="routeLoading" IsVisible="False"
-                                       SemanticProperties.Description="Đang tải vị trí các điểm dừng" />
                     <Border x:Name="routeErrorCard" IsVisible="False" Style="{StaticResource CardBorder}"
                             Stroke="{StaticResource Accent}" BackgroundColor="{StaticResource ErrorSurface}" Padding="14">
                         <VerticalStackLayout Spacing="9">
-                            <Label x:Name="routeErrorTitle" Text="Không tải được lộ trình"
-                                   Style="{StaticResource SectionHeading}" FontSize="17" />
+                            <Label x:Name="routeErrorTitle" Style="{StaticResource SectionHeading}" FontSize="17" />
                             <Label x:Name="routeErrorLabel" Style="{StaticResource SupportingText}" />
-                            <Button x:Name="retryRouteButton" Text="Thử lại" Style="{StaticResource DangerButton}"
+                            <Button x:Name="retryRouteButton" Style="{StaticResource DangerButton}"
                                     Clicked="OnRetryRouteClicked" />
                         </VerticalStackLayout>
                     </Border>
 
-                    <Label x:Name="poiSectionTitleLabel" Text="Danh sách điểm dừng"
-                           Style="{StaticResource SectionHeading}" FontSize="18" />
-                    <Label x:Name="emptyStopsLabel" IsVisible="False" Style="{StaticResource SupportingText}"
-                           Text="Tour chưa có điểm dừng." />
+                    <Label x:Name="poiSectionTitleLabel" Style="{StaticResource SectionHeading}" FontSize="18" />
+                    <Label x:Name="emptyStopsLabel" IsVisible="False" Style="{StaticResource SupportingText}" />
                 </VerticalStackLayout>
             </CollectionView.Header>
             <CollectionView.ItemTemplate>

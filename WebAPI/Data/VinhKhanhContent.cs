@@ -9,7 +9,7 @@ internal static class VinhKhanhContent
     // Narration order is vi, en, zh, ja, ko, fr.
     internal static readonly Stop[] Stops =
     [
-        new("Quán Ốc Vũ", "37 Vĩnh Khánh, Phường 8, Quận 4, TP.HCM", 10.7615, 106.7022, 40,
+        new("Quán Ốc Vũ", "37 Vĩnh Khánh, Phường 8, Quận 4, TP.HCM", 10.7615, 106.7022, 25,
             "Quán Ốc Vũ nằm gần đầu tuyến phố Vĩnh Khánh với mức giá bình dân, phục vụ nhanh nhẹn. Quán thu hút đông đảo học sinh, sinh viên và người dân địa phương vào mỗi buổi chiều tối.",
             [
                 "Nếu bạn bắt đầu khám phá phố ẩm thực từ đoạn đầu đường, Quán Ốc Vũ tại số 37 Vĩnh Khánh là lựa chọn rất đáng thử. Quán mang đậm phong cách ăn vặt đường phố Sài Gòn với mức giá bình dân và phục vụ nhanh chóng. Từ khoảng ba giờ chiều, bếp lửa tại đây đã bắt đầu đỏ rực để phục vụ thực khách những đĩa ốc xào, hải sản nướng thơm phức. Đây là điểm khởi đầu nhẹ nhàng trước khi bạn đi sâu vào khu phố ẩm thực sầm uất.",
@@ -19,7 +19,7 @@ internal static class VinhKhanhContent
                 "먹자골목 입구에서부터 둘러볼 계획이라면 빈카인 거리 37번지의 꽌옥부에서 시작해 보세요. 부담 없는 가격에 음식도 빨리 나와 사이공 길거리 간식의 정취를 가볍게 느끼기 좋은 곳입니다. 오후 세 시쯤이면 주방에 불이 켜지고 손님에게 내어 줄 바다달팽이 볶음과 해산물 구이의 고소한 냄새가 거리로 퍼집니다. 막 나온 볶음이나 구이 한 접시를 일행과 뜨거울 때 나눠 보세요. 입구 쪽에서 이렇게 간단히 맛을 본 뒤에는 가게와 사람들로 한층 더 북적이는 먹자골목 안쪽으로 천천히 걸어가면 됩니다.",
                 "Si vous commencez la balade à l’entrée de la rue gourmande, arrêtez-vous chez Quán Ốc Vũ, au numéro 37. On y retrouve l’esprit de la cuisine de rue saïgonnaise, avec des prix abordables et un service rapide. Vers trois heures de l’après-midi, les fourneaux s’allument et les premières assiettes d’escargots sautés et de fruits de mer grillés sortent de la cuisine. Partagez une assiette bien chaude avant de poursuivre vers la partie la plus animée de la rue.",
             ]),
-        new("Chilli - Lẩu Nướng Tự Chọn", "232 Vĩnh Khánh, Phường 10, Quận 4, TP.HCM", 10.7606, 106.7036, 50,
+        new("Chilli - Lẩu Nướng Tự Chọn", "232 Vĩnh Khánh, Phường 10, Quận 4, TP.HCM", 10.7606, 106.7036, 25,
             "Chilli nổi bật với mô hình lẩu nướng tự chọn có mức giá hợp lý, phù hợp với giới trẻ và sinh viên. Thực đơn tại đây đa dạng từ thịt nướng tẩm ướp đậm đà đến các món hải sản sốt Thái bắt vị.",
             [
                 "Rời các quán ốc truyền thống, mời bạn đổi vị tại Chilli - Lẩu Nướng Tự Chọn ở số 232 Vĩnh Khánh. Quán rất được lòng các bạn trẻ nhờ hình thức tự chọn đồ nướng phong phú và mức giá dễ chịu. Bạn có thể tự tay lựa chọn các xiên thịt tẩm ướp đậm đà, set hàu nướng béo ngậy hay các món hải sản sốt Thái chua cay hấp dẫn. Không gian trẻ trung, rộn ràng tiếng xèo xèo trên bếp than khiến bữa tối của bạn thêm phần thú vị.",
@@ -29,7 +29,7 @@ internal static class VinhKhanhContent
                 "전통적인 바다달팽이 요리 사이에 색다른 맛을 즐기고 싶다면 빈카인 거리 232번지의 칠리에 들러 보세요. 구이와 전골 재료를 취향대로 고를 수 있고 가격도 부담이 적어 젊은 손님들에게 인기가 많습니다. 양념이 잘 밴 고기 꼬치를 직접 고르고 통통한 굴 구이 한 접시를 곁들여 보세요. 새콤하고 매콤한 맛이 당긴다면 태국식 소스를 버무린 해산물도 좋습니다. 활기찬 가게에서 숯불 위로 음식이 지글지글 익는 소리를 들으며 일행과 함께 고른 재료를 하나씩 구워 먹는 재미가 있습니다.",
                 "Après les échoppes d’escargots, changez de saveurs chez Chilli, au 232 de la rue Vĩnh Khánh. On y choisit ses grillades et ses ingrédients pour le pot-au-feu. Le choix et les prix abordables attirent une clientèle jeune. Composez votre repas avec des brochettes de viande marinée, des huîtres grillées ou des fruits de mer nappés d’une sauce thaïe acidulée et relevée. Autour des tables animées, on entend les grillades grésiller sur les braises.",
             ]),
-        new("Ốc Đào II", "232/123 Vĩnh Khánh, Phường 10, Quận 4, TP.HCM", 10.7602, 106.7041, 40,
+        new("Ốc Đào II", "232/123 Vĩnh Khánh, Phường 10, Quận 4, TP.HCM", 10.7602, 106.7041, 25,
             "Ốc Đào II là chi nhánh của thương hiệu Ốc Đào nổi tiếng tại TP.HCM, nằm trong khu vực đường Vĩnh Khánh. Quán giữ được chất lượng món ăn ổn định với nhiều loại ốc tươi và nước chấm đặc trưng.",
             [
                 "Nằm nép mình trong con hẻm tại số 232/123 Vĩnh Khánh là Ốc Đào II, chi nhánh của một trong những thương hiệu ốc lâu đời tại Sài Gòn. Dù không nằm ngay mặt tiền lớn, quán vẫn luôn tấp nập khách quen tìm đến thưởng thức. Thực đơn tại đây nổi bật với các món ốc xào bơ tỏi, rang me chua ngọt và nhiều loại hải sản tươi ngon. Nếu bạn muốn tìm một góc thưởng thức ốc chuẩn vị Sài Gòn, Ốc Đào II là điểm dừng chân không nên bỏ lỡ.",
@@ -39,7 +39,7 @@ internal static class VinhKhanhContent
                 "빈카인 거리 232/123번지의 골목길로 들어서면 사이공에서 오랫동안 사랑받아 온 바다달팽이 전문점의 분점 옥다오 2호점이 있습니다. 큰길에 바로 붙어 있는 가게는 아니지만 신선한 해산물 요리를 맛보려는 단골들의 발길이 꾸준히 이어집니다. 마늘 버터에 볶아 고소한 바다달팽이나 타마린드로 새콤달콤하게 볶은 바다달팽이가 대표 메뉴입니다. 그 밖에도 골라 먹을 만한 해산물 요리가 여럿 있습니다. 번화한 거리에서 한 걸음 들어온 이곳에 앉아 일행과 요리를 따뜻할 때 나누면서 사이공식 바다달팽이의 깊은 맛을 느껴 보세요.",
                 "Au fond d’une ruelle, au 232/123 de la rue Vĩnh Khánh, se trouve Ốc Đào II, une succursale d’une enseigne saïgonnaise connue de longue date pour ses escargots de mer. Même à l’écart de la rue principale, les habitués y viennent régulièrement pour les fruits de mer frais. Essayez les escargots sautés au beurre à l’ail ou cuisinés au tamarin, à la fois doux et acidulés. C’est une belle halte pour goûter à la cuisine de Saïgon.",
             ]),
-        new("Quán Ốc Thảo", "383 Vĩnh Khánh, Phường 8, Quận 4, TP.HCM", 10.7598, 106.7049, 45,
+        new("Quán Ốc Thảo", "383 Vĩnh Khánh, Phường 8, Quận 4, TP.HCM", 10.7598, 106.7049, 25,
             "Quán Ốc Thảo nổi tiếng với thực đơn hải sản tươi sống đa dạng và cách chế biến đậm đà hương vị miền Nam. Đây là địa điểm quen thuộc của nhiều nhóm bạn và gia đình mỗi dịp ghé phố Vĩnh Khánh.",
             [
                 "Tiếp theo hành trình, mời bạn ghé thăm Quán Ốc Thảo ở số 383 Vĩnh Khánh. Quán được thực khách yêu thích nhờ nguồn hải sản tươi sống và thực đơn phong phú bậc nhất con phố. Món tủ ở đây là ốc len xào dừa béo thơm, ốc hương rang muối giòn rụm và hàu nướng mỡ hành nóng hổi. Ngồi giữa không gian sôi động của Quận 4, thưởng thức từng đĩa ốc nóng cùng nước chấm pha vừa miệng chắc chắn sẽ làm hài lòng cả những thực khách khó tính nhất.",
@@ -49,7 +49,7 @@ internal static class VinhKhanhContent
                 "이어서 빈카인 거리 383번지의 꽌옥타오로 가 볼까요? 신선한 해산물과 거리에서도 손꼽힐 만큼 다양한 메뉴 덕분에 많은 손님이 찾는 곳입니다. 고소한 코코넛 밀크에 볶은 바다달팽이와 씹는 맛이 좋은 소금 볶음이 이 집의 대표 메뉴입니다. 뜨거운 굴에 향긋한 파기름을 얹은 구이도 맛보세요. 김이 나는 해산물이 나오면 가게에서 내어 주는 소스에 살짝 찍어 먹어 보세요. 사람들로 북적이는 4군의 거리 한가운데 앉아 일행과 여러 접시를 나누면 각 요리의 매력을 조금씩 느낄 수 있습니다.",
                 "Notre prochaine halte est Quán Ốc Thảo, au 383 de la rue Vĩnh Khánh. On y vient pour la fraîcheur des fruits de mer et pour sa carte, l’une des plus variées de la rue. Essayez les escargots de mer au lait de coco, ceux sautés au sel et les huîtres grillées à l’huile de ciboule. Servez-vous pendant que les plats sont chauds, avec un peu de sauce maison, au milieu de l’animation du quartier.",
             ]),
-        new("Quán Hỏa", "410 Vĩnh Khánh, Phường 8, Quận 4, TP.HCM", 10.7595, 106.7053, 40,
+        new("Quán Hỏa", "410 Vĩnh Khánh, Phường 8, Quận 4, TP.HCM", 10.7595, 106.7053, 25,
             "Quán Hỏa là địa điểm chuyên các món nướng bình dân nằm ngay trên trục đường chính Vĩnh Khánh. Quán thu hút thực khách nhờ hương vị nướng thơm lừng và không khí ngồi vỉa hè đặc trưng của Quận 4.",
             [
                 "Đi dọc theo trục đường Vĩnh Khánh đến số 410, bạn sẽ bắt gặp Quán Hỏa với mùi đồ nướng thơm phức lan tỏa cả góc phố. Quán chuyên phục vụ các món nướng bình dân, được tẩm ướp vừa vặn và nướng trực tiếp trên bếp than hồng. Ngồi thưởng thức đồ nướng nóng hổi giữa dòng người qua lại nhộn nhịp là một nét rất riêng của ẩm thực đêm Quận 4. Đây là điểm dừng chân lý tưởng để bạn lai rai cùng bạn bè.",
@@ -59,7 +59,7 @@ internal static class VinhKhanhContent
                 "빈카인 거리를 따라 410번지에 가까워지면 꽌호아의 숯불 구이 냄새가 먼저 반겨 줍니다. 이곳에서는 양념이 알맞게 밴 재료를 붉게 달아오른 숯불 위에 바로 올려 굽고 부담 없는 가격에 내놓습니다. 친구들과 길가에 자리를 잡고 막 구운 요리 몇 가지를 따뜻할 때 나누어 드세요. 눈앞으로 저녁 거리를 오가는 사람들을 바라보며 숯불 향이 밴 음식을 먹다 보면 4군의 밤거리에서만 느낄 수 있는 분위기가 살아납니다. 일행과 천천히 이야기를 나누며 쉬어 가기에도 좋은 곳입니다.",
                 "En arrivant au 410 de la rue Vĩnh Khánh, vous sentirez les grillades de Quán Hỏa avant même de voir le restaurant. La maison sert des plats abordables, assaisonnés puis grillés directement sur les braises. Installez-vous avec des amis en bord de trottoir et partagez quelques bouchées encore fumantes. Les passants défilent sous vos yeux et les odeurs du charbon se mêlent aux conversations. C’est un bon endroit pour prendre son temps et profiter de l’ambiance du quartier en soirée.",
             ]),
-        new("Ốc Oanh", "534 Vĩnh Khánh, Phường 8, Quận 4, TP.HCM", 10.7592, 106.7058, 50,
+        new("Ốc Oanh", "534 Vĩnh Khánh, Phường 8, Quận 4, TP.HCM", 10.7592, 106.7058, 25,
             "Ốc Oanh là một trong những quán ốc nổi tiếng nhất trên phố ẩm thực Vĩnh Khánh và từng được cẩm nang Michelin ghi nhận. Quán có không gian rộng rãi, lúc nào cũng tấp nập thực khách đến thưởng thức hải sản tươi sống.",
             [
                 "Chào mừng bạn đến với Ốc Oanh tại số 534 Vĩnh Khánh, điểm dừng chân biểu tượng của phố ẩm thực Quận 4. Từ một quán nhỏ ven đường, Ốc Oanh đã trở thành cái tên quen thuộc với thực khách Sài Gòn và du khách quốc tế. Đến đây, bạn nhất định phải thử bạch tuộc nướng sa tế cay thơm, ốc hương xào bơ tỏi béo ngậy hay càng ghẹ rang muối ớt đậm đà. Không khí nhộn nhịp cùng mùi hải sản nướng thơm lừng sẽ mang lại cho bạn trải nghiệm ẩm thực đường phố khó quên.",
@@ -69,7 +69,7 @@ internal static class VinhKhanhContent
                 "빈카인 거리 534번지에 있는 옥오안에 오신 것을 환영합니다. 4군의 먹자골목을 대표하는 이곳은 작은 길가 노점에서 출발했습니다. 이제는 사이공 주민과 해외 여행객 모두에게 친숙한 이름이죠. 매콤한 사테 양념을 발라 구운 문어, 마늘 버터에 볶아 고소한 바다달팽이, 고추 소금으로 볶아 짭조름한 꽃게 집게발을 차례로 맛보세요. 갓 구운 해산물 냄새가 골목을 채우고 테이블마다 웃음소리가 이어집니다. 길가에 자리를 잡고 따뜻한 해산물 한 접시를 나누다 보면 사이공의 활기찬 길거리 음식 문화가 한층 가까이 느껴집니다.",
                 "Bienvenue chez Ốc Oanh, au 534 de la rue Vĩnh Khánh, une adresse emblématique du quartier. Cette petite échoppe de rue est devenue un rendez-vous aussi bien pour les habitants de Saïgon que pour les visiteurs étrangers. Goûtez au poulpe grillé au saté, aux escargots de mer sautés au beurre à l’ail ou aux pinces de crabe au sel pimenté. Dans le brouhaha des conversations, les parfums des fruits de mer grillés rendent cette halte mémorable.",
             ]),
-        new("Ớt Xiêm Quán", "568 Vĩnh Khánh, Phường 10, Quận 4, TP.HCM", 10.7588, 106.7064, 50,
+        new("Ớt Xiêm Quán", "568 Vĩnh Khánh, Phường 10, Quận 4, TP.HCM", 10.7588, 106.7064, 25,
             "Ớt Xiêm Quán sở hữu không gian rộng rãi, sạch sẽ, chuyên phục vụ các món nướng và món nhậu cay nồng đậm vị. Đây là điểm hẹn phù hợp cho các buổi tụ tập đông người vào buổi tối.",
             [
                 "Điểm dừng chân cuối cùng trong hành trình là Ớt Xiêm Quán tại số 568 Vĩnh Khánh. Khác với nét bụi bặm của những hàng quán vỉa hè nhỏ, quán có không gian rộng rãi và sạch sẽ hơn, rất thích hợp cho các nhóm bạn đông người. Đúng như tên gọi, các món nướng và món nhậu tại đây mang hương vị cay nồng đặc trưng, kích thích vị giác. Kết thúc chuyến khám phá phố ẩm thực Vĩnh Khánh tại đây sẽ mang lại cho bạn một buổi tối trọn vẹn.",
