@@ -45,6 +45,10 @@ public class AudioQueueManager
     // audioManager.IsStillRelevant = poiId => nearestPoiId == poiId;
     public Func<int, bool>? IsStillRelevant { get; set; }
 
+    // Công dụng: báo cho UI khi TTS thật sự bắt đầu / kết thúc (xong, bị dừng hoặc lỗi).
+    public event Action<AudioJob>? PlaybackStarted;
+    public event Action<AudioJob>? PlaybackEnded;
+
     // Công dụng: khởi tạo queue audio, bộ nhớ chống trùng,
     // và gắn sự kiện mất audio focus để dừng audio hiện tại.
     public AudioQueueManager(IAudioFocusService audioFocusService)
@@ -124,6 +128,7 @@ public class AudioQueueManager
         await foreach (var job in _channel.Reader.ReadAllAsync())
         {
             string? key = null;
+            bool started = false;
 
             try
             {
@@ -171,6 +176,8 @@ public class AudioQueueManager
                     $"[AUDIO] Playing | PoiId={job.PoiId} | Lang={job.Language} | Priority={job.Priority}");
 
                 var startedAt = DateTime.UtcNow;
+                started = true;
+                PlaybackStarted?.Invoke(job);
 
                 await TextToSpeech.Default.SpeakAsync(
                     job.Text,
@@ -205,6 +212,11 @@ public class AudioQueueManager
                 }
 
                 _audioFocusService.AbandonFocus();
+
+                if (started)
+                {
+                    PlaybackEnded?.Invoke(job);
+                }
             }
         }
     }
