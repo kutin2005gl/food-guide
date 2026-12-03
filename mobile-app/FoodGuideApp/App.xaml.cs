@@ -7,18 +7,46 @@ public partial class App : Application
     // Link nhận được trước khi App sẵn sàng (khởi động nguội) được giữ ở đây.
     private static Uri? _pendingUri;
 
-    private readonly AppShell _shell;
+    private readonly IServiceProvider services;
+    private readonly TaskCompletionSource<AppShell> shellReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly UsageTrackingService _usageTrackingService = new();
 
     public App(IServiceProvider services)
     {
         InitializeComponent();
+        UserAppTheme = AppTheme.Light;
+        this.services = services;
+    }
+
+    protected override Window CreateWindow(IActivationState? activationState)
+    {
+        var splash = new SplashPage();
+        var window = new Window(splash);
+        splash.Loaded += Start;
+        return window;
+
+        void Start(object? sender, EventArgs args)
+        {
+            splash.Loaded -= Start;
+            splash.Dispatcher.Dispatch(() => OpenShell(window));
+        }
+    }
+
+    private void OpenShell(Window window)
+    {
         // Tạo mã phiên trước khi các trang bắt đầu tải dữ liệu song song.
         _ = GuestSessionService.GetOrCreateSessionId();
-        _shell = services.GetRequiredService<AppShell>();
-        MainPage = _shell;
+        var shell = services.GetRequiredService<AppShell>();
+        shell.Loaded += OnShellLoaded;
+        window.Page = shell;
         _ = _usageTrackingService.TrackAppOpenAsync();
         _ = HandleInitialUriAsync();
+
+        void OnShellLoaded(object? sender, EventArgs args)
+        {
+            shell.Loaded -= OnShellLoaded;
+            shellReady.TrySetResult(shell);
+        }
     }
 
     protected override async void OnAppLinkRequestReceived(Uri uri)
@@ -49,12 +77,6 @@ public partial class App : Application
             return;
         }
 
-        // Chờ Shell hiện trang đầu tiên rồi mới điều hướng.
-        for (var i = 0; i < 50 && _shell.CurrentPage == null; i++)
-        {
-            await Task.Delay(100);
-        }
-
         await HandlePoiLinkAsync(uri);
     }
 
@@ -67,16 +89,18 @@ public partial class App : Application
 
         try
         {
-            var loaded = await PoiNavigationService.LoadPoiToPreferencesAsync(poiId);
-            if (!loaded)
+            var poi = await PoiNavigationService.LoadPoiAsync(poiId);
+            if (poi is null)
             {
                 return;
             }
 
             await MainThread.InvokeOnMainThreadAsync(async () =>
             {
-                await _shell.GoToAsync("//pois");
-                await _shell.Navigation.PushAsync(new PoiInfoPage());
+                var shell = await shellReady.Task;
+                await shell.GoToAsync("//pois");
+                Preferences.Set("highlight_poi_id", poi.Id);
+                await shell.Navigation.PushAsync(new PoiInfoPage(poi));
             });
         }
         catch (Exception ex)

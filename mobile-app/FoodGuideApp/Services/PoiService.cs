@@ -19,6 +19,7 @@ public class PoiService
     };
 
     public bool LastResultFromCache { get; private set; }
+    public bool LastLoadFailed { get; private set; }
 
     public PoiService()
     {
@@ -33,6 +34,7 @@ public class PoiService
     public async Task<List<Poi>> GetPoisAsync()
     {
         LastResultFromCache = false;
+        LastLoadFailed = false;
 
         if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
         {
@@ -77,6 +79,7 @@ public class PoiService
     // Công dụng: dùng cache POI local khi API lỗi hoặc thiết bị không có mạng.
     private async Task<List<Poi>> LoadCachedPoisAsync(string reason)
     {
+        LastLoadFailed = true;
         var cachedPois = await PoiCacheService.LoadAsync();
         LastResultFromCache = cachedPois.Count > 0;
 

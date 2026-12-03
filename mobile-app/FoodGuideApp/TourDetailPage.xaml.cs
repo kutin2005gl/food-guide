@@ -1,168 +1,203 @@
-﻿using FoodGuideApp.Models;
+using FoodGuideApp.Models;
 using FoodGuideApp.Services;
-using Microsoft.Maui.Storage;
 using Microsoft.Maui.Devices.Sensors;
-using System.Text.Json;
 
 namespace FoodGuideApp;
 
 public partial class TourDetailPage : ContentPage
 {
-    private readonly Tour currentTour;
-    private List<TourPoiDisplayItem> poiDisplayItems = new();
+    private readonly Tour tour;
+    private readonly PoiService poiService = new();
+    private Dictionary<int, Poi> places = [];
+    private bool loading;
+    private bool routeLoaded;
+    private TourPoiDisplayItem? selectedStop;
 
     public TourDetailPage(Tour tour)
     {
         InitializeComponent();
-        currentTour = tour;
-        ApplyLocalization();
+        this.tour = tour;
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        ApplyLocalization();
-        await LoadPoiDisplayItemsAsync();
+        tourNameLabel.Text = Title = tour.DisplayName;
+        tourDescriptionLabel.Text = tour.DisplayDescription;
+        tourDescriptionLabel.IsVisible = !string.IsNullOrWhiteSpace(tourDescriptionLabel.Text);
+        estimateLabel.Text = LanguageManager.Get("LỘ TRÌNH ƯỚC LƯỢNG", "ESTIMATED ROUTE", "估算路线",
+            "예상 경로", "推定ルート", "ITINÉRAIRE ESTIMÉ");
+        poiSectionTitleLabel.Text = LanguageManager.Get("Danh sách điểm dừng", "Stops", "停靠点",
+            "정류장 목록", "立ち寄り先", "Étapes");
+        routeErrorTitle.Text = LanguageManager.Get("Không tải được lộ trình", "Route unavailable",
+            "无法加载路线", "경로를 불러올 수 없습니다", "ルートを読み込めません", "Itinéraire indisponible");
+        retryRouteButton.Text = LanguageManager.Get("Thử lại", "Retry", "重试", "다시 시도", "再試行", "Réessayer");
+        emptyStopsLabel.Text = LanguageManager.Get("Tour chưa có điểm dừng.", "This tour has no stops.", "此路线暂无停靠点。",
+            "이 투어에는 정류장이 없습니다.", "このツアーに立ち寄り先はありません。", "Ce circuit ne comporte aucune étape.");
+        if (!routeLoaded)
+            await LoadRouteAsync();
     }
 
-    private void ApplyLocalization()
+    private async Task LoadRouteAsync()
     {
-        Title = currentTour.DisplayName;
-        tourNameLabel.Text = currentTour.DisplayName;
-        tourDescriptionLabel.Text = currentTour.DisplayDescription;
+        if (loading)
+            return;
 
-        poiSectionTitleLabel.Text = LanguageManager.Get(
-            "Danh sách điểm tham quan / ẩm thực",
-            "List of sightseeing / food places",
-            "景点 / 美食地点列表",
-            "관광지 / 음식 장소 목록",
-            "観光地 / グルメスポット一覧",
-            "Liste des lieux touristiques / gastronomiques"
-        );
-    }
+        var stops = (tour.Pois ?? []).OrderBy(stop => stop.Order).ToList();
+        stopCountStamp.IsVisible = stops.Count > 0;
+        stopCountLabel.Text = LanguageManager.Get(
+            $"{stops.Count} ĐIỂM DỪNG", $"{stops.Count} STOPS", $"{stops.Count} 个停靠点",
+            $"{stops.Count}개 정류장", $"{stops.Count} か所", $"{stops.Count} ÉTAPES");
+        emptyStopsLabel.IsVisible = stops.Count == 0;
+        ShowStops(stops);
+        if (stops.Count == 0)
+            return;
 
-    private async Task LoadPoiDisplayItemsAsync()
-    {
+        loading = routeLoading.IsVisible = routeLoading.IsRunning = true;
+        routeErrorCard.IsVisible = false;
         try
         {
-            poiDisplayItems = currentTour.Pois
-                .OrderBy(p => p.Order)
-                .Select(tp => new TourPoiDisplayItem
-                {
-                    Order = tp.Order,
-                    PoiId = tp.PoiId,
-                    DisplayName = tp.Name
-                })
-                .ToList();
+            var pois = await poiService.GetPoisAsync();
+            places = pois.DistinctBy(poi => poi.Id).ToDictionary(poi => poi.Id);
+            ShowStops(stops);
+            var points = stops.Where(stop => TryGetPosition(stop.PoiId, out _)).Select(stop =>
+            {
+                var poi = places[stop.PoiId];
+                return new PlaceMapPoint(stop.Order, stop.Name, poi.Latitude, poi.Longitude);
+            }).ToArray();
 
-            poiCollectionView.ItemsSource = null;
-            poiCollectionView.ItemsSource = poiDisplayItems;
+            if (points.Length > 0)
+                tourMap.Source = PlaceMap.Create(points, numbered: true);
+            tourMapCard.IsVisible = points.Length > 0;
+            estimateLabel.IsVisible = points.Length > 1;
+            routeLoaded = !poiService.LastLoadFailed && points.Length == stops.Count;
+            routeErrorCard.IsVisible = !routeLoaded;
         }
         catch (Exception ex)
         {
-            await DisplayAlert(
-                LanguageManager.Get("Lỗi", "Error", "错误", "오류", "エラー", "Erreur"),
-                ex.Message,
-                "OK");
+            System.Diagnostics.Debug.WriteLine($"[TOUR MAP] {ex.Message}");
+            routeErrorCard.IsVisible = true;
         }
+        finally
+        {
+            routeErrorLabel.Text = LanguageManager.Get(
+                "Không tải được đủ vị trí của các điểm dừng. Kiểm tra kết nối rồi thử lại.",
+                "Some stop locations could not be loaded. Check your connection and try again.",
+                "部分停靠点的位置无法加载。请检查连接后重试。",
+                "일부 정류장 위치를 불러오지 못했습니다. 연결을 확인한 후 다시 시도하세요.",
+                "一部の立ち寄り先を読み込めませんでした。接続を確認して再試行してください。",
+                "Certaines étapes n’ont pas pu être chargées. Vérifiez votre connexion et réessayez.");
+            loading = routeLoading.IsVisible = routeLoading.IsRunning = false;
+        }
+    }
+
+    private void ShowStops(IReadOnlyList<TourPoiItem> stops)
+    {
+        var rows = new List<TourPoiDisplayItem>();
+        double totalMeters = 0;
+        Location? previous = null;
+        var complete = true;
+        foreach (var stop in stops)
+        {
+            TryGetPosition(stop.PoiId, out var position);
+            var meters = previous is not null && position is not null
+                ? Location.CalculateDistance(previous, position, DistanceUnits.Kilometers) * 1000
+                : (double?)null;
+            complete &= position is not null;
+            totalMeters += meters ?? 0;
+            previous = position;
+            rows.Add(new TourPoiDisplayItem
+            {
+                PoiId = stop.PoiId,
+                Order = stop.Order,
+                DisplayName = stop.Name,
+                SegmentDistance = meters is double distance ? $"+{distance:0} m" : "",
+                DetailsLabel = LanguageManager.Get("Chi tiết", "Details", "详情", "상세 보기", "詳細", "Détails")
+            });
+        }
+
+        poiCollectionView.ItemsSource = rows;
+        summaryLabel.IsVisible = complete && stops.Count > 1;
+        summaryLabel.Text = LanguageManager.Get(
+            $"~{totalMeters:0} m đường thẳng", $"~{totalMeters:0} m straight line",
+            $"直线约 {totalMeters:0} 米", $"직선 약 {totalMeters:0}m",
+            $"直線で約 {totalMeters:0}m", $"~{totalMeters:0} m à vol d’oiseau");
+    }
+
+    private bool TryGetPosition(int poiId, out Location? location)
+    {
+        if (places.TryGetValue(poiId, out var poi) && PlaceMapPoint.HasCoordinates(poi.Latitude, poi.Longitude))
+        {
+            location = new Location(poi.Latitude, poi.Longitude);
+            return true;
+        }
+        location = null;
+        return false;
     }
 
     private async void OnPoiSelected(object sender, SelectionChangedEventArgs e)
     {
-        var selectedPoi = e.CurrentSelection.FirstOrDefault() as TourPoiDisplayItem;
-        if (selectedPoi == null)
+        if (selectedStop is not null)
+            selectedStop.IsSelected = false;
+        selectedStop = e.CurrentSelection.FirstOrDefault() as TourPoiDisplayItem;
+        if (selectedStop is null)
             return;
 
-        ((CollectionView)sender).SelectedItem = null;
+        selectedStop.IsSelected = true;
+        if (tourMapCard.IsVisible)
+            await RunMapScriptAsync($"window.focusStop?.({selectedStop.Order});");
+    }
 
+    private async void OnOpenStopClicked(object sender, EventArgs e)
+    {
+        if (sender is not Button { CommandParameter: TourPoiDisplayItem stop, IsEnabled: true } button)
+            return;
+        button.IsEnabled = false;
         try
         {
-            using var httpClient = new HttpClient();
-            httpClient.BaseAddress = new Uri($"{AppConfig.BaseUrl}/");
-            GuestSessionService.AttachTo(httpClient);
+            var poi = places.GetValueOrDefault(stop.PoiId) ?? await PoiNavigationService.LoadPoiAsync(stop.PoiId);
+            if (poi is null)
+                throw new InvalidOperationException("Place unavailable.");
 
-            var res = await httpClient.GetAsync("api/poi");
-            res.EnsureSuccessStatusCode();
-
-            var json = await res.Content.ReadAsStringAsync();
-
-            var options = new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            };
-
-            var pois = JsonSerializer.Deserialize<List<Poi>>(json, options) ?? new List<Poi>();
-            var fullPoi = pois.FirstOrDefault(p => p.Id == selectedPoi.PoiId);
-
-            if (fullPoi == null)
-            {
-                await DisplayAlert(
-                    LanguageManager.Get("Lỗi", "Error", "错误", "오류", "エラー", "Erreur"),
-                    LanguageManager.Get(
-                        "Không tìm thấy thông tin POI.",
-                        "POI information not found.",
-                        "未找到 POI 信息。",
-                        "POI 정보를 찾을 수 없습니다.",
-                        "POI 情報が見つかりません。",
-                        "Informations du POI introuvables."
-                    ),
-                    "OK");
-                return;
-            }
-
-            if (!IsValidCoordinate(fullPoi.Latitude, fullPoi.Longitude))
-            {
-                await DisplayAlert(
-                    LanguageManager.Get("Lỗi", "Error", "错误", "오류", "エラー", "Erreur"),
-                    $"{LanguageManager.Get("Tọa độ POI không hợp lệ", "Invalid POI coordinates", "POI 坐标无效", "잘못된 POI 좌표", "無効な POI 座標", "Coordonnées POI invalides")}\n{fullPoi.Name}\nLat: {fullPoi.Latitude}\nLng: {fullPoi.Longitude}",
-                    "OK");
-                return;
-            }
-
-            double distanceMeters = 0;
-
-            var location = await Geolocation.Default.GetLocationAsync(
-                new GeolocationRequest(GeolocationAccuracy.Best, TimeSpan.FromSeconds(5)));
-
-            if (location != null)
-            {
-                distanceMeters = Location.CalculateDistance(
-                    location,
-                    new Location(fullPoi.Latitude, fullPoi.Longitude),
-                    DistanceUnits.Kilometers) * 1000;
-            }
-
-            Preferences.Set("poi_name", fullPoi.Name);
-            Preferences.Set("poi_description", GetPoiDescriptionByLanguage(fullPoi));
-            Preferences.Set("poi_image_url", fullPoi.ImageUrl ?? "");
-            Preferences.Set("poi_distance", distanceMeters.ToString("F1"));
-            Preferences.Set("highlight_poi_id", fullPoi.Id);
-
-            await Navigation.PushAsync(new PoiInfoPage());
+            var location = await Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>() == PermissionStatus.Granted
+                ? await Geolocation.Default.GetLastKnownLocationAsync()
+                : null;
+            double? distance = location is not null && PlaceMapPoint.HasCoordinates(poi.Latitude, poi.Longitude)
+                ? Location.CalculateDistance(location, new Location(poi.Latitude, poi.Longitude), DistanceUnits.Kilometers) * 1000
+                : null;
+            Preferences.Set("highlight_poi_id", poi.Id);
+            await Navigation.PushAsync(new PoiInfoPage(poi, distance));
         }
         catch (Exception ex)
         {
-            await DisplayAlert(
-                LanguageManager.Get("Lỗi", "Error", "错误", "오류", "エラー", "Erreur"),
-                ex.Message,
-                "OK");
+            System.Diagnostics.Debug.WriteLine($"[TOUR STOP] {ex.Message}");
+            await DisplayAlert(routeErrorTitle.Text, LanguageManager.Get("Không mở được quán này. Hãy thử lại.",
+                "Could not open this place. Please try again.", "无法打开此餐馆，请重试。",
+                "이 식당을 열 수 없습니다. 다시 시도하세요.", "飲食店を開けません。再試行してください。",
+                "Impossible d’ouvrir ce restaurant. Réessayez."), "OK");
+        }
+        finally
+        {
+            button.IsEnabled = true;
         }
     }
 
-    private string GetPoiDescriptionByLanguage(Poi poi)
+    private async Task RunMapScriptAsync(string script)
     {
-        string lang = LanguageManager.CurrentLanguage.ToLower();
-
-        var translation = poi.Translations?
-            .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t.Language) &&
-                                 t.Language.Trim().ToLower() == lang);
-
-        return translation?.Text ?? poi.Description;
+        try
+        {
+            await tourMap.EvaluateJavaScriptAsync(script);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[TOUR MAP] {ex.Message}");
+        }
     }
 
-    private bool IsValidCoordinate(double lat, double lng)
-    {
-        return lat >= -90 && lat <= 90 &&
-               lng >= -180 && lng <= 180;
-    }
+    private async void OnResetMapClicked(object sender, EventArgs e) =>
+        await RunMapScriptAsync("window.resetMap?.();");
+
+    private async void OnRetryRouteClicked(object sender, EventArgs e) => await LoadRouteAsync();
+
+    private async void OnBackClicked(object sender, EventArgs e) => await Navigation.PopAsync();
 }

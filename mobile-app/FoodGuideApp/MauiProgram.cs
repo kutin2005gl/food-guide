@@ -35,6 +35,7 @@ namespace FoodGuideApp
             builder.Services.AddSingleton<IForegroundTrackingService, NullForegroundTrackingService>();
 #endif
 
+            builder.Services.AddSingleton<NarrationPlaybackService>();
             builder.Services.AddSingleton<AppShell>();
             builder.Services.AddSingleton<MainPage>();
 
