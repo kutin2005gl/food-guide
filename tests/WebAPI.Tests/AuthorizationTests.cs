@@ -149,9 +149,15 @@ public sealed class AuthorizationTests(ApiFactory factory) : IClassFixture<ApiFa
         }
 
         await AssertStatusAsync(HttpStatusCode.OK, client, HttpMethod.Post, "/api/Tts/generate", token, text);
+        // Enqueue the stored narration so the public audio endpoint can reuse its cache entry.
+        await using var database = factory.OpenDatabaseContext();
+        var storedText = await database.Translations
+            .Where(t => t.PoiId == text.poiId && t.Language == text.language)
+            .Select(t => t.Text)
+            .SingleAsync();
         using var enqueueRequest = new HttpRequestMessage(HttpMethod.Post, "/api/AudioQueue/enqueue")
         {
-            Content = JsonContent.Create(text)
+            Content = JsonContent.Create(new { text.poiId, text.language, text = storedText })
         };
         enqueueRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var enqueue = await client.SendAsync(enqueueRequest);

@@ -16,4 +16,14 @@ public class AppDbContext : DbContext
     public DbSet<SupportedLanguage> SupportedLanguages => Set<SupportedLanguage>();
     public DbSet<AnalyticsEvent> AnalyticsEvents => Set<AnalyticsEvent>();
     public DbSet<AppUsageEvent> AppUsageEvents => Set<AppUsageEvent>();
+
+    // Check and insert in one SQLite statement so a concurrent edit keeps its text.
+    internal Task<int> InsertTranslationIfMissingAsync(int poiId, string language, string text) =>
+        Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "Translations" ("PoiId", "Language", "Text")
+            SELECT {poiId}, {language}, {text}
+            WHERE NOT EXISTS (
+                SELECT 1 FROM "Translations" WHERE "PoiId" = {poiId} AND "Language" = {language}
+            )
+            """);
 }
