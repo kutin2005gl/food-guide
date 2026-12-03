@@ -21,23 +21,31 @@ Cập nhật: 2026-12-01
 | 12 | 2.4 | TTS thật phía server (Azure Speech) | Codex | gpt-6.2-sol (high) | xong (report 12), chưa thử với key Azure thật | `codex/server-tts` |
 | 13 | 2.1 | Test CRUD POI, validate toạ độ | Lead | – | xong (report 13) | `lead/poi-validation` |
 | 14 | fix | Bug app Android: deep link, thẻ ngôn ngữ, dịch thiếu, TTS lỗi | Lead | – | xong, PR #21 (report 14) | `lead/android-bugfix` |
-| 22 | P3 | Bỏ dark mode WebAdmin, chỉ light | Lead | – | PR đang mở | `lead/light-only` |
-| 23 | P3 | Fix Tour response vòng tham chiếu + test | Codex | gpt-6.2-sol (high) | đang chạy | `codex/tour-fix` |
-| 24 | P3 A1 | App MAUI: bản đồ trên, tem Đang thuyết minh + Dừng | agy | gemini-4-hydrogen-medium | đang chạy | `agy/a1-maui` |
+| 22 | P3 | Bỏ dark mode WebAdmin, chỉ light | Lead | – | xong, PR #34 | – |
+| 23 | P3 | Fix Tour response vòng tham chiếu + test | Codex | gpt-6.2-sol (high) | xong, PR #35 (71 test) | – |
+| 24 | P3 A1 | App MAUI: bản đồ trên, tem Đang thuyết minh + Dừng | agy + lead | gemini-4-hydrogen-medium | xong, PR #36 | – |
+| 24b | fix | Trang đăng nhập không hiện menu | Lead | – | xong, PR #37 | – |
+| 25 | P3 T1 | Playwright video + WCAG + responsive (vòng 2: 1 video TONG-HOP, slowMo) | Codex | gpt-6.2-sol (medium) | vòng 2 đang chạy, chưa commit | `codex/t1-e2e` (`../wt-codex-t1-e2e`) |
+| 26 | P3 A2 | Test app trên emulator (screenrecord) | Codex | gpt-6.2-sol (medium+) | chờ T1 merge | `codex/a2-emulator` (`../wt-codex-a2-emulator`) |
+| 27 | fix | Bản đồ POI laptop trống sau lưu/Thử lại (refit Leaflet) | Lead | – | PR #38 mở, chờ kiểm bằng test T1 | `lead/poi-map-refit` |
+| 28 | P3 | README: UI sáng, banner thuyết minh, khung 4 ảnh | Codex (agy hết quota) | gpt-6.2-sol (medium) | text xong + commit local, chờ ảnh rồi mới PR | `codex/readme` (`../wt-agy-readme`) |
 
 ## Git workflow (owner yêu cầu)
 - Mỗi task một branch từ `develop`, PR vào `develop` trên `kutin2005gl/food-guide` (private, remote `foodguide`). Lead review rồi merge (`gh pr merge --merge`). Không push thẳng `develop`/`main`.
 - `main` = commit import `07961d6` (không có DB, `ngrok.exe`). Local chỉ có `main`, `develop` và nhánh task đang làm; remote duy nhất là `foodguide`.
 - Dọn folder 2026-11-30: đã xoá các bản copy cũ và nhánh cũ; bản lưu ở `D:\DoAnTMAT\tham-khao` (xem `DOC-TRUOC.md`).
 
-## Đang làm / bước tiếp theo
-- Phase 2 xong. Owner đã đồng ý Phase 3 (2026-12-02). Bước hiện tại: lead trình 2–3 visual direction (artifact), DỪNG chờ owner chọn trước khi giao worker.
-- Mockup 3 hướng (A Giấy gói / B Chợ đêm / C Bản đồ): https://claude.ai/artifact/X3m5foPL43aVe8sJMFc9t7 — chờ owner chọn.
-- Quy tắc test video: Android `adb shell screenrecord` (<=180s/file, rồi `adb pull`); web Playwright `recordVideo`; lưu `.lead/evidence/`, KHÔNG commit video (chỉ vài ảnh chính cho README). Worker không xem được video → dùng log/uiautomator dump/screenshot; phần không test được (âm thanh thật, thiết bị thật, TTS -7) ghi rõ trong report.
-- Azure Speech key: owner sẽ có sau, không hỏi lại.
-- Chờ owner: key Azure Speech (gói free F0) để thử TTS thật.
-- Backlog: app chưa phát audio từ server, nhãn LIVE còn sau khi dừng theo dõi, trang Tour không có cache offline, POI id 6 có latitude 160 trong database thật.
-- Folder rỗng `../wt-lead-android-bugfix` vẫn bị Windows khoá (thử xoá 2026-12-02), bỏ qua; thử lại sau khi reboot.
+## Đang làm / bước tiếp theo (cập nhật 2026-12-03 tối)
+1. Chờ Codex T1 vòng 2 xong (report `.lead/reports/25-t1-playwright-r2.md`; process Codex vẫn chạy độc lập dù session lead bị /clear). Review: diff a11y WebAdmin, `TONG-HOP.webm` 1280x800 + slowMo, `npm test` pass, `dotnet build/test`. Merge develop (có #38 nếu đã merge) vào `codex/t1-e2e`, chạy lại test `checkRestoredPoiMap` để xác nhận fix #38. Commit, PR, CI xanh thì merge.
+2. Merge #38 khi test bản đồ pass + CI xanh.
+3. Chụp 4 ảnh README (`docs/images/screenshots/admin-pois-laptop.png`, `admin-pois-phone.png` từ T1; `app-map.png`, `app-narrating.png` từ A2) vào nhánh `codex/readme`, rồi PR.
+4. A2: merge develop vào `codex/a2-emulator`, chạy Codex brief 26 (1 video TONG-HOP.mp4, API tạm port 58xx + DB tạm). Chỉ 1 task dùng emulator.
+- Đề xuất sau: app phát MP3 server (Azure) khi TTS máy lỗi -7/thiếu giọng.
+- agy hết quota Antigravity Starter tới ~2026-12-09 (gói Plus không tăng quota) → owner chốt giao mọi việc cho Codex tới lúc đó.
+- Quy tắc owner mới: mỗi task test chỉ nộp 1 video tổng hợp (`.lead/evidence/<task>/TONG-HOP.*`); khi nói về worker gọi tên như đồng nghiệp, không gọi "nó".
+- Review video T1 vòng 1: bản đồ laptop trống sau lưu/Thử lại (fix #38); video quá nhanh, 800x500 (vòng 2 sửa); tile bản đồ mock (đúng ý).
+- Nhánh remote `foodguide/lead/wave2` còn 1 commit STATUS chưa merge (1ee831a, có vẻ đã bị #33 thay thế) — chưa xoá, cần owner đồng ý nếu muốn xoá.
+- Backlog: trang Tour không có cache offline.
 
 ## Phase 3: kế hoạch đã chốt (2026-12-02)
 - Hướng visual: HYBRID A+C (owner giao lead quyết). Từ C: bố cục có bản đồ/tour, xanh lá lạnh `#00704a`, chữ mono cho toạ độ/số liệu, app khách bản đồ ở trên. Từ A: viền đậm, tiêu đề đậm, nhãn trạng thái kiểu tem, nền sáng ấm hơn C. ~~Giữ dark mode + toggle~~ -> CHỈ LIGHT (owner chốt 2026-12-03). Mockup: artifact ở trên (không dựng thêm mockup hybrid; agy tự dựng theo DESIGN.md).
@@ -91,7 +99,7 @@ undmin`). Không tự tắt khi owner đang xem.
 - Auto-compact 250k (`D:\DoAnTMAT\.claude\settings.local.json`).
 
 ## Questions for owner
-- Key Azure Speech để bật TTS server (owner tự tạo resource, không gửi key vào chat hay repo).
+- (không có) — Azure key đã có trong user-secrets, đã thử TTS thật vi/en OK, cache MP3 chạy (2026-12-03).
 
 ## Tiến độ Phase 3 (cập nhật 2026-12-02 đêm)
 - Quy tắc owner: effort worker từ medium trở lên (không low); research chỉ để local (`.lead/research/*` bị ignore, trừ poi-data.md); chỉ merge khi CI xanh hẳn; agy headless cần `--settings '{"permissions":{"allow":["read_file(**)","read_file(*)","list_dir(**)","grep_search(**)","find_by_name(**)"]}}'`; DESIGN.md bị git-exclude cục bộ nhưng đã `add -f` vào repo; chạy worker từ trong worktree (cd + kiểm tra pwd).
@@ -99,4 +107,4 @@ undmin`). Không tự tắt khi owner đang xem.
 - CHƯA LÀM (thứ tự): (1) chạy `tools/update-real-db` lên DB thật `WebAPI/FoodGuide.db`: dry-run rồi `--apply` (tự backup), sửa POI id 6 lat 160; (2) fix bug Tour: tạo/sửa Tour lưu được nhưng serialize response lỗi vòng tham chiếu (Codex, kèm test success-path); (3) T1 Codex Playwright: video + WCAG + responsive WebAdmin, lưu `.lead/evidence/`; (4) A1 agy app MAUI (bản đồ trên, tự TTS + "Đang thuyết minh" + Dừng); (5) A2 Codex test emulator (screenrecord); (6) README ảnh chính + docs.
 - Preview: WebAdmin develop http://localhost:5310 -> API http://localhost:5200 (API chạy từ `D:\DoAnTMAT\run\api-new` ở Development, DB thật, build cũ chưa có D2). 5110/5210 đang tắt; khi owner duyệt UI thì restart dashboard 5210 từ develop.
 - Folder Windows khoá, xoá sau reboot: `../wt-codex-seed-db`, `../wt-lead-android-bugfix`, các `../wt-agy-*` cũ.
-- Không còn worker nào đang chạy.
+- DB thật đã cập nhật 2026-12-03 bằng `tools/update-real-db --apply` (backup trong WebAPI/ + `tham-khao/database/backup-2026-12-03`), sửa POI 6, còn 11 POI.
