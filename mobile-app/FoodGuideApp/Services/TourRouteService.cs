@@ -29,7 +29,12 @@ public class TourRouteService
     // Tốc độ đi bộ dùng khi phải ước lượng (km/h).
     public const double FallbackWalkingSpeedKmh = 4.5;
 
-    private static readonly HttpClient SharedClient = new() { Timeout = RouteTimeout };
+    // Máy chủ định tuyến công khai yêu cầu client tự xưng tên; thiếu User-Agent dễ bị trả 403.
+    private static readonly HttpClient SharedClient = new()
+    {
+        Timeout = RouteTimeout,
+        DefaultRequestHeaders = { { "User-Agent", "FoodGuideApp/1.0" } }
+    };
 
     private readonly HttpClient _httpClient;
 
