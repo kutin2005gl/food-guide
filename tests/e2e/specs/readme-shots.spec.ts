@@ -7,6 +7,8 @@ const folder = new URL('../../../docs/images/screenshots/', import.meta.url);
 const seededPoiCount = 7;
 
 test('Ảnh README trang Điểm đến @readme', async ({ page }, info) => {
+  // README shows the real base map: let OpenStreetMap tiles through (needs network).
+  await page.context().unroute(/https:\/\/([a-z]+\.)?(tile\.openstreetmap\.org|tile\.openstreetmap\.de)\//);
   await login(page);
 
   // Other specs add POIs to the shared database. Shoot only the seeded data,
@@ -21,8 +23,11 @@ test('Ảnh README trang Điểm đến @readme', async ({ page }, info) => {
   await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
   await expect(page.locator('.modal.show, [role="dialog"]:visible')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'light');
-  // Let Leaflet finish its fit/zoom animation before the shot.
-  await page.waitForTimeout(800);
+  // Wait for real tiles, then let Leaflet finish its fit/zoom animation.
+  await expect.poll(() => map.locator('img.leaflet-tile-loaded').evaluateAll(
+    tiles => tiles.filter(t => (t as HTMLImageElement).naturalWidth >= 256).length),
+    { timeout: 30_000 }).toBeGreaterThan(3);
+  await page.waitForTimeout(1500);
 
   const path = fileURLToPath(new URL(`admin-pois-${info.project.name}.png`, folder));
   await page.screenshot({ path, animations: 'disabled' });
