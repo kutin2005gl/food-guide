@@ -24,7 +24,12 @@ namespace FoodGuideApp
 
 #if ANDROID
             builder.Services.AddSingleton<IAudioFocusService, AndroidAudioFocusService>();
-            builder.Services.AddSingleton<IForegroundTrackingService, AndroidForegroundTrackingService>();
+            builder.Services.AddSingleton<AndroidForegroundTrackingService>();
+            builder.Services.AddSingleton<IForegroundTrackingService>(services =>
+                services.GetRequiredService<AndroidForegroundTrackingService>());
+#elif IOS
+            builder.Services.AddSingleton<IAudioFocusService, IosAudioFocusService>();
+            builder.Services.AddSingleton<IForegroundTrackingService, IosLocationTrackingService>();
 #else
             builder.Services.AddSingleton<IAudioFocusService, NullAudioFocusService>();
             builder.Services.AddSingleton<IForegroundTrackingService, NullForegroundTrackingService>();

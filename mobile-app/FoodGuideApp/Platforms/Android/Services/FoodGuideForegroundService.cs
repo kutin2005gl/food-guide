@@ -2,7 +2,10 @@
 using Android.App;
 using Android.Content;
 using Android.Content.PM;
+using Android.Locations;
 using Android.OS;
+using Android.Util;
+using NativeLocation = Android.Locations.Location;
 
 namespace FoodGuideApp.Services;
 
@@ -10,11 +13,13 @@ namespace FoodGuideApp.Services;
     Name = "com.companyname.foodguideapp.FoodGuideForegroundService",
     Exported = false,
     ForegroundServiceType = ForegroundService.TypeLocation)]
-public class FoodGuideForegroundService : Service
+public class FoodGuideForegroundService : Service, ILocationListener
 {
     private const int NotificationId = 1001;
     private const string ChannelId = "foodguide_tracking";
-    private const string ChannelName = "FoodGuide GPS tracking";
+    private const string ChannelName = "Theo dõi vị trí FoodGuide";
+    private LocationManager? locationManager;
+    private AndroidForegroundTrackingService? tracking;
 
     public override IBinder? OnBind(Intent? intent) => null;
 
@@ -23,13 +28,77 @@ public class FoodGuideForegroundService : Service
     {
         base.OnCreate();
         EnsureNotificationChannel();
+        tracking = IPlatformApplication.Current?.Services.GetRequiredService<AndroidForegroundTrackingService>();
+        locationManager = GetSystemService(LocationService) as LocationManager;
     }
 
     // Công dụng: hiển thị notification cố định để phiên theo dõi GPS foreground ít bị hệ điều hành dừng.
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
         StartForeground(NotificationId, BuildNotification());
-        return StartCommandResult.Sticky;
+        if (tracking?.IsRunning != true)
+        {
+            StopSelf();
+            return StartCommandResult.NotSticky;
+        }
+
+        if (locationManager != null)
+        {
+            locationManager.RemoveUpdates(this);
+            bool canUseGps = CheckCallingOrSelfPermission(Android.Manifest.Permission.AccessFineLocation) == Permission.Granted;
+            if (canUseGps)
+            {
+                SubscribeToLocation(LocationManager.GpsProvider);
+            }
+            SubscribeToLocation(LocationManager.NetworkProvider);
+        }
+
+        return StartCommandResult.NotSticky;
+    }
+
+    private void SubscribeToLocation(string provider)
+    {
+        try
+        {
+            locationManager?.RequestLocationUpdates(provider, 2000, 0, this);
+        }
+        catch (Exception ex) when (ex is Java.Lang.IllegalArgumentException or Java.Lang.SecurityException)
+        {
+            Log.Warn("FoodGuideTracking", ex.Message);
+        }
+    }
+
+    public void OnLocationChanged(NativeLocation location)
+    {
+        // Ưu tiên GPS khi có vị trí mới, kể cả khi nhà cung cấp mạng trả về sau.
+        if (location.Provider == LocationManager.GpsProvider)
+        {
+            lastGpsLocationTime = SystemClock.ElapsedRealtime();
+        }
+        else if (lastGpsLocationTime is long lastGps && SystemClock.ElapsedRealtime() - lastGps < 10000)
+        {
+            return;
+        }
+
+        tracking?.UpdateLocation(location);
+    }
+
+    private long? lastGpsLocationTime;
+
+    public void OnProviderEnabled(string provider) { }
+
+    public void OnProviderDisabled(string provider)
+    {
+        if (provider == LocationManager.GpsProvider)
+            lastGpsLocationTime = null;
+    }
+
+    public void OnStatusChanged(string? provider, Availability status, Bundle? extras) { }
+
+    public override void OnDestroy()
+    {
+        locationManager?.RemoveUpdates(this);
+        base.OnDestroy();
     }
 
     // Công dụng: tạo notification nhẹ, không phát âm, dùng để báo app đang theo dõi vị trí.
@@ -49,8 +118,7 @@ public class FoodGuideForegroundService : Service
             : new Notification.Builder(this);
 
         builder
-            .SetContentTitle("FoodGuide đang theo dõi vị trí")
-            .SetContentText("GPS đang bật để phát thuyết minh đúng địa điểm.")
+            .SetContentTitle("Đang theo dõi vị trí để thuyết minh")
             .SetSmallIcon(global::FoodGuideApp.Resource.Mipmap.appicon)
             .SetOngoing(true)
             .SetOnlyAlertOnce(true)

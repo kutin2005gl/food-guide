@@ -240,8 +240,7 @@
                 </Border.Shadow>
 
                 <VerticalStackLayout Spacing="13">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <VerticalStackLayout Spacing="4">
+                    <VerticalStackLayout Spacing="4">
                             <Label x:Name="radiusTitleLabel"
                                    Text="Bán kính geofence"
                                    FontSize="20"
@@ -249,44 +248,27 @@
                                    TextColor="#111827" />
 
                             <Label x:Name="radiusHintLabel"
-                                   Text="Chỉnh nhẹ khoảng cách kích hoạt thuyết minh khi đến gần POI"
+                                   Text="Khoảng cách kích hoạt thuyết minh khi đến gần địa điểm"
                                    FontSize="14"
                                    TextColor="#64748B"
                                    LineBreakMode="WordWrap" />
-                        </VerticalStackLayout>
+                    </VerticalStackLayout>
 
-                        <Border Grid.Column="1"
-                                BackgroundColor="#ECFDF5"
-                                Stroke="#A7F3D0"
-                                StrokeShape="RoundRectangle 16"
-                                Padding="10,6"
-                                VerticalOptions="Start">
-                            <Label x:Name="radiusValueLabel"
-                                   Text="30 m"
-                                   FontSize="13"
-                                   FontAttributes="Bold"
-                                   TextColor="#047857" />
-                        </Border>
-                    </Grid>
-
-                    <Slider x:Name="radiusSlider"
-                            Minimum="5"
-                            Maximum="100"
-                            Value="30"
-                            MinimumTrackColor="#0F766E"
-                            MaximumTrackColor="#E2E8F0"
-                            ThumbColor="#0F766E"
-                            ValueChanged="OnRadiusSliderValueChanged" />
-
-                    <Grid ColumnDefinitions="Auto,*,Auto">
-                        <Label Text="5m"
-                               FontSize="12"
-                               TextColor="#94A3B8" />
-                        <Label Grid.Column="2"
-                               Text="100m"
-                               FontSize="12"
-                               TextColor="#94A3B8" />
-                    </Grid>
+                    <RadioButton x:Name="perPoiRadiusButton"
+                                 GroupName="GeofenceRadius"
+                                 Content="Theo từng quán"
+                                 MinimumHeightRequest="44"
+                                 TextColor="#111827" />
+                    <RadioButton x:Name="customRadiusButton"
+                                 GroupName="GeofenceRadius"
+                                 Content="Tuỳ chỉnh"
+                                 MinimumHeightRequest="44"
+                                 TextColor="#111827" />
+                    <VerticalStackLayout Spacing="6"
+                                         IsVisible="{Binding IsChecked, Source={x:Reference customRadiusButton}}">
+                        <Label Text="Bán kính áp dụng cho mọi quán (10–200 m)"
+                               FontSize="14"
+                               TextColor="#475569" />
 
                     <Border Stroke="#CBD5E1"
                             StrokeThickness="1"
@@ -294,19 +276,15 @@
                             BackgroundColor="#F8FAFC"
                             Padding="12,2">
                         <Entry x:Name="radiusEntry"
-                               Placeholder="Ví dụ: 30"
+                               Placeholder="30"
+                               SemanticProperties.Description="Bán kính tuỳ chỉnh, tính bằng mét"
                                Keyboard="Numeric"
-                               TextChanged="OnRadiusEntryTextChanged"
+                               MinimumHeightRequest="44"
                                TextColor="#111827"
-                               PlaceholderColor="#94A3B8"
+                               PlaceholderColor="#64748B"
                                BackgroundColor="Transparent" />
                     </Border>
-
-                    <Label x:Name="radiusSuggestLabel"
-                           Text="Gợi ý: 20-40m ngoài trời, 10-20m khu vực đông/nhỏ"
-                           FontSize="12"
-                           TextColor="#94A3B8"
-                           LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>
 

@@ -52,9 +52,6 @@ public class AnalyticsService
 
     // ===== PUBLIC METHODS =====
 
-    public Task TrackAppOpen()
-        => SendEvent("app_open");
-
     public Task TrackLocation(double lat, double lng)
         => SendEvent("location", null, lat, lng);
 
