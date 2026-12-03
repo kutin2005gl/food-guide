@@ -1,0 +1,6 @@
+## Report: 25 (T1)
+
+- **Summary** — Added Playwright coverage for 11 WebAdmin pages at 375 × 812 and 1280 × 800. Verified 30 test videos and 22 full-page screenshots. All measured touch targets met 44 × 44 CSS px, and no page overflowed horizontally.
+- **Files changed** — [E2E suite and README](D:/DoAnTMAT/feature_update/wt-codex-t1-e2e/tests/e2e/README.md), `.gitignore`, and the [lead report](D:/DoAnTMAT/feature_update/wt-codex-t1-e2e/.lead/reports/25-t1-playwright.md). Changes are uncommitted for the lead.
+- **Commands run and results** — `npm ci` and Chromium installation succeeded. `npm test` ran all 30 cases: **26 passed, including all 8 functional flows, and 4 page audits failed on axe findings**. Both .NET builds succeeded, and **68/68 .NET tests passed**. NuGet restore used a temporary loopback relay to work around the sandbox’s TLS failure.
+- **Open issues for the lead** — Tour create and update returned HTTP 500 on both viewports. Reopening the list confirmed that the tour and its reordered stops persisted. The POI map sometimes needed **Căn giữa** after retry or navigation. The [Playwright report](D:/DoAnTMAT/feature_update/wt-codex-t1-e2e/.lead/evidence/t1/playwright-report/index.html) includes the recordings and screenshots for these issues and the axe findings.
