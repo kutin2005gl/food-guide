@@ -280,7 +280,7 @@ sequenceDiagram
     API->>DB: Lưu bản gốc
     loop Mỗi ngôn ngữ khác trong SupportedLanguages
         API->>GT: Dịch text
-        GT-->>API: Bản dịch (lỗi thì bỏ qua ngôn ngữ đó)
+        GT-->>API: Bản dịch (lỗi thì dùng text gốc)
         API->>DB: Lưu hoặc ghi đè Translation
     end
     API-->>W: Đã dịch xong
