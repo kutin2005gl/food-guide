@@ -32,6 +32,8 @@ Visitors exploring a food street often have no easy way to learn the story behin
 | Admin | Manages all POIs, tours, languages, users, and QR codes; views analytics and monitoring |
 | Staff (stall owner) | Manages the content, audio page, and QR code of their assigned POI |
 
+The product requirements document (Vietnamese) is [docs/PRD.md](docs/PRD.md): features with acceptance criteria, main user flows, app screens for design, and a field test checklist.
+
 ## 2. Features
 
 ### Visitor app
@@ -114,7 +116,7 @@ flowchart LR
 ├── Shared/                    # Data transfer objects
 ├── tests/
 │   └── WebAPI.Tests/          # API integration tests
-└── docs/images/               # Design diagrams
+└── docs/                      # PRD, design diagrams, roadmap
 ```
 
 ## 6. Getting started
@@ -297,35 +299,58 @@ erDiagram
 
 ## 10. Design diagrams
 
-These diagrams come from the design phase and are labelled in Vietnamese and English. Some names and endpoints differ from the implementation; the source code is authoritative.
+All design diagrams are in [docs/diagrams.md](docs/diagrams.md). They are drawn in Mermaid from the current code and labelled in Vietnamese:
 
-<details>
-<summary>Use case diagram</summary>
+- Overall architecture
+- Use cases (Visitor, Staff, Admin)
+- Activity: geofence to automatic narration
+- Sequences: visitor app, QR scan and deep link, admin dashboard
+- Entity relationship diagram (ERD)
 
-![Use case diagram](docs/images/use-case.png)
+The full product description, with feature acceptance criteria and a field test checklist, is in [docs/PRD.md](docs/PRD.md).
 
-</details>
+```mermaid
+flowchart LR
+    subgraph PHONE["Điện thoại khách"]
+        APP["App khách<br/>.NET MAUI"]
+        MAPV["Bản đồ Leaflet<br/>trong WebView"]
+        TTSD["TTS của thiết bị"]
+        LOCAL[("Preferences +<br/>poi-cache.json")]
+        CAM["Camera trình duyệt"]
+    end
 
-<details>
-<summary>Activity diagrams</summary>
+    subgraph SERVER["Máy chủ"]
+        API["Web API<br/>ASP.NET Core .NET 10"]
+        DB[("SQLite<br/>EF Core 9")]
+        FILES[("wwwroot<br/>ảnh POI, audio cache")]
+        LAND["Landing page<br/>/p/{poiId}"]
+    end
 
-![Activity diagrams](docs/images/activity.png)
+    ADMIN["WebAdmin<br/>Blazor Server"]
+    STAFF(["Admin / Staff"])
 
-</details>
+    subgraph EXT["Dịch vụ bên ngoài"]
+        OSM["Tile bản đồ<br/>OpenStreetMap"]
+        GT["Google Translate<br/>qua GTranslate"]
+        AZ["Azure AI Speech<br/>tuỳ chọn"]
+    end
 
-<details>
-<summary>Sequence diagrams: visitor app</summary>
-
-![Visitor app sequence diagrams](docs/images/sequence-mobile.png)
-
-</details>
-
-<details>
-<summary>Sequence diagrams: admin dashboard</summary>
-
-![Admin dashboard sequence diagrams](docs/images/sequence-admin.png)
-
-</details>
+    APP --> MAPV
+    APP --> TTSD
+    APP --> LOCAL
+    MAPV -->|tải tile| OSM
+    APP -->|"REST, ẩn danh<br/>X-Guest-Session-Id"| API
+    CAM -->|quét QR| LAND
+    LAND -->|"nút Mở trong ứng dụng<br/>foodguide://poi/{id}"| APP
+    STAFF --> ADMIN
+    ADMIN -->|"REST + JWT Bearer"| API
+    ADMIN -->|tải tile| OSM
+    API --> LAND
+    API -->|EF Core| DB
+    API --> FILES
+    API -->|dịch tự động| GT
+    API -.->|"GET /api/Audio"| AZ
+```
 
 ## 11. Demo
 
