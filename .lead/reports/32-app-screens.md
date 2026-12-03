@@ -1,0 +1,6 @@
+## Report: 32-app-screens
+
+- **Tóm tắt** — Đã chụp và kiểm tra **31 ảnh PNG gốc, 1080 × 2340 px, 440 dpi**. Bộ ảnh gồm Trang chủ trước và sau khi bật GPS, thuyết minh tại Ốc Oanh, danh sách và chi tiết POI, danh sách và chi tiết tour, Cài đặt, QR, splash, lỗi mạng và trạng thái rỗng. Cả bốn tab vẫn dùng bảng màu sáng khi Android bật chế độ tối.
+- **Tệp bàn giao** — 31 ảnh và [README liệt kê từng ảnh, cách mở và kích thước frame Figma](D:/DoAnTMAT/app-screens/README.md).
+- **Lệnh và kết quả** — `dotnet build` thành công cho Android `net9.0-android` và WebAPI sau khi xử lý lỗi ký APK. `dotnet test` đạt **71/71**. Đã chụp bằng `adb exec-out screencap -p`, kiểm tra kích thước và liên kết của cả 31 ảnh, rồi dừng API thử, emulator và ADB của tác vụ.
+- **Lưu ý cho lead** — `PoiDetailPage` chưa có đường dẫn trong app. Chạm một POI mở `PoiInfoPage`, đã có ảnh. Android báo ứng dụng không phản hồi khi mở nguội và khi nhập bán kính lần đầu. Phiên chụp đã tiếp tục và ghi được cả splash lẫn hộp thoại bán kính. [Log ANR](D:/DoAnTMAT/feature_update/tmp-32/app-anr-events.log)
