@@ -26,26 +26,63 @@ Cập nhật: 2026-12-01
 | 24 | P3 A1 | App MAUI: bản đồ trên, tem Đang thuyết minh + Dừng | agy + lead | gemini-4-hydrogen-medium | xong, PR #36 | – |
 | 24b | fix | Trang đăng nhập không hiện menu | Lead | – | xong, PR #37 | – |
 | 25 | P3 T1 | Playwright video + WCAG + responsive (vòng 2: 1 video TONG-HOP, slowMo) | Codex | gpt-6.2-sol (medium) | xong, PR #39 (31/31 pass, fix bản đồ xác nhận) | – |
-| 26 | P3 A2 | Test app trên emulator (screenrecord) | Codex | gpt-6.2-sol (high) | đang chạy (2026-12-03), log `../codex-26.log` | `codex/a2-emulator` (`../wt-codex-a2-emulator`) |
+| 26 | P3 A2 | Test app trên emulator (screenrecord) | Codex | gpt-6.2-sol (high) | KHÔNG ĐẠT: app văng khi mở (StaticResource Bg) → task 30; chạy lại A2 sau fix. Report + evidence trong `../wt-codex-a2-emulator` (chưa commit) | `codex/a2-emulator` (`../wt-codex-a2-emulator`) |
 | 27 | fix | Bản đồ POI laptop trống sau lưu/Thử lại (refit Leaflet) | Lead | – | xong, PR #38 | – |
-| 28 | P3 | README: UI sáng, banner thuyết minh, khung 4 ảnh | Codex → Claude Code (28b ảnh web) | gpt-6.2-sol (medium); 28b: claude-opus-5-5 | text xong; 28b chụp 2 ảnh web đang chạy (log `../claude-28b.log`); chờ 2 ảnh app từ A2 rồi PR | `codex/readme` (`../wt-agy-readme`) |
+| 28 | P3 | README: UI sáng, banner thuyết minh, khung 4 ảnh | Codex → Claude Code (28b ảnh web) | gpt-6.2-sol (medium); 28b: claude-opus-5-5 | text xong; 2 ảnh web XONG (28b Claude Opus + lead bỏ mock tile → bản đồ thật, commit 44b68e2, chưa push); chờ 2 ảnh app từ A2 rồi PR | `codex/readme` (`../wt-agy-readme`) |
 | 40 | fix | Nền bản đồ trắng: tile OSM .org không vào được → `tile.openstreetmap.de` (CARTO cần API key, đã bỏ) | Lead | – | xong, PR #40 | – |
-| 29 | P3 | CI xuất IPA iOS không ký (owner ký bằng eSign/Sideloadly) | Codex | gpt-6.2-sol (high) | đang chạy, log `../codex-29.log` | `codex/ios-ipa` (`../wt-codex-ios-ipa`) |
+| 29 | P3 | CI xuất IPA iOS không ký (owner ký bằng eSign/Sideloadly) | Codex | gpt-6.2-sol (high) | xong, PR #42 (job macOS 9m49s, IPA 16.5 MB; IPA đầu còn lỗi văng app → build lại sau task 30) | – |
+| 30 | fix | App MAUI văng khi khởi động: App.xaml không merge Colors/Styles + AppShell tạo trước InitializeComponent | Codex | gpt-6.2-sol (high) | xong, PR #44 (emulator: trang chủ + 7 POI, không crash; ảnh `D:/DoAnTMAT/evidence/30/`) | – |
+| 31 | P3 | Logo app (ghim kem + bát đỏ cam + sóng âm, nền #00704a) cho icon + splash | Claude Code | claude-opus-5-5 (thiết kế; owner giao lead chọn) | xong, PR #43 (lead chọn bản A+C; ảnh `D:/DoAnTMAT/evidence/31/`) | – |
+| 32 | P3 | Chụp full ảnh mọi màn hình app cho owner thiết kế lại trên Figma (không sửa code) | Codex | gpt-6.2-sol (medium, việc rõ ràng) | xong (không PR): 31 ảnh 1080x2340 @440dpi + README ở `D:/DoAnTMAT/app-screens/`. Ghi chú: PoiDetailPage không có đường vào (chạm POI mở PoiInfoPage); ANR khi mở nguội + khi nhập bán kính lần đầu → backlog | – |
+| 33 | P4 | PRD (`docs/PRD.md`) + vẽ lại sơ đồ bằng Mermaid (`docs/diagrams.md`), thay 4 PNG cũ từ dự án cũ | Claude Code | claude-opus-5-5 (phải đọc code cho khớp) | xong, PR #45 (ảnh render `D:/DoAnTMAT/evidence/33/`). Report nêu bug ngoài scope: geofence chồng nhau, iOS chỉ "khi dùng app", popup QR Mạnh/Yếu ngẫu nhiên, bán kính Cài đặt vô tác dụng, app_open đếm 2 lần, listen luôn 10s, README mục 6/13 cũ; 5 câu hỏi owner ở PRD mục 9 | – |
+| 34 | P4 | App: chạy nền iOS/Android (owner: CÓ), bỏ popup QR Mạnh/Yếu (lead quyết), bán kính Cài đặt có tác dụng (theo quán / tuỳ chỉnh), app_open 1 lần, listen thời lượng thật, giảm ANR | Codex | gpt-6.2-sol (high, chạy nền + nhiều chỗ MainPage) | xong, PR #48 merged 2026-12-04. Chưa kiểm: popup QR sai, chạy nền iOS thật; analytics không retry (backlog). Evidence `D:/DoAnTMAT/evidence/34/` | `codex/app-behavior` (`../wt-codex-app-behavior`) |
+| 36 | P4 | Bản đồ lộ trình Tour (OSRM foot, fallback đường thẳng, marker đánh số, quãng đường/thời gian) | Claude Code | claude-opus-5-5 (UI Leaflet) | XONG — PR #46 merged 2026-12-03 (evidence `D:/DoAnTMAT/evidence/36/`) | `claude/tour-route` (`../wt-claude-tour-route`) |
+| 35 | P4 | MP3 Azure: SERVER ĐÃ CÓ SẴN (`AudioCacheService` + `AzureSpeechProvider`, `GET /api/Audio/{poiId}/{lang}` tạo + cache MP3; key ở user-secrets `AzureTts:Key`, region eastasia; kiểm 2026-12-03: 200 audio/mpeg 161 KB). Codex dừng vì brief sai tên file → huỷ. CÒN LÀM: app phát MP3 từ endpoint này, lỗi/timeout → TTS máy (giao SAU task 34, đụng MainPage) | Codex | – | đổi phạm vi: chỉ phần app | – |
+| 37 | P4 | README mục 6/13 + sơ đồ kiến trúc trùng + rà PRD; bán kính seed 25 m (hết chồng geofence) | Claude Code | claude-sonnet-5-5 (docs + số liệu nhỏ) | xong, PR #47 merged 2026-12-03 23:35 (7 bán kính 25 m, test chống chồng, 72/72) | – |
 
 ## Git workflow (owner yêu cầu)
 - Mỗi task một branch từ `develop`, PR vào `develop` trên `kutin2005gl/food-guide` (private, remote `foodguide`). Lead review rồi merge (`gh pr merge --merge`). Không push thẳng `develop`/`main`.
 - `main` = commit import `07961d6` (không có DB, `ngrok.exe`). Local chỉ có `main`, `develop` và nhánh task đang làm; remote duy nhất là `foodguide`.
 - Dọn folder 2026-11-30: đã xoá các bản copy cũ và nhánh cũ; bản lưu ở `D:\DoAnTMAT\tham-khao` (xem `DOC-TRUOC.md`).
 
-## Đang làm / bước tiếp theo (cập nhật 2026-12-03 đêm)
+## Đang làm / bước tiếp theo (cập nhật 2026-12-04 05:30)
+
+### Đêm 04/12 đã xong
+- PR #51 (công tắc GPS), #52 (task 39: không đè bản gốc khi dịch / đồng bộ TTS), #53 (task 40: PRD + độ dài tour 740 m), #54 (task 41: cache Tour offline, danh sách quán hiện cache ngay, bản đồ tour hết kẹt khi mất mạng): ĐÃ MERGE.
+- IPA mới nhất: `D:/DoAnTMAT/ios-ipa/new/develop-20261204b/FoodGuideApp-unsigned-ipa/FoodGuideApp-unsigned.ipa` (develop 253fc20, URL ngrok, đã kiểm có URL trong dll; CHƯA cài thử iPhone). Evidence task 41: `D:/DoAnTMAT/evidence/41/`.
+- API 5200 vẫn chạy code cũ: bản sửa dịch (#52) chỉ có hiệu lực sau khi khởi động lại API.
+
+### Backlog
+- Bản đồ tour: nếu khởi tạo lúc offline thì nền trắng sau "Thử lại", vào lại trang mới hiện (redraw tile layer).
+- Lộ trình ước lượng vẫn ghi nguồn "OSRM"; tab Bản đồ offline không cache Leaflet thì trống, không báo lỗi.
+- ANR khi mở nguội và thời gian mở tab Quán ăn ~11 s trên emulator Debug: chưa kết luận, đo trên máy thật/Release.
+- Playwright retries/timeout; analytics không retry.
+
+### Ghi chú cũ (2026-12-03/04)
+- FIGMA (2026-12-04): owner đã thiết kế lại UI app và ưng: https://www.figma.com/design/JsA3jgLipYfWua1EGPqP9J/ (trang `Food Guide – Redesign`: component sheet, S1–S10 + S5b, S8b; trang `V2 Review` chưa xem được). Mở bằng Chrome được. Chờ owner chốt giao dựng XAML.
+- (2026-12-04 ~00:45) Owner: Claude quota 95%, còn ~2h mới reset → giao việc còn lại cho Codex; lead tiết kiệm token. Task 38 (MP3 + lỗi app + UI Figma, gộp luôn task 35) ĐANG CHẠY: Codex gpt-6.2-sol high, worktree `../wt-codex-figma` branch `codex/app-figma` (tách từ codex/app-behavior), log `../codex-38.log`, report `.lead/reports/38-app-mp3-figma.md`, tmp `../tmp-38`, thiết kế `D:/DoAnTMAT/figma-export/`. Xong: lead review, commit theo phần, PR sau khi #48 merge. PR #48 (task 34) ĐÃ MERGE 2026-12-04 (publish-ios xanh), worktree/branch đã xoá.
+- 01:30 04/12: task 38 xong code → PR #49 (CHƯA MERGE: chưa chạy trên máy). 38b Codex high đang kiểm emulator trong `../wt-codex-figma` (log `../codex-38b.log`, report `.lead/reports/38b-verify.md`). Xong: review ảnh/video, commit fix, push, CI xanh → merge.
+- 02:07 04/12: 38b Codex không chạy được ADB (sandbox). PR #49 conflict với #46 (TourDetailPage). Đang chạy: worker Claude Sonnet 5.5 (task 38c: giải conflict giữ lộ trình thật + kiểm emulator), log `../claude-38c.log`, report `.lead/reports/38c-merge-verify.md` trong `../wt-codex-figma`. Xong: review, commit merge, push, CI xanh → merge → build IPA. Máy ít RAM (~400 MB free).
+- 02:5x 04/12: PR #49 ĐÃ MERGE (MP3 + UI Figma + fix OSRM 403, theme tím). Đang chạy: IPA workflow run 47186706359 (tải về `D:/DoAnTMAT/ios-ipa/new/`, tên file mới, không ghi đè); worker Claude 28c chụp ảnh app cho README trong `../wt-agy-readme` (đã merge develop; xong: review, commit, PR, CI, merge). Chưa kiểm: MP3 Azure trên máy, S2/S4/S5b, QR camera. Thư mục cũ chờ xoá sau reboot: wt-codex-app-behavior, wt-codex-figma.
+- PR #50 (task 28 README) ĐÃ MERGE. Đang chờ CI PR #51 (công tắc GPS, `../wt-lead-gps`) → merge → chạy `ios-ipa.yml` với URL ngrok → tải về `D:/DoAnTMAT/ios-ipa/new/`. Lượt IPA 47186706359 lead tự huỷ. Backlog thêm: docs/PRD.md còn ghi chưa phát MP3 + popup QR; worker 28c đã gọi Azure Speech thật 1 lần (API tạm đọc user-secrets) → lần sau đặt key giả.
+0. HANDOFF (2026-12-03 khuya, owner /clear):
+   - PR #46 (task 36) và #47 (task 37) ĐÃ MERGE 2026-12-03, worktree + branch đã xoá.
+   - Task 34 Codex (high) có thể còn chạy: kiểm `../codex-34.log`, report `.lead/reports/34-app-behavior.md`, evidence `.lead/evidence/34/` trong `../wt-codex-app-behavior`. Codex không commit được → lead commit, PR, CI (publish-ios = nơi duy nhất compile app), merge. Kẹt → gọi Claude Code cộng sinh.
+   - Sau 34: giao (a) app phát MP3 `GET /api/Audio/{poiId}/{lang}`, lỗi/timeout → TTS máy; (b) fix app từ phát hiện worker: vòng tròn tối thiểu 80 m `MainPage.xaml.cs:142` → dùng đúng radius, tâm bản đồ mặc định Đà Nẵng → Vĩnh Khánh, `PoiDetailPage` không tới được (bỏ hoặc nối), `Models/TourPoiDisplayItem.cs` thừa, ANR.
+   - Backlog: lỗi dịch đè text gốc (backend); độ dài tour "~1.5 km" sai (thật ~740 m) trong PRD + seeder; DB thật đổi bán kính 25 m bằng `tools/update-real-db` CHỈ sau khi owner test chồng geofence trên iPhone, chạy `--dry-run` trước (tool ghi đè toàn bộ nội dung 7 quán, có backup).
+   - Đang chạy (lead mở, giữ): API 5200 (DB thật), WebAdmin 5210 (`http://localhost:5210`), ngrok 1 tunnel duy nhất → 5200. KHÔNG thêm tunnel thứ 2 (gói free dùng chung domain, làm hỏng API).
 1. #38 (fix bản đồ) và #39 (T1 Playwright) ĐÃ MERGE. Lead chạy lại T1: 31/31 pass, không còn annotation "needs Căn giữa". Máy lead cần `npx playwright install chromium` (đã cài).
 2. A2 (brief 26) đang chạy: Codex gpt-6.2-sol high, `--add-dir D:/Android --add-dir ../tmp-a2`, report `.lead/reports/26-a2-emulator-test.md`. Brief thêm: nộp `app-map.png`, `app-narrating.png` trong `.lead/evidence/a2/`. Xong: review report + video, tắt process còn sót (của task), xoá `../tmp-a2`.
 3. 28b đang chạy: Claude Code Opus 5.5 (owner cho dùng Opus 2026-12-03) chụp `admin-pois-laptop.png`/`admin-pois-phone.png` bằng spec `@readme` (viewport, không full-page) trong `../wt-agy-readme`. Xong: review ảnh + diff, rồi chép 2 ảnh app từ A2 vào `docs/images/screenshots/`, push `codex/readme`, PR, CI xanh thì merge.
 4. Sau đó: commit STATUS qua PR nhỏ (`lead/status`).
 5. #40 merge (tile OSM Germany). Ảnh README phải chụp với tile THẬT (spec `@readme` bỏ mock tile) → giao 28b vòng 2 sau khi vòng 1 xong. Ảnh app từ A2 dùng build trước #40 (nền trắng) → chụp lại 2 ảnh app sau, khi rảnh emulator.
+6b. Owner duyệt public API bằng ngrok (2026-12-03) để test IPA trên iPhone. Đang chạy (lead mở): API develop + DB thật `WebAPI/FoodGuide.db` ở `http://0.0.0.0:5200` (Development, log `../api-5200.log`), ngrok `%APPDATA%/npm/node_modules/ngrok/bin/ngrok.exe` (PID trong `../ngrok.pid`) → domain cố định `https://unruminant-meticulously-delois.ngrok-free.dev`. Sau task 30: chạy workflow `ios-ipa.yml` trên develop với `api_base_url` = URL ngrok, tải IPA về `D:/DoAnTMAT/ios-ipa/`. Script cho owner bật lại: `D:/DoAnTMAT/start-demo.bat` (API 5200 + ngrok). IPA mới (develop b975624: fix crash + logo, API = URL ngrok): workflow run 47140730076 XONG → `D:/DoAnTMAT/ios-ipa/new/FoodGuideApp-ngrok.ipa` (đã kiểm: có URL ngrok trong dll + icon mới). Owner tự ký eSign/Sideloadly.
+7. Task 30 + 31 ĐÃ MERGE (#44, #43). Tiếp: chạy lại A2 (brief 26) từ develop mới SAU khi task 32 trả emulator → video + 2 ảnh app → README PR. Owner sẽ thiết kế lại UI app trên Figma từ ảnh task 32 → khi có thiết kế: giao worker dựng XAML.
+8. 28b ghi chú: suite e2e flaky trên phone khi máy tải nặng (login/heading chậm) → cân nhắc `retries`/timeout trong playwright.config (backlog).
 6. Task 29 (iOS IPA): owner chốt 2026-12-03 có eSign/Sideloadly để tự ký → CI chỉ build IPA không ký, workflow chạy tay (`workflow_dispatch`) + tag `v*`, KHÔNG chạy mỗi PR (repo private: phút macOS x10). Xong: lead review, push, chạy workflow, lấy artifact.
 - Đề xuất sau: app phát MP3 server (Azure) khi TTS máy lỗi -7/thiếu giọng.
 - Worker mới: Claude Code CLI (owner đồng ý 2026-12-03; prompt phải nói rõ là WORKER, bỏ qua vai lead trong CLAUDE.md; cấp `--allowedTools` hẹp): `claude -p --model claude-sonnet-5-5 --permission-mode acceptEdits "..." < /dev/null > ../claude-NN.log`, worktree + branch `claude/<slug>`, dùng chung quota Claude với lead. Đề xuất task thử: 28 (chụp 4 ảnh README + hoàn tất).
+- Codex ↔ Claude cộng sinh (owner 2026-12-03): brief Codex luôn ghi "cùng một lỗi sau 2 lần thử thì dừng, viết mục 'Cần hỗ trợ' (lỗi, đã thử gì, log)"; lead giao Claude Code (`claude -p`, Opus cho lỗi khó, Sonnet cho việc thường; prompt nói rõ là WORKER) hỗ trợ trong cùng worktree, kèm report Codex. Áp dụng ngay cho PR #42 iOS nếu job macOS fail.
 - Chọn model/effort theo việc (owner nhắc): Codex gpt-6.2-sol medium = test/backend rõ ràng, high = bug khó/auth/refactor/A2 emulator; Claude Code Sonnet 5.5 = docs/README/ảnh/UI, Opus 5.5 chỉ việc khó cắt ngang. Không low, không Haiku. Ghi model+effort+lý do vào brief/STATUS/report.
 - agy hết quota Antigravity Starter tới ~2026-12-09 (gói Plus không tăng quota) → owner chốt giao mọi việc cho Codex tới lúc đó.
 - Quy tắc owner mới: mỗi task test chỉ nộp 1 video tổng hợp (`.lead/evidence/<task>/TONG-HOP.*`); khi nói về worker gọi tên như đồng nghiệp, không gọi "nó".
@@ -104,7 +141,19 @@ undmin`). Không tự tắt khi owner đang xem.
 - Android: phương án A (JDK 17, SDK, emulator, chấp nhận license), cài vào `D:\Android`.
 - Auto-compact 250k (`D:\DoAnTMAT\.claude\settings.local.json`).
 
+## Owner trả lời PRD mục 9 (2026-12-03)
+1. Chạy nền iOS: CÓ. 2. Popup QR Mạnh/Yếu: lead quyết → BỎ. 3. Bán kính Cài đặt: SỬA. 4. MP3 server (Azure): owner ĐỒNG Ý, kèm fallback giọng điện thoại (task 35 server; phần app phát MP3 làm SAU task 34). Owner yêu cầu sửa luôn các lỗi agent tìm thấy (task 37 + backlog: tâm bản đồ mặc định Đà Nẵng, PoiDetailPage không có đường vào → làm sau 34 vì đụng app). 5. Lộ trình Tour: CÓ, lộ trình rõ.
+
 ## Questions for owner
+- [04/12] Test trên iPhone (IPA develop-20261204b): chạy nền/khoá màn hình, nghe MP3, QR camera, lộ trình tour, tắt mạng.
+- [04/12] Cho khởi động lại API 5200 (DB thật) để nhận bản sửa dịch #52? Không đổi schema.
+- [04/12] DB thật còn mô tả tour "1,5 km" và bán kính cũ: cập nhật bằng `tools/update-real-db` (dry-run trước) sau khi test iPhone.
+- [04/12] 4 file ảnh bị xoá chưa commit ở thư mục chính `WebAPI/wwwroot/images/pois/poi_{1,2,3,6}`: không rõ nguồn gốc, giữ xoá hay khôi phục?
+- [04/12] Xoá được không: worktree `wt-codex-a2-emulator` (có evidence A2 chưa commit), nhánh remote `lead/wave2`, các thư mục thừa `wt-agy-readme`, `wt-codex-{app-behavior,app-crash,app-screens,figma,server-audio}`.
+- [04/12] Lưu ý: một worker đã gọi Azure Speech thật 1 lần (đọc key từ user-secrets); sau đó các brief dùng key giả.
+- [Chờ duyệt 2026-12-03] Máy lead build Android lỗi `NETSDK1147: wasm-tools-net9` (cả trên develop, SDK 10.0.404; build A2 trước đó vẫn OK). Đề xuất chạy `dotnet workload restore` / `dotnet workload install wasm-tools-net9` (cài workload hệ thống, cần owner đồng ý).
+- [Chờ duyệt] Xoá `D:\DoAnTMAT\run\` (bản build web cũ 5200/5210, đang tắt)?
+- [Chờ duyệt] Xem video A2 `TONG-HOP.mp4` + ảnh README khi xong.
 - (không có) — Azure key đã có trong user-secrets, đã thử TTS thật vi/en OK, cache MP3 chạy (2026-12-03).
 
 ## Tiến độ Phase 3 (cập nhật 2026-12-02 đêm)
