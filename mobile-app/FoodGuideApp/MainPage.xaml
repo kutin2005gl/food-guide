@@ -30,12 +30,12 @@
                                Style="{StaticResource SupportingText}" FontSize="13"
                                LineBreakMode="TailTruncation" MaxLines="1" />
                         <Label x:Name="locationLabel" Style="{StaticResource SupportingText}"
-                               FontSize="11" LineBreakMode="TailTruncation" MaxLines="1" />
+                               FontSize="11" LineBreakMode="WordWrap" MaxLines="2" />
                     </VerticalStackLayout>
-                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                    <VerticalStackLayout Grid.Column="1" WidthRequest="64" VerticalOptions="Center">
                         <Label Text="GPS" Style="{StaticResource StampLabel}"
                                HorizontalTextAlignment="Center" />
-                        <Switch x:Name="gpsSwitch" Toggled="OnGpsToggled"
+                        <Switch x:Name="gpsSwitch" Toggled="OnGpsToggled" HorizontalOptions="Center"
                                 OnColor="{StaticResource Primary}" MinimumHeightRequest="44"
                                 SemanticProperties.Description="Theo dõi vị trí GPS" />
                     </VerticalStackLayout>
