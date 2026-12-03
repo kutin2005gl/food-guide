@@ -6,7 +6,7 @@ namespace WebAPI.Data;
 public static class VinhKhanhSeeder
 {
     private const string TourName = "Food Tour Vĩnh Khánh – Từ đầu phố đến cuối phố";
-    private const string TourDescription = "Đi bộ khoảng 1,5 km qua bảy quán trên phố ẩm thực Vĩnh Khánh, Quận 4.";
+    private const string TourDescription = "Đi bộ khoảng 740 m qua bảy quán trên phố ẩm thực Vĩnh Khánh, Quận 4.";
 
     // The initial migration inserts these rows. Reuse their IDs on fresh installs only.
     private static readonly string[] DemoNames = ["Quán Phở Bà Dậu", "Bánh Mì Hùng", "Chè Bà Ba"];

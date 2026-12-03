@@ -14,14 +14,14 @@ Mục lục:
 
 ## 1. Kiến trúc tổng thể
 
-Ba ứng dụng dùng chung một Web API. App khách tự đọc thuyết minh bằng TTS của điện thoại; Azure Speech ở server là tuỳ chọn và hiện app chưa gọi tới.
+Ba ứng dụng dùng chung một Web API. App khách lấy MP3 thuyết minh từ API (Azure AI Speech, tuỳ chọn) và dùng TTS của thiết bị khi không tải hoặc không phát được MP3.
 
 ```mermaid
 flowchart LR
     subgraph PHONE["Điện thoại khách"]
         APP["App khách<br/>.NET MAUI"]
         MAPV["Bản đồ Leaflet<br/>trong WebView"]
-        TTSD["TTS của thiết bị"]
+        TTSD["TTS của thiết bị<br/>(dự phòng)"]
         LOCAL[("Preferences +<br/>poi-cache.json")]
         CAM["Camera trình duyệt"]
     end
@@ -47,6 +47,7 @@ flowchart LR
     APP --> LOCAL
     MAPV -->|tải tile| OSM
     APP -->|"REST, ẩn danh<br/>X-Guest-Session-Id"| API
+    APP -->|"GET /api/Audio/{poiId}/{lang}"| API
     CAM -->|quét QR| LAND
     LAND -->|"nút Mở trong ứng dụng<br/>foodguide://poi/{id}"| APP
     STAFF --> ADMIN
@@ -56,7 +57,7 @@ flowchart LR
     API -->|EF Core| DB
     API --> FILES
     API -->|dịch tự động| GT
-    API -.->|"GET /api/Audio"| AZ
+    API -.->|tạo MP3| AZ
 ```
 
 ## 2. Use case
@@ -110,42 +111,40 @@ flowchart LR
 
 ## 3. Activity: geofence → tự thuyết minh
 
-Luồng chính của app (`MainPage.xaml.cs` + `AudioQueueManager`). Các con số (4 s, 2 s, 30 s...) là hằng số trong code. Hàng chờ audio chạy trên một worker riêng, nên phát TTS không chặn vòng lặp GPS.
+Luồng chính của app (`MainPage.xaml.cs` + `AudioQueueManager`). Các con số (4 s, 2 s, 30 s...) là hằng số trong code. Hàng chờ audio chạy trên một worker riêng, nên phát thuyết minh không chặn vòng lặp GPS.
 
 ```mermaid
 flowchart TD
     START(["Khách bấm Bắt đầu theo dõi"]) --> PERM{"Đã cấp quyền vị trí?"}
     PERM -- Không --> DENY["Báo: Bạn chưa cấp quyền vị trí"] --> STOPPED
-    PERM -- Có --> FG["Bật tem LIVE<br/>Android: bật foreground service"]
-    FG --> GPS["Lấy vị trí GPS<br/>thử 2 lần, mỗi lần tối đa 6 s<br/>nếu không được: dùng vị trí cũ dưới 2 phút"]
+    PERM -- Có --> FG["Bật tem LIVE<br/>Android: foreground service<br/>iOS: cập nhật vị trí nền"]
+    FG --> GPS["Lấy vị trí mới nhất từ dịch vụ theo dõi<br/>hoặc lấy GPS trực tiếp khi dịch vụ chưa chạy"]
     GPS --> HASLOC{"Có vị trí?"}
     HASLOC -- Không --> RETRY["Chờ 8 s<br/>sau 3 lần: báo GPS chưa ổn định"] --> CHECKSTOP
     HASLOC -- Có --> UI["Cập nhật vị trí, POI gần nhất trên bản đồ<br/>mỗi 15 s gửi analytics location"]
     UI --> DEB{"Đã qua 2 s<br/>từ lần kiểm trước?"}
     DEB -- Chưa --> WAIT
-    DEB -- Rồi --> NEAR["Vùng gần: d lớn hơn bán kính, tối đa bán kính + 50 m<br/>báo Bạn đang đến gần, tối đa 1 lần mỗi 20 s"]
-    NEAR --> INSIDE["Tìm POI có d ≤ RadiusMeters<br/>ưu tiên Priority cao, rồi POI gần hơn"]
+    DEB -- Rồi --> NEAR["Ngoài geofence, trong vùng báo gần của quán<br/>nếu thiếu NearRadiusMeters hợp lệ, dùng bán kính geofence + 50 m<br/>báo Bạn đang đến gần, tối đa 1 lần mỗi 20 s"]
+    NEAR --> INSIDE["Tìm POI trong bán kính đang áp dụng<br/>ưu tiên Priority cao, rồi POI gần hơn"]
     INSIDE --> STABLE["Ổn định: POI mới phải dẫn đầu ≥ 2 s<br/>mới thay POI đang giữ"]
     STABLE --> HASPOI{"Đang ở trong<br/>geofence nào?"}
     HASPOI -- Không --> WAIT
     HASPOI -- Có --> TRIG{"Vừa mới bước vào<br/>và đã qua 30 s<br/>từ lần phát trước?"}
     TRIG -- Không --> WAIT
-    TRIG -- Có --> TEXT["Chọn text: ngôn ngữ đang chọn<br/>→ tiếng Việt → bản dịch bất kỳ → Description"]
-    TEXT --> HASTEXT{"Có text?"}
-    HASTEXT -- Không --> NOTEXT["Báo: Không có nội dung thuyết minh"] --> WAIT
-    HASTEXT -- Có --> EVT["Gửi analytics enter_poi và listen"]
-    EVT --> ENQ{"Hàng chờ: đang phát đúng job này,<br/>trùng trong 10 s,<br/>hoặc vừa phát xong dưới 20 s?"}
+    TRIG -- Có --> EVT["Gửi analytics enter_poi"]
+    EVT --> TEXT["Chọn text dự phòng: ngôn ngữ đang chọn<br/>→ tiếng Việt → bản dịch bất kỳ → Description"]
+    TEXT --> ENQ{"Hàng chờ: đang phát đúng job này,<br/>trùng trong 10 s,<br/>hoặc vừa phát xong dưới 20 s?"}
     ENQ -- Có --> WAIT
-    ENQ -- Không --> PLAY["Worker: bỏ job chờ quá 15 s hoặc không còn là POI hiện tại<br/>xin audio focus, phát TTS thiết bị<br/>hiện tem ĐANG THUYẾT MINH + nút Dừng"]
+    ENQ -- Không --> PLAY["Worker: bỏ job chờ quá 15 s hoặc không còn là POI hiện tại<br/>ưu tiên MP3 từ API, dùng TTS khi tải hoặc phát MP3 lỗi<br/>hiện tem ĐANG THUYẾT MINH + nút Dừng khi bắt đầu phát"]
     PLAY --> WAIT["Chờ 4 s"]
     WAIT --> CHECKSTOP{"Khách bấm<br/>Dừng theo dõi?"}
     CHECKSTOP -- Không --> GPS
-    CHECKSTOP -- Có --> STOPPED(["Dừng TTS, xoá hàng chờ,<br/>tắt foreground service"])
+    CHECKSTOP -- Có --> STOPPED(["Dừng audio, xoá hàng chờ,<br/>tắt dịch vụ theo dõi vị trí"])
 ```
 
 ## 4. Sequence: app khách
 
-Từ lúc mở app tới khi nghe xong một POI. Mọi request đều ẩn danh, chỉ kèm header `X-Guest-Session-Id` (GUID lưu trong Preferences).
+Từ lúc mở app tới khi nghe xong một POI. Sự kiện analytics dùng header `X-Guest-Session-Id` (GUID lưu trong Preferences).
 
 ```mermaid
 sequenceDiagram
@@ -155,7 +154,6 @@ sequenceDiagram
     participant CACHE as poi-cache.json
     participant API as Web API
     participant DB as SQLite
-    participant TTS as TTS thiết bị
 
     K->>APP: Mở app
     APP-)API: POST /api/usage/events (app_open)
@@ -183,15 +181,22 @@ sequenceDiagram
 
     Note over APP: Vào geofence POI X, ổn định 2 s, ngoài cooldown 30 s
     APP-)API: POST /api/analytics/event (enter_poi, poiId)
-    APP-)API: POST /api/analytics/event (listen, poiId, 10 s)
-    APP->>TTS: SpeakAsync(text, locale)
+    APP->>API: GET /api/Audio/{poiId}/{lang}
+    alt Tải và phát được MP3
+        API-->>APP: MP3 thuyết minh
+        APP->>APP: Phát MP3
+    else Không tải hoặc không phát được MP3
+        APP->>APP: Đọc bằng TTS của thiết bị
+    end
     APP-->>K: Tem ĐANG THUYẾT MINH + nút Dừng
     opt Khách bấm Dừng
         K->>APP: Dừng
-        APP->>TTS: Huỷ phát
+        APP->>APP: Huỷ phát
     end
-    TTS-->>APP: Phát xong
     APP-->>K: Ẩn tem
+    opt Đã phát ít nhất 1 s
+        APP-)API: POST /api/analytics/event (listen, số giây đã nghe)
+    end
 ```
 
 ## 5. Sequence: quét QR và deep link
@@ -208,10 +213,9 @@ sequenceDiagram
 
     alt Quét bằng app (nút Quét QR)
         K->>APP: Quét QR
-        APP->>APP: Lấy poiId từ: số, POI:id,<br/>URL /p/id hoặc /poi/id
+        APP->>APP: Lấy poiId từ: số, POI:id,<br/>/p/id, /poi/id hoặc foodguide://poi/id
         APP->>API: GET /api/poi/{id}
         API-->>APP: PoiDto
-        APP-->>K: Popup Kết quả QR (giá trị ngẫu nhiên Mạnh/Yếu)
         APP-)API: POST /api/usage/events (qr_scan, poiId)
     else Quét bằng camera thường
         K->>CAM: Quét QR landing
@@ -224,8 +228,11 @@ sequenceDiagram
     end
     APP-->>K: Tab POI → trang chi tiết POI
     K->>APP: Bấm Nghe lại
-    APP->>APP: TTS thiết bị đọc mô tả
-    APP-)API: POST /api/Analytics/event (poi_listen, số giây đã nghe)
+    APP->>API: GET /api/Audio/{poiId}/{lang}
+    APP->>APP: Phát MP3 hoặc dùng TTS dự phòng
+    opt Đã phát ít nhất 1 s
+        APP-)API: POST /api/analytics/event (listen, số giây đã nghe)
+    end
 ```
 
 ## 6. Sequence: quản trị (WebAdmin)

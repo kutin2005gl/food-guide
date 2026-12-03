@@ -203,7 +203,7 @@ Once signed in as an Admin on the dashboard (`/users`) or with a bearer token on
 
 #### Using a new database
 
-The database is not included in the repository. On first run (or if you delete `WebAPI/FoodGuide.db`), the API creates a new one with seven food stalls on Vĩnh Khánh street (District 4, Ho Chi Minh City), each with a 25 m geofence and narration in all six supported languages (`vi`, `en`, `zh`, `ko`, `ja`, `fr`), plus one walking tour that visits them in order. Stall coordinates are approximate.
+The database is not included in the repository. On first run (or if you delete `WebAPI/FoodGuide.db`), the API creates a new one with seven food stalls on Vĩnh Khánh street (District 4, Ho Chi Minh City), each with a 25 m geofence and narration in all six supported languages (`vi`, `en`, `zh`, `ko`, `ja`, `fr`), plus a walking tour of about 740 m that visits them in order. Stall coordinates are approximate.
 
 ### Step 3: Expose the API with ngrok
 
