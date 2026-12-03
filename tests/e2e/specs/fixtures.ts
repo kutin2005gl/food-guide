@@ -14,7 +14,7 @@ export const test = base.extend({
 });
 
 export async function stubMapAssets(context: BrowserContext) {
-  await context.route(/https:\/\/([a-z]+\.)?tile\.openstreetmap\.org\//, route =>
+  await context.route(/https:\/\/([a-z]+\.)?(tile\.openstreetmap\.org|tile\.openstreetmap\.de)\//, route =>
     route.fulfill({ body: transparentTile, contentType: 'image/png' }));
   // Use the same pinned JS, CSS, markers and fonts as WebAdmin, even offline.
   await context.route('https://unpkg.com/leaflet@1.9.4/dist/**', route => {
