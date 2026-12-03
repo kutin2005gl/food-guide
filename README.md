@@ -36,8 +36,8 @@ Visitors exploring a food street often have no easy way to learn the story behin
 
 ### Visitor app
 
-- **Map and GPS tracking** on a Leaflet / OpenStreetMap view, with POI markers and geofence circles.
-- **Automatic narration** when the visitor enters a geofence. Higher priority wins, then the shorter distance.
+- **Map and GPS tracking** on a Leaflet / OpenStreetMap view, with POI markers and geofence circles. The map occupies about 60% of the home screen at the top, with the nearest POI card below.
+- **Automatic narration** when the visitor enters a geofence. Higher priority wins, then the shorter distance. During playback, a banner shows the “Đang thuyết minh” badge, the POI name, and a **Dừng** button to stop narration immediately. The banner hides automatically when playback ends.
 - **Audio queue** that plays one narration at a time, suppresses duplicates, applies cooldowns, drops stale jobs, and responds to Android audio focus.
 - **On-device text-to-speech** in the selected language.
 - **POI list, POI details, and tours.**
@@ -49,6 +49,8 @@ Visitors exploring a food street often have no easy way to learn the story behin
 - **Background location tracking** through an Android foreground service.
 
 ### Admin dashboard
+
+The dashboard uses a warm light theme only, with a sidebar on laptops and bottom navigation on phones. The sign-in page hides the navigation menu. The design targets WCAG AA accessibility. See [DESIGN.md](DESIGN.md) for the design tokens.
 
 | Page | Route | Admin | Staff |
 | --- | --- | :---: | :---: |
@@ -323,7 +325,14 @@ These diagrams come from the design phase and are labelled in Vietnamese and Eng
 
 ## 11. Demo
 
-Screenshots are not yet included. To try the main flow:
+### Screenshots
+
+| Admin dashboard | Visitor app |
+| --- | --- |
+| ![Admin: POI management (laptop)](docs/images/screenshots/admin-pois-laptop.png) | ![Visitor app: map and nearest POI](docs/images/screenshots/app-map.png) |
+| ![Admin: POI management (phone)](docs/images/screenshots/admin-pois-phone.png) | ![Visitor app: narration in progress](docs/images/screenshots/app-narrating.png) |
+
+To try the main flow:
 
 1. Start the API and admin dashboard.
 2. Create a POI and enter its narration on the translations page.
@@ -352,4 +361,3 @@ Screenshots are not yet included. To try the main flow:
 **Suggested next steps**
 
 - Play the server audio in the visitor app when the device has no voice for the language.
-- Add app screenshots.
