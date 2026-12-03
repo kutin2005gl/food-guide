@@ -3,21 +3,21 @@
 Quy tắc giao diện khác (tiếng Việt, route giữ nguyên, WCAG AA, phone + laptop) ở `PRODUCT.md`.
 
 ## Ý tưởng
-Công cụ bản đồ của người đi ăn: bố cục theo bản đồ/tour (từ C) + viền đậm, tiêu đề đậm, nhãn kiểu tem (từ A). Sáng ấm là mặc định cho nội dung; dark mode là toggle.
+Công cụ bản đồ của người đi ăn: bố cục theo bản đồ/tour (từ C) + viền đậm, tiêu đề đậm, nhãn kiểu tem (từ A). Chỉ dùng giao diện sáng ấm (owner chốt 2026-12-03): không có dark mode, không có nút chuyển sáng/tối.
 
-## Token (CSS variables, đặt ở `:root` và `[data-theme="dark"]`)
-| Token | Light | Dark | Dùng cho |
-|---|---|---|---|
-| `--fg-bg` | `#faf6ee` | `#14120f` | nền trang (giấy ấm) |
-| `--fg-surface` | `#ffffff` | `#1e1b17` | thẻ, bảng |
-| `--fg-ink` | `#1c1a16` | `#f3ede2` | chữ chính, viền đậm |
-| `--fg-muted` | `#5d574c` | `#b9b1a2` | chữ phụ (>= 4.5:1) |
-| `--fg-primary` | `#00704a` | `#2fb98a` | hành động chính, active |
-| `--fg-primary-ink` | `#ffffff` | `#06231a` | chữ trên nút primary |
-| `--fg-accent` | `#c8431f` | `#ff7a4d` | tem LIVE/cảnh báo, "Đang thuyết minh" |
-| `--fg-border` | `2px solid var(--fg-ink)` | cùng | viền thẻ/nút (A) |
-| `--fg-radius` | `6px` | cùng | bo góc nhỏ |
-| `--fg-shadow` | `3px 3px 0 var(--fg-ink)` | `3px 3px 0 #000` | bóng cứng của thẻ |
+## Token (CSS variables, đặt ở `:root`)
+| Token | Light | Dùng cho |
+|---|---|---|
+| `--fg-bg` | `#faf6ee` | nền trang (giấy ấm) |
+| `--fg-surface` | `#ffffff` | thẻ, bảng |
+| `--fg-ink` | `#1c1a16` | chữ chính, viền đậm |
+| `--fg-muted` | `#5d574c` | chữ phụ (>= 4.5:1) |
+| `--fg-primary` | `#00704a` | hành động chính, active |
+| `--fg-primary-ink` | `#ffffff` | chữ trên nút primary |
+| `--fg-accent` | `#c8431f` | tem LIVE/cảnh báo, "Đang thuyết minh" |
+| `--fg-border` | `2px solid var(--fg-ink)` | viền thẻ/nút (A) |
+| `--fg-radius` | `6px` | bo góc nhỏ |
+| `--fg-shadow` | `3px 3px 0 var(--fg-ink)` | bóng cứng của thẻ |
 
 ## Chữ
 - Tiêu đề: `Be Vietnam Pro` 700–800 (hỗ trợ tiếng Việt), thân: `Be Vietnam Pro` 400/500. Toạ độ, ID, số liệu, radius: `JetBrains Mono` (hoặc `ui-monospace`). Font tự host hoặc fallback hệ thống, không phụ thuộc CDN lúc demo offline.
@@ -32,7 +32,7 @@ Công cụ bản đồ của người đi ăn: bố cục theo bản đồ/tour 
 - **Điều hướng** tiếng Việt: Tổng quan, Điểm đến, Tour, Mã QR, Thống kê, Giám sát, Tài khoản. Sidebar (laptop) / thanh dưới (phone).
 
 ## App khách (MAUI)
-Bản đồ ở trên (>= 55% chiều cao), dưới là thẻ POI gần nhất. Khi tự phát TTS: tem "ĐANG THUYẾT MINH" + nút Dừng lớn (>= 48dp). Nút nghe tay là phụ. Cùng token màu như web.
+Bản đồ ở trên (>= 55% chiều cao), dưới là thẻ POI gần nhất. Khi tự phát TTS: tem "ĐANG THUYẾT MINH" + nút Dừng lớn (>= 48dp). Nút nghe tay là phụ. Cùng token màu sáng như web, không làm dark mode.
 
 ## Trợ năng
-Tương phản >= 4.5:1 (chữ), 3:1 (viền/icon); mục tiêu chạm >= 44px; tôn trọng `prefers-reduced-motion` và `prefers-color-scheme` (toggle ghi đè, lưu localStorage).
+Tương phản >= 4.5:1 (chữ), 3:1 (viền/icon); mục tiêu chạm >= 44px; tôn trọng `prefers-reduced-motion`. Không theo `prefers-color-scheme` (chỉ light).

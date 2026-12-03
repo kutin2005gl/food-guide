@@ -21,6 +21,9 @@ Cập nhật: 2026-12-01
 | 12 | 2.4 | TTS thật phía server (Azure Speech) | Codex | gpt-6.2-sol (high) | xong (report 12), chưa thử với key Azure thật | `codex/server-tts` |
 | 13 | 2.1 | Test CRUD POI, validate toạ độ | Lead | – | xong (report 13) | `lead/poi-validation` |
 | 14 | fix | Bug app Android: deep link, thẻ ngôn ngữ, dịch thiếu, TTS lỗi | Lead | – | xong, PR #21 (report 14) | `lead/android-bugfix` |
+| 22 | P3 | Bỏ dark mode WebAdmin, chỉ light | Lead | – | PR đang mở | `lead/light-only` |
+| 23 | P3 | Fix Tour response vòng tham chiếu + test | Codex | gpt-6.2-sol (high) | đang chạy | `codex/tour-fix` |
+| 24 | P3 A1 | App MAUI: bản đồ trên, tem Đang thuyết minh + Dừng | agy | gemini-4-hydrogen-medium | đang chạy | `agy/a1-maui` |
 
 ## Git workflow (owner yêu cầu)
 - Mỗi task một branch từ `develop`, PR vào `develop` trên `kutin2005gl/food-guide` (private, remote `foodguide`). Lead review rồi merge (`gh pr merge --merge`). Không push thẳng `develop`/`main`.
@@ -37,7 +40,7 @@ Cập nhật: 2026-12-01
 - Folder rỗng `../wt-lead-android-bugfix` vẫn bị Windows khoá (thử xoá 2026-12-02), bỏ qua; thử lại sau khi reboot.
 
 ## Phase 3: kế hoạch đã chốt (2026-12-02)
-- Hướng visual: HYBRID A+C (owner giao lead quyết). Từ C: bố cục có bản đồ/tour, xanh lá lạnh `#00704a`, chữ mono cho toạ độ/số liệu, app khách bản đồ ở trên. Từ A: viền đậm, tiêu đề đậm, nhãn trạng thái kiểu tem, nền sáng ấm hơn C. Giữ dark mode + toggle. Mockup: artifact ở trên (không dựng thêm mockup hybrid; agy tự dựng theo DESIGN.md).
+- Hướng visual: HYBRID A+C (owner giao lead quyết). Từ C: bố cục có bản đồ/tour, xanh lá lạnh `#00704a`, chữ mono cho toạ độ/số liệu, app khách bản đồ ở trên. Từ A: viền đậm, tiêu đề đậm, nhãn trạng thái kiểu tem, nền sáng ấm hơn C. ~~Giữ dark mode + toggle~~ -> CHỈ LIGHT (owner chốt 2026-12-03). Mockup: artifact ở trên (không dựng thêm mockup hybrid; agy tự dựng theo DESIGN.md).
 - App tự phát TTS khi vào bán kính POI (MainPage.xaml.cs ~600-750); màn app phải hiện "Đang thuyết minh" + nút Dừng; nút nghe tay chỉ phụ.
 - Quota: Claude của owner gần hết (80% tuần, owner không reset free) -> lead CHỈ điều phối: brief ngắn, review `diff --stat` + build + CI, không đọc lại toàn bộ file. Gemini là gói Plus (không phải Pro) -> task agy nhỏ. Codex Plus còn ~97% tuần, effort thấp.
 - Owner xem video/ảnh trong `.lead/evidence/` thay lead; lead chỉ báo kết quả test của worker.
@@ -79,7 +82,7 @@ undmin`). Không tự tắt khi owner đang xem.
 ## Owner đã trả lời
 - Lead toàn quyền quyết định, chỉ hỏi trước hành động nguy hiểm. Nhánh đã merge thì xoá (local + `foodguide`), chỉ giữ `main` và `develop`.
 - Model: Codex `gpt-6.2-sol`, agy `gemini-4-hydrogen`; lead chọn effort.
-- UI: lead quyết → giữ hướng dark mặc định + light toggle, hoàn thiện ở Phase 3, gửi screenshot.
+- UI: CHỈ GIAO DIỆN SÁNG, bỏ nút chuyển sáng/tối (owner chốt 2026-12-03; ghi đè quyết định cũ "dark mặc định + light toggle"). Owner đã duyệt giao diện WebAdmin mới U1-U4.
 - Đồ án cá nhân, owner làm lại một mình. Không deploy (bỏ 4.3), chạy local là đủ.
 - Audio queue (2.4): làm TTS thật; ưu tiên miễn phí, tốn tiền phải hỏi.
 - Database: lead tự quyết, có backup.
