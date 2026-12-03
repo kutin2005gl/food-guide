@@ -320,6 +320,10 @@
     }
 }
 
+.poi-card .fg-stamp-accent {
+    color: var(--fg-ink);
+}
+
 @media (max-width: 480px) {
     .poi-map-canvas {
         height: 300px;

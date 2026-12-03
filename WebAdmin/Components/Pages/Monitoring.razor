@@ -195,7 +195,7 @@
         <section class="fg-card">
             <div class="panel-heading toolbar-heading">
                 <div>
-                    <h2>Chi tiết theo ngày</h2>
+                    <h2 id="monitoring-daily-heading">Chi tiết theo ngày</h2>
                     <p>Dữ liệu được lấy từ API monitoring hiện có.</p>
                 </div>
                 <div class="detail-date-filter">
@@ -220,7 +220,7 @@
             }
             else
             {
-                <div class="table-responsive">
+                <div class="table-responsive" tabindex="0" role="region" aria-labelledby="monitoring-daily-heading">
                     <table class="table cms-table monitoring-table">
                         <thead>
                             <tr>
