@@ -190,6 +190,12 @@ The API base URL is embedded at build time via the `ApiBaseUrl` MSBuild property
 
 Open [FoodGuideApp.slnx](mobile-app/FoodGuideApp.slnx), select a target, and run. Grant location permission for geofence narration and camera permission for QR scanning.
 
+### iOS (IPA không ký)
+
+1. Trên GitHub, mở **Actions → iOS unsigned IPA → Run workflow**. Chọn nhánh và nhập `api_base_url` mà iPhone có thể truy cập, ví dụ địa chỉ HTTPS từ ngrok hoặc URL HTTP của máy chủ trong cùng mạng Wi-Fi. Workflow cũng chạy khi đẩy tag `v*`. Tag và lượt chạy không nhập URL dùng mặc định `http://localhost:5000` (trên iPhone, `localhost` là chính điện thoại). Bản build trên macOS cũng nhận tham số `-p:ApiBaseUrl=<url>`.
+2. Khi workflow hoàn tất, tải artifact **FoodGuideApp-unsigned-ipa** ở mục **Artifacts** và giải nén để lấy `FoodGuideApp-unsigned.ipa`.
+3. Mở IPA trong eSign với chứng chỉ và hồ sơ cấp phép của bạn, hoặc dùng Sideloadly với Apple ID để ký và cài lên iPhone. Bản cài ký bằng Apple ID miễn phí hết hạn sau 7 ngày và cần ký lại.
+
 ### Running tests
 
 Run the Web API integration test suite:

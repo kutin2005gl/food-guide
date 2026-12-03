@@ -1,0 +1,79 @@
+name: iOS unsigned IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: API base URL reachable from the iPhone (defaults to http://localhost:5000)
+        type: string
+        required: false
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'mobile-app/**'
+      - '.github/workflows/ios-ipa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  publish-ios:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      DOTNET_SDK_VERSION: '9.0.319'
+      DOTNET_NOLOGO: true
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ env.DOTNET_SDK_VERSION }}
+
+      - name: Select .NET 9 and Xcode 26.0.1
+        run: |
+          dotnet new globaljson --sdk-version "$DOTNET_SDK_VERSION" --roll-forward disable
+          sudo xcode-select --switch /Applications/Xcode_26.0.1.app/Contents/Developer
+          xcodebuild -version
+
+      - name: Install MAUI iOS workload
+        # This workload set uses .NET for iOS 26.0, matching the selected Xcode.
+        run: dotnet workload install maui-ios --version 9.0.308.1
+
+      - name: Publish unsigned iOS app
+        working-directory: mobile-app/FoodGuideApp
+        env:
+          ApiBaseUrl: ${{ inputs.api_base_url }}
+        run: |
+          plutil -lint Platforms/iOS/Info.plist
+          # Restrict restore to iOS so only the MAUI iOS workload is needed.
+          dotnet publish FoodGuideApp.csproj -f net9.0-ios -c Release -r ios-arm64 \
+            -p:TargetFrameworks=net9.0-ios -p:BuildIpa=true \
+            -p:EnableCodeSigning=false -p:CodesignRequireProvisioningProfile=false \
+            -p:IpaPackagePath="$RUNNER_TEMP/FoodGuideApp-unsigned.ipa"
+
+      - name: Verify IPA or package the app bundle
+        working-directory: mobile-app/FoodGuideApp
+        run: |
+          ipa="$RUNNER_TEMP/FoodGuideApp-unsigned.ipa"
+          if [[ ! -s "$ipa" ]]; then
+            app="bin/Release/net9.0-ios/ios-arm64/FoodGuideApp.app"
+            if [[ ! -f "$app/Info.plist" ]]; then
+              echo "::error::Publish did not produce an IPA or an iOS app bundle."
+              exit 1
+            fi
+
+            staging="$(mktemp -d "$RUNNER_TEMP/ipa.XXXXXX")"
+            mkdir "$staging/Payload"
+            ditto "$app" "$staging/Payload/FoodGuideApp.app"
+            (cd "$staging" && zip -qry "$ipa" Payload)
+          fi
+          unzip -tq "$ipa"
+          unzip -Z1 "$ipa" 'Payload/*.app/Info.plist'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FoodGuideApp-unsigned-ipa
+          path: ${{ runner.temp }}/FoodGuideApp-unsigned.ipa
+          if-no-files-found: error
