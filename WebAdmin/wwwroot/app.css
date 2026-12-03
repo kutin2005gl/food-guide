@@ -1,6 +1,6 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    Food Guide WebAdmin — DESIGN.md (hybrid "Giấy gói" + "Bản đồ")
-   Sáng ấm là mặc định (:root); tối qua [data-theme="dark"] trên <html>.
+   Chỉ giao diện sáng ấm (:root); không có dark mode (owner chốt 2026-12-03).
    ========================================================================== */
 
 :root {
@@ -42,27 +42,6 @@
     --fg-font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", "Segoe UI Mono", "Liberation Mono", Menlo, Monaco, Consolas, monospace;
 }
 
-:root[data-theme="dark"] {
-    color-scheme: dark;
-
-    --fg-bg: #14120f;
-    --fg-surface: #1e1b17;
-    --fg-ink: #f3ede2;
-    --fg-muted: #b9b1a2;
-    --fg-primary: #2fb98a;
-    --fg-primary-ink: #06231a;
-    --fg-accent: #ff7a4d;
-    --fg-border: 2px solid var(--fg-ink);
-    --fg-radius: 6px;
-    --fg-shadow: 3px 3px 0 #000;
-    --fg-shadow-hover: 2px 2px 0 #000;
-
-    --fg-surface-alt: color-mix(in srgb, var(--fg-ink) 7%, var(--fg-surface));
-    --fg-line-subtle: color-mix(in srgb, var(--fg-ink) 22%, transparent);
-    --fg-primary-tint: color-mix(in srgb, var(--fg-primary) 16%, var(--fg-surface));
-    --fg-accent-tint: color-mix(in srgb, var(--fg-accent) 16%, var(--fg-surface));
-}
-
 /* Bootstrap đọc cùng bảng màu */
 :root,
 :root[data-bs-theme] {
@@ -77,11 +56,6 @@
     --bs-link-hover-color-rgb: 0, 112, 74;
     --bs-body-font-family: var(--fg-font-sans);
     --bs-border-radius: var(--fg-radius);
-}
-
-:root[data-theme="dark"] {
-    --bs-link-color-rgb: 47, 185, 138;
-    --bs-link-hover-color-rgb: 47, 185, 138;
 }
 
 html {
@@ -1168,31 +1142,6 @@ code {
     border-radius: var(--fg-radius);
     height: 420px;
     overflow: hidden;
-}
-
-/* ---------- Tạm thời: giữ các trang chưa thiết kế lại đọc được ở nền tối.
-   Bỏ dần khi từng trang được làm lại. ---------- */
-
-:root[data-theme="dark"] .bg-white,
-:root[data-theme="dark"] .bg-light {
-    background-color: var(--fg-surface) !important;
-}
-
-:root[data-theme="dark"] .text-dark,
-:root[data-theme="dark"] .analytics-page :is(h1, h2, h3, strong) {
-    color: var(--fg-ink) !important;
-}
-
-:root[data-theme="dark"] .analytics-page :is(p, small, .rank-copy span) {
-    color: var(--fg-muted) !important;
-}
-
-:root[data-theme="dark"] .text-success {
-    color: var(--fg-primary) !important;
-}
-
-:root[data-theme="dark"] .text-danger {
-    color: var(--fg-accent) !important;
 }
 
 /* ---------- Màn hình nhỏ ---------- */

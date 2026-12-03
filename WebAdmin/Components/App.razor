@@ -5,19 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
 
-    <!-- Giao diện sáng/tối: đặt trước khi tải CSS để không nháy màu -->
+    <!-- Chỉ dùng giao diện sáng (owner chốt 2026-12-03) -->
     <script>
         (function () {
-            var apply = function (theme) {
-                document.documentElement.setAttribute('data-theme', theme);
-                document.documentElement.setAttribute('data-bs-theme', theme);
-            };
-            var saved = null;
-            try { saved = localStorage.getItem('fg-theme'); } catch (e) { }
-            var initial = (saved === 'light' || saved === 'dark')
-                ? saved
-                : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-            apply(initial);
             window.fgFocusWhenReady = function (id) {
                 var tries = 0;
                 (function tick() {
@@ -29,11 +19,6 @@
                         setTimeout(tick, 50);
                     }
                 })();
-            };
-            window.fgToggleTheme = function () {
-                var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-                apply(next);
-                try { localStorage.setItem('fg-theme', next); } catch (e) { }
             };
         })();
     </script>
