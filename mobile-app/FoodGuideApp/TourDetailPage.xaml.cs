@@ -1,6 +1,7 @@
 using FoodGuideApp.Models;
 using FoodGuideApp.Services;
 using Microsoft.Maui.Devices.Sensors;
+using Microsoft.Maui.Networking;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
@@ -118,7 +119,13 @@ public partial class TourDetailPage : ContentPage
                 .Select(stop => new TourStop(stop.Order, stop.PoiId, stop.Name,
                     places[stop.PoiId].Latitude, places[stop.PoiId].Longitude))
                 .ToList();
-            var route = stops.Count >= 2 ? await routeService.GetWalkingRouteAsync(stops) : null;
+            TourRoute? route = null;
+            if (stops.Count >= 2)
+            {
+                route = Connectivity.Current.NetworkAccess == NetworkAccess.Internet
+                    ? await routeService.GetWalkingRouteAsync(stops)
+                    : TourRouteService.BuildEstimatedRoute(stops);
+            }
             var missingStops = stops.Count < ordered.Count;
 
             ShowStops(stops, route);

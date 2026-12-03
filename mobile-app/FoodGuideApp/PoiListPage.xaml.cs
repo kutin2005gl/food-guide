@@ -9,8 +9,10 @@ public partial class PoiListPage : ContentPage
 {
     private readonly PoiService poiService = new();
     private List<PoiListItemViewModel> items = [];
+    private Location? location;
     private bool sortByName;
     private bool loading;
+    private bool locating;
     private bool openingPlace;
 
     public PoiListPage()
@@ -29,42 +31,78 @@ public partial class PoiListPage : ContentPage
         nearSortButton.Text = LanguageManager.Get("Gần nhất", "Nearest", "最近", "가까운 순", "近い順", "Proximité");
         nameSortButton.Text = LanguageManager.Get("Tên A–Z", "Name A–Z", "名称 A–Z", "이름순", "名前順", "Nom A–Z");
         retryButton.Text = LanguageManager.Get("Thử lại", "Retry", "重试", "다시 시도", "再試行", "Réessayer");
-        await LoadPoisAsync();
+        await Task.WhenAll(LoadPoisAsync(), UpdateLocationAsync());
     }
 
     private async Task LoadPoisAsync()
     {
         if (loading)
             return;
-        loading = loadingIndicator.IsRunning = loadingIndicator.IsVisible = true;
-        emptyCard.IsVisible = false;
-        poiCollectionView.IsVisible = false;
+        loading = true;
+        loadingIndicator.IsRunning = loadingIndicator.IsVisible = items.Count == 0;
+        if (loadingIndicator.IsVisible)
+            emptyCard.IsVisible = false;
+
         try
         {
-            var request = poiService.GetPoisAsync();
-            var location = await GetLocationAsync();
-            var pois = await request;
-            var language = LanguageManager.CurrentLanguage;
-            items = pois.Select(poi => new PoiListItemViewModel(
-                poi,
-                PoiNavigationService.GetPoiTextByLanguage(poi, language),
-                PoiNavigationService.CreateCachedImageSource(poi.ImageUrl),
-                GetDistance(poi, location),
-                string.Join(" · ", (poi.Translations ?? [])
-                    .Where(t => !string.IsNullOrWhiteSpace(t.Language) && !string.IsNullOrWhiteSpace(t.Text))
-                    .Select(t => t.Language.ToUpperInvariant()).Distinct())
-            )).ToList();
+            var cached = await PoiCacheService.LoadAsync();
+            if (cached.Count > 0)
+                ShowPois(cached);
+
+            var pois = await poiService.GetPoisAsync();
+            if (!poiService.LastLoadFailed || items.Count == 0)
+                ShowPois(pois);
         }
         finally
         {
             loading = loadingIndicator.IsRunning = loadingIndicator.IsVisible = false;
+        }
+    }
+
+    private void ShowPois(IReadOnlyList<Poi> pois)
+    {
+        var language = LanguageManager.CurrentLanguage;
+        items = pois.Select(poi => new PoiListItemViewModel(
+            poi,
+            PoiNavigationService.GetPoiTextByLanguage(poi, language),
+            PoiNavigationService.CreateCachedImageSource(poi.ImageUrl),
+            GetDistance(poi, location),
+            string.Join(" · ", (poi.Translations ?? [])
+                .Where(t => !string.IsNullOrWhiteSpace(t.Language) && !string.IsNullOrWhiteSpace(t.Text))
+                .Select(t => t.Language.ToUpperInvariant()).Distinct())
+        )).ToList();
+        loadingIndicator.IsRunning = loadingIndicator.IsVisible = false;
+        ShowPlaces();
+    }
+
+    private async Task UpdateLocationAsync()
+    {
+        if (locating)
+            return;
+
+        locating = true;
+        try
+        {
+            var updatedLocation = await GetLocationAsync();
+            if (location is null && updatedLocation is null)
+                return;
+
+            location = updatedLocation;
+            if (items.Count == 0)
+                return;
+
+            items = items.Select(item => item with { DistanceMeters = GetDistance(item.Poi, location) }).ToList();
             ShowPlaces();
+        }
+        finally
+        {
+            locating = false;
         }
     }
 
     private void ShowPlaces()
     {
-        if (loading || poiCollectionView is null)
+        if (poiCollectionView is null || loadingIndicator?.IsVisible == true)
             return;
 
         var query = searchEntry.Text?.Trim() ?? "";
@@ -123,7 +161,8 @@ public partial class PoiListPage : ContentPage
         ShowPlaces();
     }
 
-    private async void OnRetryClicked(object sender, EventArgs e) => await LoadPoisAsync();
+    private async void OnRetryClicked(object sender, EventArgs e) =>
+        await Task.WhenAll(LoadPoisAsync(), UpdateLocationAsync());
 
     private async void OnPoiSelected(object sender, SelectionChangedEventArgs e)
     {
