@@ -1,5 +1,5 @@
-import type { Locator } from '@playwright/test';
-import { capture, expect, login, navigate, openLogin, openMainMenu, seededPoi, test, waitForPoiMap } from './fixtures';
+import type { Locator, TestInfo } from '@playwright/test';
+import { capture, expect, login, navigate, openLogin, openMainMenu, seededPoi, test, waitForPoiPageAfterLogin } from './fixtures';
 import { checkRestoredPoiMap, createAndEditPoi, createAndReorderTour } from './journeys';
 
 test('Đăng nhập bằng bàn phím và đăng xuất @flow', async ({ page }) => {
@@ -21,8 +21,7 @@ test('Đăng nhập bằng bàn phím và đăng xuất @flow', async ({ page })
   await page.keyboard.press('Tab');
   await expectKeyboardFocus(submit);
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/pois$/);
-  await waitForPoiMap(page);
+  await waitForPoiPageAfterLogin(page);
 
   const nav = await openMainMenu(page);
   await expect(nav.getByText('Quản trị viên')).toBeVisible();
@@ -44,9 +43,15 @@ async function expectKeyboardFocus(control: Locator) {
   })).toBe(true);
 }
 
+function workflowName(prefix: string, info: TestInfo) {
+  // A previous attempt may already have written to the shared database.
+  const name = `${prefix} ${info.project.name}`;
+  return info.retry ? `${name} (${info.retry + 1})` : name;
+}
+
 test('Điểm đến: bản đồ, danh sách, thêm và sửa POI @flow', async ({ page }, info) => {
   await login(page);
-  const updated = await createAndEditPoi(page, 'Điểm kiểm thử ' + info.project.name, async step => {
+  const updated = await createAndEditPoi(page, workflowName('Điểm kiểm thử', info), async step => {
     if (step !== 'poi-list') await capture(page, info, step);
   });
   await navigate(page, 'Tổng quan', '/');
@@ -96,5 +101,5 @@ test('Điểm đến: tải, dữ liệu rỗng, lỗi 503 và thử lại @flow
 test('Tour: tạo hai điểm dừng và cập nhật thứ tự @flow', async ({ page, request }, info) => {
   await login(page);
   await navigate(page, 'Tour', '/tours');
-  await createAndReorderTour(page, request, 'Tour kiểm thử ' + info.project.name);
+  await createAndReorderTour(page, request, workflowName('Tour kiểm thử', info));
 });

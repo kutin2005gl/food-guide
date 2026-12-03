@@ -1,0 +1,6 @@
+## Report: 42-e2e-flaky
+
+- **Summary** — Both click and keyboard login now wait for the rendered POI heading, the `/pois` URL, and the map marker. Playwright allows 90 seconds per test and 15 seconds per assertion by default. Phone tests get one retry in CI, and a pass on retry still fails CI as flaky. Retried POI and Tour workflows use distinct names to avoid matching records from the first attempt.
+- **Files changed** — [playwright.config.ts](D:/DoAnTMAT/feature_update/wt-codex-e2e/tests/e2e/playwright.config.ts), [fixtures.ts](D:/DoAnTMAT/feature_update/wt-codex-e2e/tests/e2e/specs/fixtures.ts), and [workflows.spec.ts](D:/DoAnTMAT/feature_update/wt-codex-e2e/tests/e2e/specs/workflows.spec.ts). Work left uncommitted as requested.
+- **Commands run and results** — `npx playwright test --list` passed and discovered 33 tests. `git diff --check` passed. Both `npm test -- --grep-invert '@readme|@demo' --reporter=list --output=node_modules/.cache/playwright` and `dotnet test FoodGuide.Tests.slnx` stopped before running tests because the sandbox denied access to `C:\Users\nhatt\AppData\Roaming\NuGet\NuGet.Config`.
+- **Open issues for lead** — Browser behavior and the effect on phone flakiness under load remain unverified. The README screenshot and demo cases were listed only because running them can write artifacts outside `tests/e2e/`.

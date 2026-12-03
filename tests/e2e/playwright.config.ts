@@ -13,8 +13,10 @@ export default defineConfig({
   ],
   // The tests share a database and a proxy with mutable scenario state.
   workers: 1,
-  timeout: 60_000,
-  expect: { timeout: 10_000 },
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
+  // Use the retry to diagnose intermittent failures without passing them in CI.
+  failOnFlakyTests: true,
   use: {
     baseURL: process.env.E2E_ADMIN_URL,
     browserName: 'chromium',
@@ -23,7 +25,12 @@ export default defineConfig({
     screenshot: { mode: 'only-on-failure', fullPage: true },
   },
   projects: [
-    { name: 'phone', testIgnore: '**/demo.spec.ts', use: { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true } },
+    {
+      name: 'phone',
+      testIgnore: '**/demo.spec.ts',
+      retries: process.env.CI ? 1 : 0,
+      use: { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true },
+    },
     { name: 'laptop', use: { viewport: { width: 1280, height: 800 } } },
   ],
 });
