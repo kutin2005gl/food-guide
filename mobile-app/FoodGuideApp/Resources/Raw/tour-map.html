@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-load-id="__MAP_LOAD_ID__">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link id="leafletStyles" rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     :root {
       --fg-bg: #faf6ee;
@@ -198,7 +198,17 @@
       marker.openPopup();
     }
 
-    ensureMap();
+    function getTourMapReadiness() {
+      const loadId = document.documentElement.dataset.loadId;
+      try {
+        if (!document.getElementById('leafletStyles').sheet) return `${loadId}:failed`;
+        ensureMap();
+        return `${loadId}:ready`;
+      } catch (error) {
+        console.error(error);
+        return `${loadId}:failed`;
+      }
+    }
   </script>
 </body>
 </html>

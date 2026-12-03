@@ -1,6 +1,7 @@
 using FoodGuideApp.Models;
 using FoodGuideApp.Services;
 using Microsoft.Maui.Devices.Sensors;
+using Microsoft.Maui.Networking;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
@@ -10,6 +11,7 @@ namespace FoodGuideApp;
 public partial class TourDetailPage : ContentPage
 {
     private const string RouteMapAssetName = "tour-map.html";
+    private static readonly TimeSpan MapLoadTimeout = TimeSpan.FromSeconds(10);
 
     private readonly Tour tour;
     private readonly PoiService poiService = new();
@@ -17,7 +19,7 @@ public partial class TourDetailPage : ContentPage
     private Dictionary<int, Poi> places = [];
     private TourPoiDisplayItem? selectedStop;
 
-    private bool isMapSourceLoaded;
+    private (string Id, TaskCompletionSource<bool> Readiness)? mapLoad;
     private bool isMapReady;
     private bool isRouteLoading;
     private bool isRouteLoaded;
@@ -33,11 +35,7 @@ public partial class TourDetailPage : ContentPage
     {
         base.OnAppearing();
         ApplyLocalization();
-        if (isRouteLoaded)
-            return;
-
-        await LoadRouteMapSourceAsync();
-        await LoadRouteAsync();
+        await LoadMapAndRouteAsync();
     }
 
     private void ApplyLocalization()
@@ -59,6 +57,7 @@ public partial class TourDetailPage : ContentPage
         routeErrorTitle.Text = LanguageManager.Get("Không tải được lộ trình", "Route unavailable",
             "无法加载路线", "경로를 불러올 수 없습니다", "ルートを読み込めません", "Itinéraire indisponible");
         retryRouteButton.Text = LanguageManager.Get("Thử lại", "Retry", "重试", "다시 시도", "再試行", "Réessayer");
+        retryMapButton.Text = retryRouteButton.Text;
         emptyStopsLabel.Text = LanguageManager.Get("Tour chưa có điểm dừng.", "This tour has no stops.", "此路线暂无停靠点。",
             "이 투어에는 정류장이 없습니다.", "このツアーに立ち寄り先はありません。", "Ce circuit ne comporte aucune étape.");
         SemanticProperties.SetDescription(tourMap, LanguageManager.Get(
@@ -69,34 +68,76 @@ public partial class TourDetailPage : ContentPage
             ShowStops([], null);
     }
 
-    // Nạp trang HTML Leaflet (Resources/Raw/tour-map.html) vào WebView một lần.
+    private Task LoadMapAndRouteAsync() =>
+        Task.WhenAll(LoadRouteMapSourceAsync(), isRouteLoaded ? Task.CompletedTask : LoadRouteAsync());
+
     private async Task LoadRouteMapSourceAsync()
     {
-        if (isMapSourceLoaded)
+        if (isMapReady)
             return;
 
-        isMapSourceLoaded = true;
+        mapLoad?.Readiness.TrySetResult(false);
+        var loadId = Guid.NewGuid().ToString("N");
+        var readiness = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        mapLoad = (loadId, readiness);
+        retryMapButton.IsVisible = false;
+        mapStatusLabel.Text = LanguageManager.Get("Đang tải lộ trình…", "Loading route…", "正在加载路线…",
+            "경로를 불러오는 중…", "ルートを読み込み中…", "Chargement de l’itinéraire…");
+        var ready = false;
         try
         {
             await using var stream = await FileSystem.OpenAppPackageFileAsync(RouteMapAssetName);
             using var reader = new StreamReader(stream);
-            tourMap.Source = new HtmlWebViewSource { Html = await reader.ReadToEndAsync() };
+            var html = await reader.ReadToEndAsync();
+            if (mapLoad?.Id != loadId)
+                return;
+
+            tourMap.Source = new HtmlWebViewSource { Html = html.Replace("__MAP_LOAD_ID__", loadId) };
+            ready = await readiness.Task.WaitAsync(MapLoadTimeout);
         }
         catch (Exception ex)
         {
-            isMapSourceLoaded = false;
             Debug.WriteLine($"[TOUR MAP] Không nạp được {RouteMapAssetName}: {ex.Message}");
         }
+
+        if (mapLoad?.Id != loadId)
+            return;
+
+        mapLoad = null;
+        isMapReady = ready;
+        if (isMapReady)
+        {
+            mapStatusOverlay.IsVisible = false;
+            resetMapButton.IsVisible = true;
+            await RenderRouteAsync();
+            return;
+        }
+
+        mapStatusLabel.Text = LanguageManager.Get("Không tải được bản đồ", "Could not load the map",
+            "无法加载地图", "지도를 불러올 수 없습니다", "地図を読み込めません", "Impossible de charger la carte");
+        retryMapButton.IsVisible = true;
     }
 
     private async void OnTourMapNavigated(object? sender, WebNavigatedEventArgs e)
     {
-        if (e.Result != WebNavigationResult.Success)
+        if (e.Result != WebNavigationResult.Success || mapLoad is not { } load)
             return;
 
-        isMapReady = true;
-        if (routePayload is not null)
-            await RenderRouteAsync();
+        try
+        {
+            var status = await tourMap.EvaluateJavaScriptAsync(
+                "typeof getTourMapReadiness === 'function' ? getTourMapReadiness() : ''");
+            // Match the HTML load ID so a late navigation cannot complete a retry.
+            status = status?.Trim('"');
+            if (status == $"{load.Id}:ready")
+                load.Readiness.TrySetResult(true);
+            else if (status == $"{load.Id}:failed")
+                load.Readiness.TrySetResult(false);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TOUR MAP JS ERROR] {ex.Message}");
+        }
     }
 
     // Lấy toạ độ các điểm, xin đường đi bộ từ OSRM (hoặc ước lượng) rồi vẽ lên bản đồ.
@@ -118,7 +159,13 @@ public partial class TourDetailPage : ContentPage
                 .Select(stop => new TourStop(stop.Order, stop.PoiId, stop.Name,
                     places[stop.PoiId].Latitude, places[stop.PoiId].Longitude))
                 .ToList();
-            var route = stops.Count >= 2 ? await routeService.GetWalkingRouteAsync(stops) : null;
+            TourRoute? route = null;
+            if (stops.Count >= 2)
+            {
+                route = Connectivity.Current.NetworkAccess == NetworkAccess.Internet
+                    ? await routeService.GetWalkingRouteAsync(stops)
+                    : TourRouteService.BuildEstimatedRoute(stops);
+            }
             var missingStops = stops.Count < ordered.Count;
 
             ShowStops(stops, route);
@@ -318,11 +365,7 @@ public partial class TourDetailPage : ContentPage
             await RunMapScriptAsync("resetMap();");
     }
 
-    private async void OnRetryRouteClicked(object? sender, EventArgs e)
-    {
-        await LoadRouteMapSourceAsync();
-        await LoadRouteAsync();
-    }
+    private async void OnRetryRouteClicked(object? sender, EventArgs e) => await LoadMapAndRouteAsync();
 
     private async void OnBackClicked(object? sender, EventArgs e) => await Navigation.PopAsync();
 

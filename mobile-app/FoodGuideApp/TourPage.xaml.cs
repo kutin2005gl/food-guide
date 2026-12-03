@@ -26,30 +26,45 @@ public partial class TourPage : ContentPage
     {
         if (loading)
             return;
-        loading = tourLoading.IsRunning = tourLoading.IsVisible = true;
-        tourEmptyCard.IsVisible = false;
+        loading = true;
+        tourLoading.IsRunning = tourLoading.IsVisible = tourCollectionView.ItemsSource is null;
+        if (tourLoading.IsVisible)
+            tourEmptyCard.IsVisible = false;
+
         try
         {
-            var tours = await tourApi.GetToursAsync();
-            tourCollectionView.ItemsSource = tours;
-            tourCountStamp.IsVisible = tours.Count > 0;
-            tourCountLabel.Text = LanguageManager.Get($"{tours.Count} TOUR", $"{tours.Count} TOURS",
-                $"{tours.Count} 条路线", $"{tours.Count}개 투어", $"{tours.Count} 件のツアー", $"{tours.Count} CIRCUITS");
-            noTourDataLabel.Text = UiText.NoTourData;
-            retryTourButton.IsVisible = false;
-            tourEmptyCard.IsVisible = tours.Count == 0;
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[TOUR API] {ex.Message}");
-            noTourDataLabel.Text = LanguageManager.Get("Không tải được danh sách tour", "Could not load tours",
-                "无法加载路线", "투어를 불러올 수 없습니다", "ツアーを読み込めません", "Impossible de charger les circuits");
-            retryTourButton.IsVisible = tourEmptyCard.IsVisible = true;
+            var cached = await tourApi.GetCachedToursAsync();
+            if (cached is not null)
+                ShowTours(cached);
+
+            var tours = await tourApi.RefreshToursAsync();
+            if (tours is not null)
+            {
+                ShowTours(tours);
+            }
+            else if (tourCollectionView.ItemsSource is null)
+            {
+                noTourDataLabel.Text = LanguageManager.Get("Không tải được danh sách tour", "Could not load tours",
+                    "无法加载路线", "투어를 불러올 수 없습니다", "ツアーを読み込めません", "Impossible de charger les circuits");
+                retryTourButton.IsVisible = tourEmptyCard.IsVisible = true;
+            }
         }
         finally
         {
             loading = tourLoading.IsRunning = tourLoading.IsVisible = false;
         }
+    }
+
+    private void ShowTours(IReadOnlyList<Tour> tours)
+    {
+        tourLoading.IsRunning = tourLoading.IsVisible = false;
+        tourCollectionView.ItemsSource = tours;
+        tourCountStamp.IsVisible = tours.Count > 0;
+        tourCountLabel.Text = LanguageManager.Get($"{tours.Count} TOUR", $"{tours.Count} TOURS",
+            $"{tours.Count} 条路线", $"{tours.Count}개 투어", $"{tours.Count} 件のツアー", $"{tours.Count} CIRCUITS");
+        noTourDataLabel.Text = UiText.NoTourData;
+        retryTourButton.IsVisible = false;
+        tourEmptyCard.IsVisible = tours.Count == 0;
     }
 
     private async void OnRetryTourClicked(object sender, EventArgs e) => await LoadToursAsync();
