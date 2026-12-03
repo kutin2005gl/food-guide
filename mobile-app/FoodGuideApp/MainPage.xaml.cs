@@ -163,6 +163,8 @@ namespace FoodGuideApp
                 !isTracking ||
                 stablePoiId == poiId ||
                 nearestPoiId == poiId;
+            audioManager.PlaybackStarted += OnPlaybackStarted;
+            audioManager.PlaybackEnded += _ => HideSpeakingBanner();
 
             mapWebView.Source = new HtmlWebViewSource
             {
@@ -299,10 +301,11 @@ namespace FoodGuideApp
                 "지오펜스 확인 중...",
                 "ジオフェンス確認中...",
                 "Vérification de la zone...");
-            geofenceLabel.TextColor = Colors.Orange;
+            geofenceLabel.TextColor = Color.FromArgb("#c8431f");
 
             // Reset trạng thái tracking
             isTracking = true;
+            liveBadge.IsVisible = true;
             
             lastMapUpdateTime = DateTime.MinValue;
             lastPoiCheckTime = DateTime.MinValue;
@@ -327,6 +330,7 @@ namespace FoodGuideApp
         {
             if (!isTracking) return;
             audioManager.StopAll();
+            HideSpeakingBanner();
             foregroundTrackingService.Stop();
             isTracking = false;
             trackingCts.Cancel();
@@ -344,6 +348,7 @@ namespace FoodGuideApp
 
             MainThread.BeginInvokeOnMainThread(() =>
             {
+                liveBadge.IsVisible = false;
                 geofenceLabel.Text = LanguageManager.Get(
                     "Đã dừng theo dõi",
                     "Tracking stopped",
@@ -641,7 +646,7 @@ namespace FoodGuideApp
                         $"지오펜스 진입: {bestPoi.Name} ({bestDistance:F1}m)",
                         $"ジオフェンスに入りました: {bestPoi.Name} ({bestDistance:F1}m)",
                         $"Entrée dans la zone : {bestPoi.Name} ({bestDistance:F1}m)");
-                    geofenceLabel.TextColor = Colors.Green;
+                    geofenceLabel.TextColor = Color.FromArgb("#00704a");
                 }
                 else
                 {
@@ -652,7 +657,7 @@ namespace FoodGuideApp
                         "지오펜스 영역 밖",
                         "ジオフェンス外です",
                         "Hors de la zone geofence");
-                    geofenceLabel.TextColor = Colors.Red;
+                    geofenceLabel.TextColor = Color.FromArgb("#c8431f");
                 }
             });
 
@@ -750,6 +755,7 @@ namespace FoodGuideApp
             }
             catch (Exception ex)
             {
+                HideSpeakingBanner();
                 Debug.WriteLine($"[TTS ERROR] {bestPoi.Name}: {ex.Message}");
 
                 MainThread.BeginInvokeOnMainThread(() =>
@@ -1166,7 +1172,35 @@ namespace FoodGuideApp
         {
             base.OnDisappearing();
 
-            audioManager.StopCurrent(); 
+            audioManager.StopCurrent();
+            HideSpeakingBanner();
+        }
+
+        // Công dụng: xử lý nút Dừng khi app đang tự phát thuyết minh TTS.
+        private void OnStopTtsClicked(object sender, EventArgs e)
+        {
+            audioManager.StopCurrent();
+            HideSpeakingBanner();
+        }
+
+        // Công dụng: hiển thị tem ĐANG THUYẾT MINH + tên POI + nút Dừng khi TTS thật sự bắt đầu.
+        private void OnPlaybackStarted(AudioJob job)
+        {
+            var poiName = geoPois.FirstOrDefault(p => p.Id == job.PoiId)?.Name;
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                ttsPoiNameLabel.Text = string.IsNullOrWhiteSpace(poiName) ? "Điểm đến" : poiName;
+                ttsBannerBorder.IsVisible = true;
+            });
+        }
+
+        // Công dụng: ẩn tem ĐANG THUYẾT MINH.
+        private void HideSpeakingBanner()
+        {
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                ttsBannerBorder.IsVisible = false;
+            });
         }
         // Công dụng: hiển thị thông tin POI theo ngôn ngữ hiện tại.
         private void ShowPoiDetails(Poi poi)
