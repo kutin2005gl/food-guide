@@ -1,0 +1,6 @@
+## Report: 23-tour-cycle-fix
+
+- **Summary** — POST and PUT now return the same flat DTO as GET, with POIs in route order. Both writes return HTTP 400 for blank names or unknown POI IDs. WebAdmin checks the save status and reloads the list, so its existing code works with the new response.
+- **Files changed** — [TourController.cs](D:/DoAnTMAT/feature_update/wt-codex-tour-fix/WebAPI/Controllers/TourController.cs), [TourResponseDto.cs](D:/DoAnTMAT/feature_update/wt-codex-tour-fix/WebAPI/Models/TourResponseDto.cs), [TourTests.cs](D:/DoAnTMAT/feature_update/wt-codex-tour-fix/tests/WebAPI.Tests/TourTests.cs), [lead report](D:/DoAnTMAT/feature_update/wt-codex-tour-fix/.lead/reports/23-tour-cycle-fix.md).
+- **Verification** — The new integration test reproduced the `TourPois.Tour` serialization cycle on the original controller. After the fix, `dotnet build --no-restore` passed with zero warnings, all 71 tests passed, and `git diff --check` passed. Restore used a temporary NuGet configuration because the sandbox blocked the user configuration.
+- **Open issues for the lead** — None. The changes are ready for the lead to commit.

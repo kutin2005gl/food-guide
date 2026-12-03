@@ -3,11 +3,16 @@
 @implements IDisposable
 @inject DashboardApiClient Api
 @inject NavigationManager Nav
+@inject WebAdmin.Services.UserSession Session
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
+<div class="page@(Session.IsLoggedIn ? "" : " page--guest")">
+    @* Chưa đăng nhập: không hiện menu, trang đăng nhập chiếm toàn màn hình *@
+    @if (Session.IsLoggedIn)
+    {
+        <div class="sidebar">
+            <NavMenu />
+        </div>
+    }
 
     <main>
         <article class="content">
@@ -32,6 +37,7 @@
     protected override void OnInitialized()
     {
         Api.AccessDenied += ShowAccessDenied;
+        Session.OnChange += RefreshLayout;
         Nav.LocationChanged += ClearAccessDenied;
     }
 
@@ -47,9 +53,12 @@
         StateHasChanged();
     });
 
+    private void RefreshLayout() => _ = InvokeAsync(StateHasChanged);
+
     public void Dispose()
     {
         Api.AccessDenied -= ShowAccessDenied;
+        Session.OnChange -= RefreshLayout;
         Nav.LocationChanged -= ClearAccessDenied;
     }
 }
