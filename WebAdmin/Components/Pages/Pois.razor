@@ -478,10 +478,9 @@
                                     // Map mới (div được Blazor tạo lại sau skeleton/lỗi/lưu): buộc fit lại theo marker.
                                     this.lastFitKey = '';
                                     this.map = L.map(el, { zoomControl: true }).setView([10.7769, 106.7009], 15);
-                                    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-                                        maxZoom: 20,
-                                        subdomains: 'abcd',
-                                        attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+                                    L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
+                                        maxZoom: 19,
+                                        attribution: '&copy; OpenStreetMap contributors'
                                     }).addTo(this.map);
                                     this.layerGroup = L.layerGroup().addTo(this.map);
                                     this.map.on('click', function (ev) {

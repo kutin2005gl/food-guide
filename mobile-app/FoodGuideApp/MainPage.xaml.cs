@@ -83,10 +83,9 @@ namespace FoodGuideApp
     function initMap() {
       if (map) return;
       map = L.map('map').setView([16.0471, 108.2068], 15);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        maxZoom: 20,
-        subdomains: 'abcd',
-        attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+      L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
       }).addTo(map);
       poiLayer.addTo(map);
       geofenceLayer.addTo(map);
