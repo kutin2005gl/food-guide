@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using BCrypt.Net;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,14 +16,19 @@ namespace WebAPI.Controllers;
 [Authorize(Roles = DashboardAuthentication.Admin)]
 public class AuthController(AppDbContext db, JwtTokens tokens) : ControllerBase
 {
+    private static readonly string MissingAccountHash =
+        BCrypt.Net.BCrypt.HashPassword(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
+
     [HttpPost("login")]
     [AllowAnonymous]
+    [RequestLimits.Policy(RequestLimits.Login)]
+    [RequestSizeLimit(4 * 1024)]
     public async Task<IActionResult> Login([FromBody] LoginDto dto)
     {
         var user = await db.AdminUsers.AsNoTracking()
             .FirstOrDefaultAsync(u => u.Username == dto.Username);
 
-        if (user == null || !PasswordMatches(dto.Password, user.PasswordHash))
+        if (!PasswordMatches(dto.Password, user?.PasswordHash ?? MissingAccountHash) || user is null)
             return Unauthorized(new { message = "Tên đăng nhập hoặc mật khẩu không đúng." });
 
         if (!user.IsActive)
