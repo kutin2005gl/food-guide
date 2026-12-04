@@ -18,6 +18,7 @@ public class AuthController(AppDbContext db, JwtTokens tokens) : ControllerBase
 {
     private static readonly string MissingAccountHash =
         BCrypt.Net.BCrypt.HashPassword(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
+    private const string StaffPoiRequired = "Tài khoản Staff phải được gán một địa điểm đang hoạt động.";
 
     [HttpPost("login")]
     [AllowAnonymous]
@@ -57,9 +58,8 @@ public class AuthController(AppDbContext db, JwtTokens tokens) : ControllerBase
         if (dto.Password.Length < 8)
             return BadRequest(new { message = "Mật khẩu phải có ít nhất 8 ký tự." });
 
-        if (dto.Role == DashboardAuthentication.Staff && dto.PoiId is int poiId &&
-            !await db.Pois.AnyAsync(p => p.Id == poiId))
-            return BadRequest(new { message = "Không tìm thấy địa điểm được gán." });
+        if (dto.Role == DashboardAuthentication.Staff && !await IsActivePoiAsync(dto.PoiId))
+            return BadRequest(new { message = StaffPoiRequired });
 
         var exists = await db.AdminUsers
             .AnyAsync(u => u.Username == dto.Username);
@@ -99,6 +99,28 @@ public class AuthController(AppDbContext db, JwtTokens tokens) : ControllerBase
         return Ok(users);
     }
 
+    [HttpPut("users/{id}")]
+    public async Task<IActionResult> UpdateUser(int id, [FromBody] UpdateUserDto dto)
+    {
+        if (dto.Role is not (DashboardAuthentication.Admin or DashboardAuthentication.Staff))
+            return BadRequest(new { message = "Vai trò phải là Admin hoặc Staff." });
+
+        var user = await db.AdminUsers.FindAsync(id);
+        if (user is null) return NotFound();
+
+        if (User.FindFirstValue(ClaimTypes.NameIdentifier) == id.ToString(CultureInfo.InvariantCulture) &&
+            dto.Role != user.Role)
+            return BadRequest(new { message = "Bạn không thể đổi vai trò của chính mình." });
+
+        if (dto.Role == DashboardAuthentication.Staff && !await IsActivePoiAsync(dto.PoiId))
+            return BadRequest(new { message = StaffPoiRequired });
+
+        user.Role = dto.Role;
+        user.PoiId = dto.PoiId;
+        await db.SaveChangesAsync();
+        return Ok(new { message = "Cập nhật tài khoản thành công." });
+    }
+
     [HttpPut("users/{id}/toggle")]
     public async Task<IActionResult> ToggleActive(int id)
     {
@@ -108,11 +130,17 @@ public class AuthController(AppDbContext db, JwtTokens tokens) : ControllerBase
         var user = await db.AdminUsers.FindAsync(id);
         if (user == null) return NotFound();
 
+        if (!user.IsActive && user.Role == DashboardAuthentication.Staff && !await IsActivePoiAsync(user.PoiId))
+            return BadRequest(new { message = StaffPoiRequired });
+
         user.IsActive = !user.IsActive;
         await db.SaveChangesAsync();
 
         return Ok(new { user.IsActive });
     }
+
+    private async Task<bool> IsActivePoiAsync(int? poiId) =>
+        poiId is int id && await db.Pois.AnyAsync(p => p.Id == id && p.IsActive);
 
     private static bool PasswordMatches(string password, string hash)
     {
@@ -128,4 +156,5 @@ public class AuthController(AppDbContext db, JwtTokens tokens) : ControllerBase
 
     public record LoginDto(string Username, string Password);
     public record RegisterDto(string Username, string Password, string FullName, string Role, int? PoiId);
+    public record UpdateUserDto(string Role, int? PoiId);
 }

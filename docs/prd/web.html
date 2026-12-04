@@ -248,7 +248,7 @@
   </thead>
   <tbody>
     <tr><td><strong>Admin</strong></td><td>Quản lý mọi POI, tour, ngôn ngữ và tài khoản. Xem thống kê và giám sát.</td></tr>
-    <tr><td><strong>Staff</strong></td><td>Quản lý thông tin, ảnh, bản dịch, nghe thử và tải QR cho một POI được gán. Xem danh sách tour.</td></tr>
+    <tr><td><strong>Staff</strong></td><td>Quản lý thông tin, ảnh, bản dịch, nghe thử và tải QR cho một POI đang hoạt động được gán khi tạo hoặc cập nhật tài khoản. Xem danh sách tour.</td></tr>
     <tr><td><strong>Khách tham quan</strong></td><td>Mở landing từ QR, đọc nội dung theo ngôn ngữ chọn và mở app. Khách không cần tài khoản.</td></tr>
   </tbody>
 </table>
@@ -273,7 +273,7 @@
   </thead>
   <tbody>
     <tr><td>F-20</td><td>Đăng nhập</td><td><code>/login</code></td><td>Có</td><td>Có</td></tr>
-    <tr><td>F-21</td><td>Tổng quan</td><td><code>/</code></td><td>Có</td><td>Có</td></tr>
+    <tr><td>F-21</td><td>Tổng quan</td><td><code>/</code></td><td>Tất cả lối tắt</td><td>Lối tắt Điểm đến, Nội dung thuyết minh, Audio, Mã QR và Tour</td></tr>
     <tr><td>F-22</td><td>Điểm đến</td><td><code>/pois</code></td><td>Xem, tạo, sửa, xoá</td><td>Xem và sửa POI được gán</td></tr>
     <tr><td>F-23</td><td>Nội dung thuyết minh</td><td><code>/translations</code></td><td>Mọi POI trong danh sách</td><td>POI được gán</td></tr>
     <tr><td>F-24</td><td>Quản lý Audio</td><td><code>/audio</code></td><td>Mọi POI trong danh sách</td><td>POI được gán</td></tr>
@@ -306,7 +306,7 @@
 <p><em>Là người vận hành, tôi muốn tìm nhanh màn hình cần dùng.</em></p>
 
 <ul>
-  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Trang hiển thị lối tắt tới Điểm đến, Nội dung thuyết minh, Audio, QR, Tour, Ngôn ngữ, Thống kê và Giám sát. Staff vẫn thấy các lối tắt Ngôn ngữ, Thống kê và Giám sát tại Tổng quan, nhưng khi mở sẽ thấy “Bạn không có quyền truy cập trang này.” Menu của Staff ẩn các mục dành riêng cho Admin. <a href="../../WebAdmin/Components/Pages/Home.razor">Tổng quan</a>, <a href="../../WebAdmin/Components/AuthGuard.razor">chặn trang</a>, <a href="../../WebAdmin/Components/Layout/NavMenu.razor">menu</a>.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Tổng quan và menu của Staff chỉ hiển thị lối tắt đến các trang được phép. Khi Staff mở trực tiếp URL của Ngôn ngữ, Tài khoản, Thống kê hoặc Giám sát, hệ thống hiển thị “Bạn không có quyền truy cập trang này.” <a href="../../WebAdmin/Components/Pages/Home.razor">Tổng quan</a>, <a href="../../WebAdmin/Components/AuthGuard.razor">chặn trang</a>, <a href="../../WebAdmin/Components/Layout/NavMenu.razor">menu</a>.</li>
 </ul>
 
 <h3 id="f-22">F-22 Điểm đến</h3>
@@ -368,7 +368,7 @@
 <p><em>Là Admin, tôi muốn cấp tài khoản cho nhân viên và thu hồi quyền khi cần.</em></p>
 
 <ul>
-  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> <code>GET /api/Auth/users</code> trả danh sách tài khoản và trạng thái. <code>POST /api/Auth/register</code> chỉ nhận role <code>Admin</code> hoặc <code>Staff</code>, yêu cầu mật khẩu tối thiểu <strong>8 ký tự</strong> và từ chối tên đăng nhập trùng. Khi chọn Staff, form cho chọn một POI từ <code>GET /api/Poi</code>. API từ chối ID POI được gửi nếu POI không tồn tại. Nếu gửi <code>PoiId = null</code>, API vẫn tạo tài khoản Staff và tài khoản đó không có POI để chỉnh sửa. <a href="../../WebAdmin/Components/Pages/Users.razor">Trang Tài khoản</a>, <a href="../../WebAPI/Controllers/AuthController.cs">API tài khoản</a>.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> <code>GET /api/Auth/users</code> trả danh sách tài khoản và trạng thái. <code>POST /api/Auth/register</code> yêu cầu mật khẩu tối thiểu <strong>8 ký tự</strong> và từ chối tên đăng nhập trùng. <code>PUT /api/Auth/users/{id}</code> cập nhật vai trò và POI được gán. Cả hai thao tác chỉ nhận vai trò <code>Admin</code> hoặc <code>Staff</code>. Form tạo tài khoản yêu cầu chọn POI đang hoạt động cho Staff. Khi tạo, cập nhật hoặc đổi vai trò sang Staff, API trả HTTP 400 với thông báo tiếng Việt nếu thiếu POI hoặc POI đã ngừng hoạt động hay không tồn tại. <a href="../../WebAdmin/Components/Pages/Users.razor">Trang Tài khoản</a>, <a href="../../WebAPI/Controllers/AuthController.cs">API tài khoản</a>.</li>
   <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> <code>PUT /api/Auth/users/{id}/toggle</code> đổi trạng thái khoá/mở khoá. Admin không thể tự khoá. Token của tài khoản vừa khoá bị từ chối ở request bảo vệ tiếp theo. <a href="../../WebAPI/Controllers/AuthController.cs">API tài khoản</a>, <a href="../../WebAPI/Authentication/DashboardAuthentication.cs">kiểm tra phiên tại API</a>.</li>
 </ul>
 
@@ -453,8 +453,8 @@ npm test</code></pre>
     <tr><th scope="col">Rủi ro / câu hỏi</th><th scope="col">Hiện trạng</th></tr>
   </thead>
   <tbody>
-    <tr><td>Có cần bắt buộc gán POI khi tạo Staff?</td><td>UI và API cho phép để trống. Tài khoản vẫn đăng nhập được nhưng không có POI để quản lý. <a href="../../WebAdmin/Components/Pages/Users.razor">Form tài khoản</a>, <a href="../../WebAPI/Controllers/AuthController.cs">API tài khoản</a>.</td></tr>
-    <tr><td>Có cần ẩn lối tắt dành riêng cho Admin khỏi Tổng quan khi Staff đăng nhập?</td><td>Các lối tắt còn hiển thị. AuthGuard chặn đích đến. <a href="../../WebAdmin/Components/Pages/Home.razor">Tổng quan</a>, <a href="../../WebAdmin/Components/AuthGuard.razor">AuthGuard</a>.</td></tr>
+    <tr><td>Có cần bắt buộc gán POI khi tạo Staff?</td><td>Đã chốt ngày 04/12/2026. Mỗi Staff phải được gán một POI đang hoạt động khi tạo, cập nhật hoặc chuyển từ Admin sang Staff. <a href="../../WebAdmin/Components/Pages/Users.razor">Form tài khoản</a>, <a href="../../WebAPI/Controllers/AuthController.cs">API tài khoản</a>.</td></tr>
+    <tr><td>Có cần ẩn lối tắt dành riêng cho Admin khỏi Tổng quan khi Staff đăng nhập?</td><td>Đã chốt ngày 04/12/2026. Tổng quan và menu của Staff ẩn các lối tắt dành riêng cho Admin. AuthGuard chặn truy cập trực tiếp các trang này. <a href="../../WebAdmin/Components/Pages/Home.razor">Tổng quan</a>, <a href="../../WebAdmin/Components/AuthGuard.razor">AuthGuard</a>.</td></tr>
     <tr><td>QR in ra có mở được từ điện thoại của khách?</td><td>Khi <code>PublicBaseUrl</code> rỗng, URL phụ thuộc request. Nếu host không truy cập được từ điện thoại, QR sẽ không mở được. Chưa xác minh cấu hình khi triển khai và thao tác mở app trên thiết bị thật. <a href="../../WebAPI/Controllers/QrController.cs">QR</a>, <a href="../../WebAPI/Controllers/PublicPoiController.cs">landing</a>.</td></tr>
     <tr><td>Chất lượng bản dịch và giọng nghe thử</td><td>Dịch tự động phụ thuộc Google Translate. Bản đích còn thiếu có thể dùng text gốc khi dịch lỗi. Giọng nghe thử phụ thuộc trình duyệt và thiết bị. <a href="../../WebAPI/Services/TranslateService.cs">Dịch vụ dịch</a>, <a href="../../WebAPI/Controllers/TranslationController.cs">quy tắc lưu</a>, <a href="../../WebAdmin/Components/App.razor">giọng trình duyệt</a>.</td></tr>
     <tr><td>Hai màn hình báo cáo có cùng định nghĩa hoạt động?</td><td>Thống kê dùng dữ liệu Analytics và cửa sổ 5 phút. Giám sát dùng các sự kiện mở app, quét QR và nghe từ hai bảng Usage và Analytics với cửa sổ 10 giây. Nếu một thao tác ghi vào cả hai bảng, tổng lượt của Giám sát có thể đếm cả hai bản ghi. <a href="../../WebAPI/Controllers/AnalyticsController.cs">Thống kê</a>, <a href="../../WebAPI/Controllers/MonitoringController.cs">Giám sát</a>.</td></tr>

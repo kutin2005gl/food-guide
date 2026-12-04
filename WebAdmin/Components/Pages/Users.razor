@@ -69,8 +69,8 @@
                     @if (form.Role == "Staff")
                     {
                         <div>
-                            <label class="form-label" for="user-poi">Quầy phụ trách (POI)</label>
-                            <select id="user-poi" class="form-select" @bind="form.PoiId">
+                            <label class="form-label" for="user-poi">Quầy phụ trách (POI) (bắt buộc)</label>
+                            <select id="user-poi" class="form-select" aria-describedby="user-poi-hint" required @bind="form.PoiId">
                                 <option value="0">-- Chọn địa điểm phụ trách --</option>
                                 @if (pois != null)
                                 {
@@ -80,7 +80,7 @@
                                     }
                                 }
                             </select>
-                            <p class="form-hint">Staff chỉ có quyền sửa nội dung tại quầy được gán.</p>
+                            <p id="user-poi-hint" class="form-hint">Staff chỉ có quyền sửa nội dung tại quầy được gán.</p>
                         </div>
                     }
 
@@ -292,19 +292,26 @@
             return;
         }
 
+        if (form.Role == "Staff" && (pois is null || !pois.Any(p => p.Id == form.PoiId)))
+        {
+            isSuccessMessage = false;
+            message = "Vui lòng chọn một địa điểm đang hoạt động cho tài khoản Staff.";
+            return;
+        }
+
         isSubmitting = true;
         message = null;
 
         try
         {
             var http = Api.Client;
-            var response = await http.PostAsJsonAsync("/api/Auth/register", new
+            using var response = await http.PostAsJsonAsync("/api/Auth/register", new
             {
                 form.Username,
                 form.Password,
                 form.FullName,
                 form.Role,
-                PoiId = form.PoiId == 0 ? (int?)null : form.PoiId
+                PoiId = form.Role == "Staff" ? form.PoiId : (int?)null
             });
 
             if (response.IsSuccessStatusCode)
@@ -339,10 +346,18 @@
 
     private async Task ToggleUser(int id)
     {
+        loadError = null;
         try
         {
             var http = Api.Client;
-            await http.PutAsJsonAsync($"/api/Auth/users/{id}/toggle", new { });
+            using var response = await http.PutAsJsonAsync($"/api/Auth/users/{id}/toggle", new { });
+            if (!response.IsSuccessStatusCode)
+            {
+                var reason = (await response.Content.ReadFromJsonAsync<ErrorResult>())?.Message;
+                loadError = reason ?? "Không thể cập nhật trạng thái tài khoản.";
+                return;
+            }
+
             await LoadUsers();
         }
         catch

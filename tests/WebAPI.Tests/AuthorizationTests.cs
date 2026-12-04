@@ -100,6 +100,7 @@ public sealed class AuthorizationTests : IAsyncLifetime
         (HttpMethod Method, string Path)[] adminEndpoints =
         [
             (HttpMethod.Post, "/api/Auth/register"), (HttpMethod.Get, "/api/Auth/users"),
+            (HttpMethod.Put, "/api/Auth/users/1"),
             (HttpMethod.Put, "/api/Auth/users/1/toggle"),
             (HttpMethod.Post, "/api/Poi"), (HttpMethod.Delete, "/api/Poi/1"),
             (HttpMethod.Post, "/api/Tour"), (HttpMethod.Put, "/api/Tour/1"), (HttpMethod.Delete, "/api/Tour/1"),
@@ -226,8 +227,7 @@ public sealed class AuthorizationTests : IAsyncLifetime
         {
             (Role: "admin", Password, PoiId: (int?)null),
             (Role: "Admin,Staff", Password, PoiId: (int?)null),
-            (Role: "Staff", Password: "short", PoiId: (int?)1),
-            (Role: "Staff", Password, PoiId: (int?)9999)
+            (Role: "Staff", Password: "short", PoiId: (int?)1)
         })
         {
             var body = new { username = "invalid", input.Password, fullName = "Invalid", input.Role, input.PoiId };
@@ -238,8 +238,6 @@ public sealed class AuthorizationTests : IAsyncLifetime
         var username = $"registered-{Guid.NewGuid():N}";
         var valid = new { username, password = Password, fullName = "Nhân viên", role = "Staff", poiId = 1 };
         await AssertStatusAsync(HttpStatusCode.OK, client, HttpMethod.Post, "/api/Auth/register", token, valid);
-        var unassigned = new { username = $"unassigned-{Guid.NewGuid():N}", valid.password, valid.fullName, valid.role };
-        await AssertStatusAsync(HttpStatusCode.OK, client, HttpMethod.Post, "/api/Auth/register", token, unassigned);
         await AssertStatusAsync(HttpStatusCode.BadRequest, client, HttpMethod.Post, "/api/Auth/register", token, valid);
         await AssertStatusAsync(HttpStatusCode.BadRequest, client, HttpMethod.Put, $"/api/Auth/users/{admin.Id}/toggle", token);
         await AssertStatusAsync(HttpStatusCode.OK, client, HttpMethod.Get, "/api/Auth/users", token);
@@ -250,6 +248,65 @@ public sealed class AuthorizationTests : IAsyncLifetime
         Assert.Equal(1, staff.PoiId);
         Assert.InRange(staff.CreatedAt, before, DateTime.UtcNow);
         Assert.Equal("Staff", (await LoginAsync(client, username)).Role);
+    }
+
+    [Fact]
+    public async Task StaffRegistrationAndRoleChangesRequireAnActivePoi()
+    {
+        using var client = factory.CreateClient();
+        var admin = await AddAccountAsync("Admin");
+        var target = await AddAccountAsync("Admin");
+        client.DefaultRequestHeaders.Authorization = new("Bearer", (await LoginAsync(client, admin.Username)).Token);
+        var updatePath = $"/api/Auth/users/{target.Id}";
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var inactive = await db.Pois.SingleAsync(p => p.Id == 2);
+            inactive.IsActive = false;
+            await db.SaveChangesAsync();
+        }
+
+        var registration = new { username = "new-staff", password = Password, fullName = "Nhân viên", role = "Staff" };
+        using (var missingAssignment = await client.PostAsJsonAsync("/api/Auth/register", registration))
+        {
+            await AssertAssignmentErrorAsync(missingAssignment);
+        }
+
+        foreach (int? poiId in new int?[] { null, 9999, 2 })
+        {
+            using var register = await client.PostAsJsonAsync("/api/Auth/register", new
+            {
+                registration.username, registration.password, registration.fullName, registration.role, poiId
+            });
+            await AssertAssignmentErrorAsync(register);
+            using var update = await client.PutAsJsonAsync(updatePath, new { role = "Staff", poiId });
+            await AssertAssignmentErrorAsync(update);
+        }
+
+        var unchanged = await LoginAsync(client, target.Username);
+        Assert.Equal("Admin", unchanged.Role);
+        Assert.Null(unchanged.PoiId);
+
+        using var assign = await client.PutAsJsonAsync(updatePath, new { role = "Staff", poiId = 1 });
+        Assert.Equal(HttpStatusCode.OK, assign.StatusCode);
+        using var detach = await client.PutAsJsonAsync(updatePath, new { role = "Staff", poiId = (int?)null });
+        await AssertAssignmentErrorAsync(detach);
+
+        var assigned = await LoginAsync(client, target.Username);
+        Assert.Equal("Staff", assigned.Role);
+        Assert.Equal(1, assigned.PoiId);
+
+        using var selfDemotion = await client.PutAsJsonAsync($"/api/Auth/users/{admin.Id}", new { role = "Staff", poiId = 1 });
+        Assert.Equal(HttpStatusCode.BadRequest, selfDemotion.StatusCode);
+        Assert.Equal("Admin", (await LoginAsync(client, admin.Username)).Role);
+    }
+
+    private static async Task AssertAssignmentErrorAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<LoginError>();
+        Assert.Equal("Tài khoản Staff phải được gán một địa điểm đang hoạt động.", error?.Message);
     }
 
     [Fact]

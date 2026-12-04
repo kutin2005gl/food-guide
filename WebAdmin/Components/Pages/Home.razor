@@ -1,4 +1,5 @@
 @page "/"
+@inject UserSession Session
 
 <PageTitle>Tổng quan — FoodGuide WebAdmin</PageTitle>
 
@@ -8,19 +9,24 @@
             <span class="fg-stamp fg-stamp-ok">FoodGuide CMS</span>
             <h1>Tổng quan quản trị thuyết minh ẩm thực</h1>
             <p class="hero-copy">
-                Theo dõi vận hành, quản lý điểm đến (POI), tour, audio và dữ liệu sử dụng từ một giao diện thống nhất.
+                @(Session.IsAdmin
+                    ? "Theo dõi vận hành, quản lý điểm đến (POI), tour, audio và dữ liệu sử dụng từ một giao diện thống nhất."
+                    : "Cập nhật điểm đến được giao, quản lý nội dung thuyết minh và tải mã QR.")
             </p>
         </div>
-        <div class="hero-actions">
-            <a class="fg-btn fg-btn-primary" href="monitoring">
-                <i class="bi bi-activity" aria-hidden="true"></i>
-                Giám sát
-            </a>
-            <a class="fg-btn" href="analytics">
-                <i class="bi bi-bar-chart" aria-hidden="true"></i>
-                Thống kê
-            </a>
-        </div>
+        @if (Session.IsAdmin)
+        {
+            <div class="hero-actions">
+                <a class="fg-btn fg-btn-primary" href="monitoring">
+                    <i class="bi bi-activity" aria-hidden="true"></i>
+                    Giám sát
+                </a>
+                <a class="fg-btn" href="analytics">
+                    <i class="bi bi-bar-chart" aria-hidden="true"></i>
+                    Thống kê
+                </a>
+            </div>
+        }
     </section>
 
     <section class="quick-grid" aria-label="Lối tắt quản trị">
@@ -59,12 +65,15 @@
             <strong>Tour</strong>
             <span>Lộ trình và thứ tự danh sách điểm dừng.</span>
         </a>
-        <a class="fg-card quick-card" href="languagesetting">
-            <div class="quick-icon" aria-hidden="true">
-                <i class="bi bi-translate"></i>
-            </div>
-            <strong>Ngôn ngữ</strong>
-            <span>Cấu hình ngôn ngữ hỗ trợ và giọng đọc TTS.</span>
-        </a>
+        @if (Session.IsAdmin)
+        {
+            <a class="fg-card quick-card" href="languagesetting">
+                <div class="quick-icon" aria-hidden="true">
+                    <i class="bi bi-translate"></i>
+                </div>
+                <strong>Ngôn ngữ</strong>
+                <span>Cấu hình ngôn ngữ hỗ trợ và giọng đọc TTS.</span>
+            </a>
+        }
     </section>
 </div>
