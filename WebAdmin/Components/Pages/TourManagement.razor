@@ -15,7 +15,7 @@
         </div>
         @if (Session.IsAdmin)
         {
-            <button type="button" class="fg-btn fg-btn-primary" @onclick="BeginCreate">
+            <button type="button" class="fg-btn fg-btn-primary" @onclick="BeginCreate" disabled="@IsWriting">
                 <i class="bi bi-plus-circle" aria-hidden="true"></i>
                 Tạo tour
             </button>
@@ -56,7 +56,7 @@
                     </div>
                     @if (editingTourId != 0)
                     {
-                        <button type="button" class="fg-btn btn-icon" title="Hủy chỉnh sửa" aria-label="Hủy chỉnh sửa" @onclick="BeginCreate">
+                        <button type="button" class="fg-btn btn-icon" title="Hủy chỉnh sửa" aria-label="Hủy chỉnh sửa" @onclick="BeginCreate" disabled="@IsWriting">
                             <i class="bi bi-x-lg" aria-hidden="true"></i>
                         </button>
                     }
@@ -70,6 +70,56 @@
                     <label class="form-label" for="tour-desc-input">Mô tả</label>
                     <textarea id="tour-desc-input" class="form-control" rows="3" @bind="form.Description" placeholder="Mô tả ngắn về trải nghiệm tour"></textarea>
                 </div>
+
+                @if (editingTourId != 0)
+                {
+                    <fieldset class="border-top pt-3 mb-3" disabled="@IsWriting">
+                        <legend class="fs-6 fw-bold">Bản dịch tour</legend>
+                        @if (translationLoadFailed)
+                        {
+                            <div class="alert alert-danger" role="alert">Không thể tải bản dịch.</div>
+                            <button type="button" class="fg-btn" @onclick="LoadTranslations">Thử lại</button>
+                        }
+                        else if (translationDrafts is null)
+                        {
+                            <p class="mb-0" role="status">Đang tải bản dịch…</p>
+                        }
+                        else if (translationLanguages.Count == 0)
+                        {
+                            <p class="empty-inline mb-0">Chưa có ngôn ngữ đích.</p>
+                        }
+                        else
+                        {
+                            <div class="mb-2">
+                                <label class="form-label" for="tour-translation-language">Ngôn ngữ</label>
+                                <select id="tour-translation-language" class="form-select" @bind="translationLanguage">
+                                    @foreach (var language in translationLanguages)
+                                    {
+                                        <option value="@language.Code">@language.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            @if (translationDrafts.TryGetValue(translationLanguage, out var draft))
+                            {
+                                <div class="mb-2">
+                                    <label class="form-label" for="tour-translation-name">Tên tour đã dịch</label>
+                                    <input id="tour-translation-name" class="form-control" @bind="draft.Name" />
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label" for="tour-translation-description">Mô tả đã dịch</label>
+                                    <textarea id="tour-translation-description" class="form-control" rows="3" @bind="draft.Description"></textarea>
+                                </div>
+                                <button type="button" class="fg-btn" @onclick="SaveTranslation">
+                                    @(isSavingTranslation ? "Đang lưu bản dịch…" : "Lưu bản dịch")
+                                </button>
+                            }
+                            <div class="form-check mt-3">
+                                <input id="tour-retranslate" class="form-check-input" type="checkbox" @bind="form.Retranslate" />
+                                <label class="form-check-label" for="tour-retranslate">Dịch lại tự động khi lưu tour</label>
+                            </div>
+                        }
+                    </fieldset>
+                }
 
                 <div class="poi-check-list">
                     <div class="list-title">Chọn POI</div>
@@ -124,8 +174,8 @@
                 }
 
                 <div class="form-actions">
-                    <button type="button" class="fg-btn" @onclick="ResetForm">Làm mới</button>
-                    <button type="button" class="fg-btn fg-btn-primary" @onclick="SaveTour" disabled="@isSaving">
+                    <button type="button" class="fg-btn" @onclick="ResetForm" disabled="@IsWriting">Làm mới</button>
+                    <button type="button" class="fg-btn fg-btn-primary" @onclick="SaveTour" disabled="@IsWriting">
                         @if (isSaving)
                         {
                             <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
@@ -229,11 +279,11 @@
                                 @if (Session.IsAdmin)
                                 {
                                     <div class="action-row tour-card-actions">
-                                        <button type="button" class="fg-btn" @onclick="() => EditTour(tour)">
+                                        <button type="button" class="fg-btn" @onclick="() => EditTour(tour)" disabled="@IsWriting">
                                             <i class="bi bi-pencil" aria-hidden="true"></i>
                                             Sửa
                                         </button>
-                                        <button type="button" class="fg-btn fg-btn-danger" @onclick="() => DeleteTour(tour.Id)">
+                                        <button type="button" class="fg-btn fg-btn-danger" @onclick="() => DeleteTour(tour.Id)" disabled="@IsWriting">
                                             <i class="bi bi-trash" aria-hidden="true"></i>
                                             Xóa
                                         </button>
@@ -276,6 +326,13 @@
     private int editingTourId;
     private bool isLoading = true;
     private bool isSaving;
+    private bool isSavingTranslation;
+    private bool translationLoadFailed;
+    private int translationLoadVersion;
+    private List<LanguageOption> translationLanguages = new();
+    private Dictionary<string, TourTranslationForm>? translationDrafts;
+    private string translationLanguage = "";
+    private bool IsWriting => isSaving || isSavingTranslation;
     private bool isError;
     private string? loadError;
     private string? message;
@@ -343,12 +400,14 @@
     private void BeginCreate()
     {
         editingTourId = 0;
+        translationLoadVersion++;
+        translationDrafts = null;
         ResetForm();
         ClearMessage();
     }
 
     // Công dụng: đưa tour đang chọn vào form để chỉnh sửa.
-    private void EditTour(TourDto tour)
+    private async Task EditTour(TourDto tour)
     {
         editingTourId = tour.Id;
         form = new TourForm
@@ -358,6 +417,72 @@
         };
         selectedPoiIds = tour.Pois.OrderBy(p => p.Order).Select(p => p.PoiId).ToList();
         ClearMessage();
+        await LoadTranslations();
+    }
+
+    private async Task LoadTranslations()
+    {
+        var tourId = editingTourId;
+        var version = ++translationLoadVersion;
+        translationDrafts = null;
+        translationLoadFailed = false;
+
+        try
+        {
+            var http = Api.Client;
+            var languagesTask = http.GetFromJsonAsync<List<LanguageOption>>("/api/Language");
+            var savedTask = http.GetFromJsonAsync<List<TourTranslationForm>>($"/api/Tour/{tourId}/translations");
+            await Task.WhenAll(languagesTask, savedTask);
+            if (version != translationLoadVersion)
+                return;
+
+            var languages = await languagesTask ?? new();
+            var saved = await savedTask ?? new();
+            translationLanguages = languages.Select(language => language with { Code = language.Code.Trim().ToLowerInvariant() })
+                .Where(language => language.Code is not ("" or "vi"))
+                .DistinctBy(language => language.Code).ToList();
+            var savedByLanguage = saved.ToDictionary(item => item.Language);
+            translationDrafts = translationLanguages.ToDictionary(language => language.Code,
+                language => savedByLanguage.GetValueOrDefault(language.Code) ?? new TourTranslationForm());
+            translationLanguage = translationLanguages.FirstOrDefault()?.Code ?? "";
+        }
+        catch (Exception)
+        {
+            if (version == translationLoadVersion)
+                translationLoadFailed = true;
+        }
+    }
+
+    private async Task SaveTranslation()
+    {
+        if (translationDrafts is null || !translationDrafts.TryGetValue(translationLanguage, out var draft))
+            return;
+
+        if (string.IsNullOrWhiteSpace(draft.Name) && string.IsNullOrWhiteSpace(draft.Description))
+        {
+            SetMessage("Vui lòng nhập tên hoặc mô tả cho bản dịch.", true);
+            return;
+        }
+
+        isSavingTranslation = true;
+        try
+        {
+            using var response = await Api.Client.PutAsJsonAsync(
+                $"/api/Tour/{editingTourId}/translations/{Uri.EscapeDataString(translationLanguage)}",
+                new { draft.Name, draft.Description });
+            if (response.IsSuccessStatusCode)
+                SetMessage("Đã lưu bản dịch tour.", false);
+            else
+                SetMessage($"Không thể lưu bản dịch: {await response.Content.ReadAsStringAsync()}", true);
+        }
+        catch (Exception ex)
+        {
+            SetMessage($"Không thể kết nối API: {ex.Message}", true);
+        }
+        finally
+        {
+            isSavingTranslation = false;
+        }
     }
 
     // Công dụng: thêm hoặc bỏ POI trong lộ trình tour.
@@ -416,6 +541,7 @@
             {
                 form.Name,
                 form.Description,
+                form.Retranslate,
                 PoiIds = selectedPoiIds
             };
 
@@ -522,6 +648,16 @@
 
     public class TourForm
     {
+        public string Name { get; set; } = "";
+        public string Description { get; set; } = "";
+        public bool Retranslate { get; set; }
+    }
+
+    public record LanguageOption(string Code, string Name);
+
+    public class TourTranslationForm
+    {
+        public string Language { get; set; } = "";
         public string Name { get; set; } = "";
         public string Description { get; set; } = "";
     }

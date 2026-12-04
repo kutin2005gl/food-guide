@@ -8,22 +8,26 @@ public class Tour
     public int Id { get; set; }
     public string Name { get; set; } = "";
     public string Description { get; set; } = "";
+    public string? SourceName { get; set; }
+    public string? SourceDescription { get; set; }
 
     public List<TourPoiItem> Pois { get; set; } = new();
     public List<TourTranslation> Translations { get; set; } = new();
+
+    [JsonIgnore]
+    public string ContentLanguage { get; set; } = "vi";
 
     [JsonIgnore]
     public string DisplayName
     {
         get
         {
-            string lang = LanguageManager.CurrentLanguage.ToLower();
+            var language = LanguageManager.CurrentLanguage;
+            var translation = GetCachedTranslation(language);
+            if (!string.IsNullOrWhiteSpace(translation?.Name))
+                return translation.Name;
 
-            var t = Translations?.FirstOrDefault(x =>
-                !string.IsNullOrWhiteSpace(x.Language) &&
-                x.Language.Trim().ToLower() == lang);
-
-            return !string.IsNullOrWhiteSpace(t?.Name) ? t.Name : Name;
+            return language == ContentLanguage ? Name : SourceName ?? Name;
         }
     }
 
@@ -32,15 +36,17 @@ public class Tour
     {
         get
         {
-            string lang = LanguageManager.CurrentLanguage.ToLower();
+            var language = LanguageManager.CurrentLanguage;
+            var translation = GetCachedTranslation(language);
+            if (!string.IsNullOrWhiteSpace(translation?.Description))
+                return translation.Description;
 
-            var t = Translations?.FirstOrDefault(x =>
-                !string.IsNullOrWhiteSpace(x.Language) &&
-                x.Language.Trim().ToLower() == lang);
-
-            return !string.IsNullOrWhiteSpace(t?.Description) ? t.Description : Description;
+            return language == ContentLanguage ? Description : SourceDescription ?? Description;
         }
     }
+
+    private TourTranslation? GetCachedTranslation(string language) => Translations?.FirstOrDefault(t =>
+        string.Equals(t.Language?.Trim(), language, StringComparison.OrdinalIgnoreCase));
 
     [JsonIgnore]
     public string DisplayPoiCount

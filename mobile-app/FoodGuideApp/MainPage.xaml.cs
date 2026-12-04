@@ -241,15 +241,16 @@ namespace FoodGuideApp
                 poiStates = data.States;
                 geoPois = data.Pois;
                 var cacheSuffix = poiService.LastResultFromCache ? " (cache)" : "";
+                var count = geoPois.Count;
 
-                Debug.WriteLine($"Đã tải {geoPois.Count} POI hợp lệ");
+                Debug.WriteLine($"Đã tải {count} POI hợp lệ");
                 resultLabel.Text = LanguageManager.Get(
-                    $"Đã tải {geoPois.Count} POI{cacheSuffix}",
-                    $"Loaded {geoPois.Count} POIs{cacheSuffix}",
-                    $"已加载 {geoPois.Count} 个 POI{cacheSuffix}",
-                    $"{geoPois.Count}개의 POI를 불러왔습니다{cacheSuffix}",
-                    $"{geoPois.Count} 件のPOIを読み込みました{cacheSuffix}",
-                    $"{geoPois.Count} POI chargés{cacheSuffix}");
+                    $"Đã tải {count} POI{cacheSuffix}",
+                    count == 1 ? $"Loaded 1 POI{cacheSuffix}" : $"Loaded {count} POIs{cacheSuffix}",
+                    $"已加载 {count} 个 POI{cacheSuffix}",
+                    $"{count}개의 POI를 불러왔습니다{cacheSuffix}",
+                    $"{count} 件のPOIを読み込みました{cacheSuffix}",
+                    count <= 1 ? $"{count} POI chargé{cacheSuffix}" : $"{count} POI chargés{cacheSuffix}");
             }
             catch (Exception ex)
             {
@@ -1056,11 +1057,11 @@ namespace FoodGuideApp
 
             resultLabel.Text = lastMapResultText = LanguageManager.Get(
                 $"Đã hiển thị {mapFeatureCount} POI trên bản đồ",
-                $"Displayed {mapFeatureCount} POIs on the map",
+                mapFeatureCount == 1 ? "Displayed 1 POI on the map" : $"Displayed {mapFeatureCount} POIs on the map",
                 $"地图上已显示 {mapFeatureCount} 个 POI",
                 $"지도에 {mapFeatureCount}개의 POI를 표시했습니다",
                 $"地図に {mapFeatureCount} 件のPOIを表示しました",
-                $"{mapFeatureCount} POI affichés sur la carte");
+                mapFeatureCount == 1 ? "1 POI affiché sur la carte" : $"{mapFeatureCount} POI affichés sur la carte");
         }
 
         // Công dụng: render lại marker để POI gần nhất được highlight trên bản đồ.

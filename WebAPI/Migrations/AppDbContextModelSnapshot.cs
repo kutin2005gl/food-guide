@@ -248,6 +248,27 @@ namespace WebAPI.Migrations
                     b.ToTable("TourPois");
                 });
 
+            modelBuilder.Entity("WebAPI.Models.Entities.TourTranslation", b =>
+                {
+                    b.Property<int>("TourId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Language")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("TourId", "Language");
+
+                    b.ToTable("TourTranslations");
+                });
+
             modelBuilder.Entity("WebAPI.Models.Entities.Translation", b =>
                 {
                     b.Property<int>("Id")
@@ -302,6 +323,17 @@ namespace WebAPI.Migrations
                     b.Navigation("Tour");
                 });
 
+            modelBuilder.Entity("WebAPI.Models.Entities.TourTranslation", b =>
+                {
+                    b.HasOne("WebAPI.Models.Entities.Tour", "Tour")
+                        .WithMany("Translations")
+                        .HasForeignKey("TourId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tour");
+                });
+
             modelBuilder.Entity("WebAPI.Models.Entities.Translation", b =>
                 {
                     b.HasOne("WebAPI.Models.Entities.Poi", "Poi")
@@ -323,6 +355,8 @@ namespace WebAPI.Migrations
             modelBuilder.Entity("WebAPI.Models.Entities.Tour", b =>
                 {
                     b.Navigation("TourPois");
+
+                    b.Navigation("Translations");
                 });
 #pragma warning restore 612, 618
         }

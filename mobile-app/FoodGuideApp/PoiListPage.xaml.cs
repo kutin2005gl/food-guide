@@ -116,11 +116,12 @@ public partial class PoiListPage : ContentPage
             : filtered.OrderBy(item => item.DistanceMeters ?? double.PositiveInfinity)
                 .ThenBy(item => item.DisplayName, StringComparer.CurrentCultureIgnoreCase);
         var visible = sorted.ToList();
+        var count = visible.Count;
 
         countBadge.IsVisible = sortBar.IsVisible = items.Count > 0;
         countLabel.Text = LanguageManager.Get(
-            $"{visible.Count} QUÁN", $"{visible.Count} PLACES", $"{visible.Count} 家餐馆",
-            $"{visible.Count}개 식당", $"{visible.Count} 店", $"{visible.Count} RESTAURANTS");
+            $"{count} QUÁN", count == 1 ? "1 PLACE" : $"{count} PLACES", $"{count} 家餐馆",
+            $"{count}개 식당", $"{count} 店", count <= 1 ? $"{count} RESTAURANT" : $"{count} RESTAURANTS");
         poiCollectionView.ItemsSource = visible;
         poiCollectionView.IsVisible = visible.Count > 0;
         emptyCard.IsVisible = visible.Count == 0;

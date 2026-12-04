@@ -13,6 +13,7 @@ public class AppDbContext : DbContext
     public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
     public DbSet<Tour> Tours => Set<Tour>();
     public DbSet<TourPoi> TourPois => Set<TourPoi>();
+    public DbSet<TourTranslation> TourTranslations => Set<TourTranslation>();
     public DbSet<SupportedLanguage> SupportedLanguages => Set<SupportedLanguage>();
     public DbSet<AnalyticsEvent> AnalyticsEvents => Set<AnalyticsEvent>();
     public DbSet<AppUsageEvent> AppUsageEvents => Set<AppUsageEvent>();
