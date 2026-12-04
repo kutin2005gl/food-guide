@@ -5,6 +5,7 @@
 | Phiên bản | 1.0, viết lại từ code ngày 2026-12-03 |
 | Trạng thái | Mô tả **sản phẩm hiện có**. Mục nào chưa làm thì ghi rõ "chưa làm". |
 | Sơ đồ | [diagrams.md](diagrams.md) (kiến trúc, use case, activity, sequence, ERD) |
+| PRD web | [WebAdmin, trang QR công khai và API](prd/index.html) |
 | Dùng cho | (1) thiết kế lại UI app trên Figma, (2) checklist khi test thật ở phố Vĩnh Khánh |
 
 Mục lục: [1. Tổng quan](#1-tổng-quan-và-vấn-đề) · [2. Người dùng](#2-người-dùng) · [3. Phạm vi](#3-phạm-vi) · [4. Chức năng](#4-danh-sách-chức-năng) · [5. User flow](#5-user-flow-chính) · [6. Phi chức năng](#6-yêu-cầu-phi-chức-năng) · [7. Checklist thực địa](#7-checklist-test-thực-địa-vĩnh-khánh) · [8. Màn hình cho Figma](#8-màn-hình-app-cho-figma) · [9. Rủi ro và câu hỏi](#9-rủi-ro-và-câu-hỏi-mở)
