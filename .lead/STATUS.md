@@ -45,7 +45,15 @@ Cập nhật: 2026-12-01
 - `main` = commit import `07961d6` (không có DB, `ngrok.exe`). Local chỉ có `main`, `develop` và nhánh task đang làm; remote duy nhất là `foodguide`.
 - Dọn folder 2026-11-30: đã xoá các bản copy cũ và nhánh cũ; bản lưu ở `D:\DoAnTMAT\tham-khao` (xem `DOC-TRUOC.md`).
 
-## Đang làm / bước tiếp theo (cập nhật 2026-12-04 07:15)
+## Đang làm / bước tiếp theo (cập nhật 2026-12-04 09:30)
+
+### Sáng 04/12: kiểm thử trước khi merge main (owner yêu cầu, owner tự merge main)
+- Đã merge vào develop: #60 (task 44: icon tab iOS 24x24, GPS lần đầu poll 1 s), #61 (task 45: README), #62 (task 46/46b: PRD web + `docs/prd/*.html`), #63 (task 47: audit bảo mật, 4 High đã sửa; báo cáo `docs/SECURITY-AUDIT.md`).
+- Hồi quy trên develop 942c2aa: xUnit 87/87, Playwright e2e 30/30, WebAdmin/WebAPI build 0 lỗi, `npm audit` 0, NuGet không có gói lỗi, smoke bảo mật trên API tạm (login 429 sau 10 lần, event 429 sau 60, body lớn 413, file không phải ảnh 404 + nosniff, endpoint admin 401). Android emulator (task 48, Claude Sonnet 5.5): 9/9 PASS, có ANR 1 lần lúc emulator vừa boot (quá tải); evidence `D:/DoAnTMAT/evidence/48/`.
+- Rate limit cấu hình bằng `RequestLimits:*` (mặc định login 10/phút/IP, event 60/phút/IP); sau ngrok mọi máy chung IP 127.0.0.1 (app gửi vị trí 15 s/lần, đủ cho ~10 máy).
+- IPA mới nhất: `D:/DoAnTMAT/ios-ipa/latest/FoodGuideApp.ipa` (develop 942c2aa, URL ngrok), bản lưu `archive/2026-12-04_0859_942c2aa`.
+- PR develop → main: lead mở, KHÔNG merge, chờ owner.
+- CI lưu ý: GitHub Actions bị chậm sáng 04/12; job publish-ios của #60 chạy lại treo, lead merge dựa trên run 47241983902 cùng SHA đã thành công.
 
 ### Đêm 04/12 đã xong
 - PR #51 (công tắc GPS), #52 (task 39: không đè bản gốc khi dịch / đồng bộ TTS), #53 (task 40: PRD + độ dài tour 740 m), #54 (task 41: cache Tour offline), #56 (task 42: Playwright timeout/retry), #57 (task 43: tile tour vẽ lại khi "Thử lại", tab Bản đồ báo lỗi + thử lại, hàng đợi analytics, bỏ ghi OSRM khi lộ trình ước lượng): ĐÃ MERGE.
@@ -54,6 +62,9 @@ Cập nhật: 2026-12-01
 - API 5200 đã khởi động lại 04/12 07:35 (owner duyệt), chạy develop 90fc45c từ thư mục chính; ngrok không đổi. Backup trước restart: `D:/DoAnTMAT/tham-khao/database/backup-2026-12-04-restart/` (DB + report/STATUS local cũ).
 
 ### Backlog
+- Medium/Low từ audit bảo mật (`docs/SECURITY-AUDIT.md`): HTTPS/HSTS sau proxy, Swagger ở Production, API khách trả POI không hoạt động, MAUI cleartext/backup, thời hạn lưu telemetry, giới hạn chuỗi, deep link ID.
+- App tiếng Anh: "1 TOURS"; tên/mô tả tour chưa dịch. `/api/analytics/summary` appOpens 0 trong khi usage = 3 (kiểm lại).
+- Câu hỏi từ Codex (PRD web): có bắt buộc gán POI khi tạo Staff, ẩn lối tắt Admin trên Tổng quan của Staff?
 - ANR khi mở nguội và thời gian mở tab Quán ăn ~11 s trên emulator Debug: chưa kết luận, đo trên máy thật/Release.
 - Gửi lại analytics có thể trùng nếu mất response (API chưa có idempotency key).
 - Hàng đợi analytics chỉ gửi bù khi có sự kiện mới hoặc mở lại app.
@@ -145,6 +156,8 @@ undmin`). Không tự tắt khi owner đang xem.
 1. Chạy nền iOS: CÓ. 2. Popup QR Mạnh/Yếu: lead quyết → BỎ. 3. Bán kính Cài đặt: SỬA. 4. MP3 server (Azure): owner ĐỒNG Ý, kèm fallback giọng điện thoại (task 35 server; phần app phát MP3 làm SAU task 34). Owner yêu cầu sửa luôn các lỗi agent tìm thấy (task 37 + backlog: tâm bản đồ mặc định Đà Nẵng, PoiDetailPage không có đường vào → làm sau 34 vì đụng app). 5. Lộ trình Tour: CÓ, lộ trình rõ.
 
 ## Questions for owner
+- [04/12 09:30] Xem PR develop → main (kết quả kiểm thử + bảo mật trong mô tả PR) rồi tự merge.
+- [04/12 09:30] Cài IPA mới (`ios-ipa/latest`) kiểm icon tab + GPS lần đầu; mở nguội app vài lần xem có treo (ANR) không.
 - [04/12] Test trên iPhone (IPA develop-20261204c): chạy nền/khoá màn hình, nghe MP3, QR camera, lộ trình tour, tắt mạng.
 - [04/12] DB thật còn mô tả tour "1,5 km" và bán kính cũ: cập nhật bằng `tools/update-real-db` (dry-run trước) sau khi test iPhone.
 - [04/12] 4 file ảnh bị xoá chưa commit ở thư mục chính `WebAPI/wwwroot/images/pois/poi_{1,2,3,6}`: không rõ nguồn gốc, giữ xoá hay khôi phục?
