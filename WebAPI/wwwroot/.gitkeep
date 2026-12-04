@@ -1,0 +1,1 @@
+Static web root. Runtime files (POI uploads in images/pois/, TTS audio in audio/) are created here and not committed.
