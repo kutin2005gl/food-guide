@@ -51,7 +51,7 @@ Cập nhật: 2026-12-01
 - PR #51 (công tắc GPS), #52 (task 39: không đè bản gốc khi dịch / đồng bộ TTS), #53 (task 40: PRD + độ dài tour 740 m), #54 (task 41: cache Tour offline), #56 (task 42: Playwright timeout/retry), #57 (task 43: tile tour vẽ lại khi "Thử lại", tab Bản đồ báo lỗi + thử lại, hàng đợi analytics, bỏ ghi OSRM khi lộ trình ước lượng): ĐÃ MERGE.
 - Task 43: Codex gpt-6.2-sol viết; Claude Sonnet 5.5 kiểm emulator (report 43c-43e, evidence `D:/DoAnTMAT/evidence/43/`). Lưu ý Leaflet 1.9.4: `redraw()` xin tile ở zoom lẻ khi `zoomSnap` < 1.
 - IPA mới nhất: `D:/DoAnTMAT/ios-ipa/new/develop-20261204c/FoodGuideApp-unsigned-ipa/FoodGuideApp-unsigned.ipa` (develop a79ea00, URL ngrok; CHƯA cài thử iPhone).
-- API 5200 vẫn chạy code cũ: bản sửa dịch (#52) chỉ có hiệu lực sau khi khởi động lại API.
+- API 5200 đã khởi động lại 04/12 07:35 (owner duyệt), chạy develop 90fc45c từ thư mục chính; ngrok không đổi. Backup trước restart: `D:/DoAnTMAT/tham-khao/database/backup-2026-12-04-restart/` (DB + report/STATUS local cũ).
 
 ### Backlog
 - ANR khi mở nguội và thời gian mở tab Quán ăn ~11 s trên emulator Debug: chưa kết luận, đo trên máy thật/Release.
@@ -146,7 +146,6 @@ undmin`). Không tự tắt khi owner đang xem.
 
 ## Questions for owner
 - [04/12] Test trên iPhone (IPA develop-20261204c): chạy nền/khoá màn hình, nghe MP3, QR camera, lộ trình tour, tắt mạng.
-- [04/12] Cho khởi động lại API 5200 (DB thật) để nhận bản sửa dịch #52? Không đổi schema.
 - [04/12] DB thật còn mô tả tour "1,5 km" và bán kính cũ: cập nhật bằng `tools/update-real-db` (dry-run trước) sau khi test iPhone.
 - [04/12] 4 file ảnh bị xoá chưa commit ở thư mục chính `WebAPI/wwwroot/images/pois/poi_{1,2,3,6}`: không rõ nguồn gốc, giữ xoá hay khôi phục?
 - [04/12] Xoá được không: worktree `wt-codex-a2-emulator` (có evidence A2 chưa commit), nhánh remote `lead/wave2`, các thư mục thừa `wt-agy-readme`, `wt-codex-{app-behavior,app-crash,app-screens,figma,server-audio,e2e,applast}`, `wt-lead-status`.
