@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using WebAPI.Services.Interfaces;
 
 namespace WebAPI.Services;
@@ -10,13 +11,25 @@ public sealed class AudioCacheService(
     IConfiguration configuration,
     IWebHostEnvironment environment,
     IHostApplicationLifetime lifetime,
-    ILogger<AudioCacheService> logger) : IAudioCacheService
+    ILogger<AudioCacheService> logger) : IAudioCacheService, IDisposable
 {
+    internal const int MaxNarrationCharacters = 5_000;
+    private const int MaxPendingGenerations = 16;
     private readonly string _cacheDirectory = Path.Combine(environment.WebRootPath, "audio", "tts-cache");
     private readonly ConcurrentDictionary<string, Lazy<Task<CachedAudio?>>> _pending = new();
+    private readonly SemaphoreSlim _generationSlots = new(MaxPendingGenerations, MaxPendingGenerations);
     private readonly SemaphoreSlim _providerSlot = new(1, 1);
+    private readonly FixedWindowRateLimiter _providerBudget = new(new FixedWindowRateLimiterOptions
+    {
+        PermitLimit = configuration.GetValue("AzureTts:MaxRequestsPerHour", 120),
+        Window = TimeSpan.FromHours(1),
+        AutoReplenishment = false,
+        QueueLimit = 0
+    });
 
     public int PendingCount => _pending.Count;
+
+    public void Dispose() => _providerBudget.Dispose();
 
     public Task<CachedAudio?> GetOrCreateAsync(string text, string language, CancellationToken cancellationToken)
     {
@@ -38,7 +51,7 @@ public sealed class AudioCacheService(
             };
         }
 
-        if (!provider.IsConfigured || voice is null)
+        if (!provider.IsConfigured || voice is null || text.Length > MaxNarrationCharacters)
             return Task.FromResult<CachedAudio?>(null);
 
         var localeEnd = voice.LastIndexOf('-');
@@ -58,6 +71,12 @@ public sealed class AudioCacheService(
 
     private async Task<CachedAudio?> GenerateAsync(CachedAudio audio, string text, string locale, string voice)
     {
+        if (!_generationSlots.Wait(0))
+        {
+            _pending.TryRemove(audio.Key, out _);
+            return null;
+        }
+
         var stopping = lifetime.ApplicationStopping;
         try
         {
@@ -69,6 +88,11 @@ public sealed class AudioCacheService(
             byte[]? bytes;
             try
             {
+                _providerBudget.TryReplenish();
+                using var permit = _providerBudget.AttemptAcquire();
+                if (!permit.IsAcquired)
+                    return null;
+
                 bytes = await provider.SynthesizeAsync(text, locale, voice, stopping);
             }
             finally
@@ -112,6 +136,7 @@ public sealed class AudioCacheService(
         finally
         {
             _pending.TryRemove(audio.Key, out _);
+            _generationSlots.Release();
         }
     }
 }

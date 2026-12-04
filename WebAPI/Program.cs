@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
 using WebAPI.Authentication;
+using WebAPI.Controllers;
 using WebAPI.Data;
 using WebAPI.Services;
 using WebAPI.Services.Interfaces;
@@ -24,6 +25,7 @@ builder.Services.AddSwaggerGen(options =>
     options.OperationFilter<BearerOperationFilter>();
 });
 builder.Services.AddDashboardAuthentication();
+builder.Services.AddRateLimiter(options => RequestLimits.Configure(options, builder.Configuration));
 builder.Services.AddHttpClient();
 builder.Services.AddSingleton<TranslateService>();
 builder.Services.AddHttpClient(AzureSpeechProvider.ClientName)
@@ -80,8 +82,24 @@ using (var scope = app.Services.CreateScope())
 
 app.UseSwagger();
 app.UseSwaggerUI();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/images/pois", out var imagePath))
+    {
+        if (!PoiController.IsServableImageExtension(Path.GetExtension(imagePath.Value)))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+    }
+
+    await next(context);
+});
 app.UseStaticFiles();
 app.UseCors();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.Use(async (context, next) =>
 {

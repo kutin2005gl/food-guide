@@ -27,6 +27,8 @@ public class AnalyticsController : ControllerBase
     // Công dụng: nhận event ẩn danh từ mobile app, chuẩn hóa tên event mới/cũ và lưu vào lịch sử analytics.
     [HttpPost("event")]
     [AllowAnonymous]
+    [RequestLimits.Policy(RequestLimits.Analytics)]
+    [RequestSizeLimit(4 * 1024)]
     public async Task<IActionResult> TrackEvent([FromBody] AnalyticsEventDto? dto)
     {
         if (dto == null)

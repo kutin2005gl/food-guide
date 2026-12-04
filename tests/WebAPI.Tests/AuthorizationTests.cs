@@ -13,9 +13,14 @@ using Xunit;
 
 namespace WebAPI.Tests;
 
-public sealed class AuthorizationTests(ApiFactory factory) : IClassFixture<ApiFactory>
+public sealed class AuthorizationTests : IAsyncLifetime
 {
     private const string Password = "integration-test-password";
+    private readonly ApiFactory factory = new();
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => factory.DisposeAsync().AsTask();
 
     [Fact]
     public async Task PublicEndpointsWorkWithoutCredentials()

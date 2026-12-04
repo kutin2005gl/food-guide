@@ -122,6 +122,9 @@ async function run() {
       SeedAdmin__Password: password,
       Logging__LogLevel__Default: 'Warning',
       PublicBaseUrl: apiUrl,
+      // Every e2e test logs in from the same IP; keep the production default (10/min) out of the way.
+      RequestLimits__LoginPerSourcePerMinute: '1000',
+      RequestLimits__LoginTotalPerMinute: '1000',
     });
     await waitFor(`${apiUrl}/swagger/index.html`, api);
 

@@ -1,6 +1,8 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WebAPI.Authentication;
+using WebAPI.Services;
 using WebAPI.Services.Interfaces;
 
 namespace WebAPI.Controllers;
@@ -54,7 +56,7 @@ public class AudioQueueController(IAudioCacheService audioCache) : ControllerBas
 public record AudioQueueRequest(
     string? UserId,
     int PoiId,
-    string Text,
+    [StringLength(AudioCacheService.MaxNarrationCharacters)] string Text,
     string? Language,
     int Priority = 1
 );

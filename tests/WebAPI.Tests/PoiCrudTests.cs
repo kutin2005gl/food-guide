@@ -48,7 +48,7 @@ public sealed class PoiCrudTests
         using var form = new MultipartFormDataContent();
         var file = new ByteArrayContent(png);
         file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-        form.Add(file, "file", "fixture.png");
+        form.Add(file, "file", "fixture.bin");
 
         using var uploaded = await admin.PostAsync($"{path}/upload-image", form);
         Assert.Equal(HttpStatusCode.OK, uploaded.StatusCode);
@@ -59,7 +59,48 @@ public sealed class PoiCrudTests
 
         var poi = await guest.GetFromJsonAsync<JsonElement>(path);
         Assert.Equal(imageUrl, poi.GetProperty("imageUrl").GetString());
-        Assert.Equal(png, await guest.GetByteArrayAsync(imageUrl));
+        using var image = await guest.GetAsync(imageUrl);
+        Assert.Equal(HttpStatusCode.OK, image.StatusCode);
+        Assert.Equal("image/png", image.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("nosniff", Assert.Single(image.Headers.GetValues("X-Content-Type-Options")));
+        Assert.Equal(png, await image.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
+    public async Task UploadRejectsNonImageBytesAndKeepsExistingPoiImage()
+    {
+        await using var factory = new ApiFactory();
+        await using var app = factory.WithWebHostBuilder(builder => builder.UseWebRoot(factory.TemporaryWebRoot));
+        using var admin = app.CreateClient();
+        await factory.AuthenticateAsAdminAsync(admin);
+
+        const string path = "/api/poi/1";
+        var original = await admin.GetFromJsonAsync<JsonElement>(path);
+        using var form = new MultipartFormDataContent();
+        var file = new StringContent("This file is a document.");
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(file, "file", "fixture.png");
+
+        using var uploaded = await admin.PostAsync($"{path}/upload-image", form);
+        Assert.Equal(HttpStatusCode.BadRequest, uploaded.StatusCode);
+
+        var poi = await admin.GetFromJsonAsync<JsonElement>(path);
+        Assert.Equal(original.GetProperty("imagePath").GetString(), poi.GetProperty("imagePath").GetString());
+        Assert.Empty(Directory.EnumerateFiles(factory.TemporaryWebRoot, "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task StaticPoiImageDirectoryServesOnlyAllowedImageExtensions()
+    {
+        await using var factory = new ApiFactory();
+        await using var app = factory.WithWebHostBuilder(builder => builder.UseWebRoot(factory.TemporaryWebRoot));
+        var imageDirectory = Path.Combine(factory.TemporaryWebRoot, "images", "pois");
+        Directory.CreateDirectory(imageDirectory);
+        await File.WriteAllTextAsync(Path.Combine(imageDirectory, "fixture.txt"), "Sample document.");
+        using var guest = app.CreateClient();
+
+        using var document = await guest.GetAsync("/images/pois/fixture.txt");
+        Assert.Equal(HttpStatusCode.NotFound, document.StatusCode);
     }
 
     [Theory]

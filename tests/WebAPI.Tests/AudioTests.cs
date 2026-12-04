@@ -122,6 +122,22 @@ public sealed class AudioTests
     }
 
     [Fact]
+    public async Task CacheHitsStayAvailableWhenProviderBudgetIsUsed()
+    {
+        await using var factory = new ApiFactory(configuration => configuration.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["AzureTts:MaxRequestsPerHour"] = "1" }));
+        using var handler = new SpeechTestHandler();
+        await using var host = factory.WithSpeechProvider(handler);
+        using var client = host.CreateClient();
+
+        Assert.Equal(SpeechTestHandler.Mp3, await client.GetByteArrayAsync("/api/audio/1/vi"));
+        using var secondNarration = await client.GetAsync("/api/audio/2/vi");
+        await AssertUnavailableAsync(secondNarration);
+        Assert.Equal(SpeechTestHandler.Mp3, await client.GetByteArrayAsync("/api/audio/1/vi"));
+        Assert.Equal(1, handler.Calls);
+    }
+
+    [Fact]
     public async Task MissingKeyReturnsUnavailableWithoutSendingARequest()
     {
         using var handler = new SpeechTestHandler();
