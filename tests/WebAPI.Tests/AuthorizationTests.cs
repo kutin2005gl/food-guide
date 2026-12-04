@@ -31,7 +31,7 @@ public sealed class AuthorizationTests : IAsyncLifetime
         {
             "/api/Poi", "/api/Poi/1", "/api/Tour", "/api/Language", "/api/Translation/1",
             "/api/Qr/settings", "/api/Qr/1", "/api/Qr/1/deep-link", "/api/Qr/1/metadata",
-            "/p/1", "/images/pois/poi_1.jpg", "/swagger/index.html"
+            "/p/1", "/swagger/index.html"
         })
         {
             using var response = await client.GetAsync(path);

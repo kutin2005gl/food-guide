@@ -431,3 +431,7 @@ FodyWeavers.xsd
 /tests/e2e/test-results/
 .lead/research/*
 !.lead/research/poi-data.md
+
+# Runtime uploads and generated audio (not source)
+WebAPI/wwwroot/images/pois/
+WebAPI/wwwroot/audio/
