@@ -28,6 +28,9 @@ builder.Services.AddDashboardAuthentication();
 builder.Services.AddRateLimiter(options => RequestLimits.Configure(options, builder.Configuration));
 builder.Services.AddHttpClient();
 builder.Services.AddSingleton<TranslateService>();
+builder.Services.AddScoped<TourTranslationService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<TourBackfillThrottle>();
 builder.Services.AddHttpClient(AzureSpeechProvider.ClientName)
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
     .RedactLoggedHeaders(_ => true);

@@ -20,10 +20,20 @@ public class TourApiService
         client.DefaultRequestHeaders.Add("ngrok-skip-browser-warning", "true");
     }
 
-    public Task<List<Tour>?> GetCachedToursAsync() =>
-        JsonFileCache.LoadAsync<List<Tour>>(CacheFileName);
+    public async Task<List<Tour>?> GetCachedToursAsync(string language)
+    {
+        var tours = await JsonFileCache.LoadAsync<List<Tour>>(GetCacheFileName(language));
+        if (tours is null && language != "vi")
+            return await JsonFileCache.LoadAsync<List<Tour>>(CacheFileName);
 
-    public async Task<List<Tour>?> RefreshToursAsync()
+        if (tours is not null)
+            foreach (var tour in tours)
+                tour.ContentLanguage = language;
+
+        return tours;
+    }
+
+    public async Task<List<Tour>?> RefreshToursAsync(string language, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -31,10 +41,27 @@ public class TourApiService
                 return null;
 
             GuestSessionService.AttachTo(client);
-            var tours = await client.GetFromJsonAsync<List<Tour>>("api/tour");
-            // The list response also contains the detail text and ordered stops for each tour.
-            if (tours is not null)
-                await JsonFileCache.SaveAsync(CacheFileName, tours);
+            var tours = await client.GetFromJsonAsync<List<Tour>>($"api/tour?lang={Uri.EscapeDataString(language)}", cancellationToken);
+            if (tours is null || cancellationToken.IsCancellationRequested)
+                return null;
+
+            foreach (var tour in tours)
+                tour.ContentLanguage = language;
+
+            await JsonFileCache.SaveAsync(GetCacheFileName(language), tours);
+            if (language != "vi")
+            {
+                // Keep a Vietnamese snapshot for languages the device has never downloaded.
+                var sourceTours = tours.Select(tour => new Tour
+                {
+                    Id = tour.Id,
+                    Name = tour.SourceName ?? tour.Name,
+                    Description = tour.SourceDescription ?? tour.Description,
+                    Pois = tour.Pois,
+                    Translations = tour.Translations
+                }).ToList();
+                await JsonFileCache.SaveAsync(CacheFileName, sourceTours);
+            }
 
             return tours;
         }
@@ -44,4 +71,8 @@ public class TourApiService
             return null;
         }
     }
+
+    private static string GetCacheFileName(string language) => language == "vi"
+        ? CacheFileName
+        : $"tour-cache-{Uri.EscapeDataString(language)}.json";
 }

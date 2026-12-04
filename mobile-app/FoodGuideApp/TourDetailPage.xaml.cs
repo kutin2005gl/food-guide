@@ -14,10 +14,13 @@ public partial class TourDetailPage : ContentPage
     private static readonly TimeSpan MapLoadTimeout = TimeSpan.FromSeconds(10);
 
     private readonly Tour tour;
+    private readonly TourApiService tourApi = new();
     private readonly PoiService poiService = new();
     private readonly TourRouteService routeService = new();
     private Dictionary<int, Poi> places = [];
     private TourPoiDisplayItem? selectedStop;
+    private Tour displayTour;
+    private string displayLanguage;
 
     private (string Id, TaskCompletionSource<bool> Readiness)? mapLoad;
     private bool isMapReady;
@@ -29,27 +32,27 @@ public partial class TourDetailPage : ContentPage
     {
         InitializeComponent();
         this.tour = tour;
+        displayTour = tour;
+        displayLanguage = tour.ContentLanguage;
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
         ApplyLocalization();
-        await LoadMapAndRouteAsync();
+        await Task.WhenAll(LoadMapAndRouteAsync(), RefreshTranslationAsync());
     }
 
     private void ApplyLocalization()
     {
-        tourNameLabel.Text = Title = tour.DisplayName;
-        tourDescriptionLabel.Text = tour.DisplayDescription;
-        tourDescriptionLabel.IsVisible = !string.IsNullOrWhiteSpace(tourDescriptionLabel.Text);
+        UpdateTourText();
 
         var count = tour.Pois?.Count ?? 0;
         stopCountStamp.IsVisible = count > 0;
         emptyStopsLabel.IsVisible = count == 0;
         stopCountLabel.Text = LanguageManager.Get(
-            $"{count} ĐIỂM DỪNG", $"{count} STOPS", $"{count} 个停靠点",
-            $"{count}개 정류장", $"{count} か所", $"{count} ÉTAPES");
+            $"{count} ĐIỂM DỪNG", count == 1 ? "1 STOP" : $"{count} STOPS", $"{count} 个停靠点",
+            $"{count}개 정류장", $"{count} か所", count == 1 ? "1 ÉTAPE" : $"{count} ÉTAPES");
         estimateLabel.Text = LanguageManager.Get("LỘ TRÌNH ƯỚC LƯỢNG", "ESTIMATED ROUTE", "估算路线",
             "예상 경로", "推定ルート", "ITINÉRAIRE ESTIMÉ");
         poiSectionTitleLabel.Text = LanguageManager.Get("Danh sách điểm dừng", "Stops", "停靠点",
@@ -66,6 +69,35 @@ public partial class TourDetailPage : ContentPage
 
         if (poiCollectionView.ItemsSource is null)
             ShowStops([], null);
+    }
+
+    private void UpdateTourText()
+    {
+        tourNameLabel.Text = Title = displayTour.DisplayName;
+        tourDescriptionLabel.Text = displayTour.DisplayDescription;
+        tourDescriptionLabel.IsVisible = !string.IsNullOrWhiteSpace(tourDescriptionLabel.Text);
+    }
+
+    private async Task RefreshTranslationAsync()
+    {
+        var language = LanguageManager.CurrentLanguage;
+        if (displayLanguage == language)
+            return;
+
+        displayLanguage = language;
+        var cached = await tourApi.GetCachedToursAsync(language);
+        ApplyTourText(cached, language);
+        var refreshed = await tourApi.RefreshToursAsync(language);
+        ApplyTourText(refreshed, language);
+    }
+
+    private void ApplyTourText(List<Tour>? tours, string language)
+    {
+        if (language == LanguageManager.CurrentLanguage && tours?.Find(item => item.Id == tour.Id) is { } localizedTour)
+        {
+            displayTour = localizedTour;
+            UpdateTourText();
+        }
     }
 
     private Task LoadMapAndRouteAsync() =>

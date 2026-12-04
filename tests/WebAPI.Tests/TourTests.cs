@@ -1,6 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using WebAPI.Models.Entities;
+using WebAPI.Services;
 using Xunit;
 
 namespace WebAPI.Tests;
@@ -38,8 +46,10 @@ public sealed class TourTests
     public async Task AdminCanCreateAndReorderTourWithOrderedResponses()
     {
         await using var factory = new ApiFactory();
-        using var publicClient = factory.CreateClient();
-        using var admin = factory.CreateClient();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<TranslateService>(new StubTranslator(SuccessfulTranslation))));
+        using var publicClient = host.CreateClient();
+        using var admin = host.CreateClient();
         await factory.AuthenticateAsAdminAsync(admin);
 
         var seededTour = Assert.Single((await publicClient.GetFromJsonAsync<JsonElement[]>(Route))!);
@@ -66,6 +76,15 @@ public sealed class TourTests
         };
         Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(expected), createdTour), createdTour.GetRawText());
 
+        var translations = await admin.GetFromJsonAsync<JsonElement[]>($"{Route}/{id}/translations");
+        Assert.Equal(new[] { "en", "fr", "ja", "ko", "zh" }, translations!.Select(t => t.GetProperty("language").GetString()));
+        Assert.All(translations!, item =>
+        {
+            var language = item.GetProperty("language").GetString();
+            Assert.Equal($"{language}: {initial.name}", item.GetProperty("name").GetString());
+            Assert.Equal($"{language}: {initial.description}", item.GetProperty("description").GetString());
+        });
+
         var reordered = new { name = "Evening tasting tour", description = "Reversed stops", poiIds = new[] { stops[1].poiId, stops[0].poiId } };
         using var updated = await admin.PutAsJsonAsync($"{Route}/{id}", reordered);
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
@@ -81,6 +100,141 @@ public sealed class TourTests
         var tours = await publicClient.GetFromJsonAsync<JsonElement[]>(Route);
         var readTour = Assert.Single(tours!, tour => tour.GetProperty("id").GetInt32() == id);
         Assert.True(JsonElement.DeepEquals(updatedTour, readTour), readTour.GetRawText());
+
+        using var manual = await admin.PutAsJsonAsync($"{Route}/{id}/translations/fr", new
+        {
+            name = "Titre corrigé", description = "Description corrigée"
+        });
+        Assert.Equal(HttpStatusCode.OK, manual.StatusCode);
+        using var unchangedSource = await admin.PutAsJsonAsync($"{Route}/{id}?lang=fr", reordered);
+        Assert.Equal(HttpStatusCode.OK, unchangedSource.StatusCode);
+        Assert.Equal("Titre corrigé", (await unchangedSource.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("name").GetString());
+        using var retranslated = await admin.PutAsJsonAsync($"{Route}/{id}?lang=fr", new
+        {
+            reordered.name, reordered.description, reordered.poiIds, retranslate = true
+        });
+        Assert.Equal(HttpStatusCode.OK, retranslated.StatusCode);
+        Assert.Equal($"fr: {reordered.name}", (await retranslated.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task ExistingToursBackfillTheRequestedLanguageAndKeepTheVietnameseSource()
+    {
+        await using var factory = new ApiFactory();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<TranslateService>(new StubTranslator(SuccessfulTranslation))));
+        using var client = host.CreateClient();
+        await using var db = factory.OpenDatabaseContext();
+        var original = Assert.Single((await client.GetFromJsonAsync<JsonElement[]>(Route))!);
+        var name = original.GetProperty("name").GetString();
+        var description = original.GetProperty("description").GetString();
+        Assert.Empty(await db.TourTranslations.ToListAsync());
+
+        foreach (var language in new[] { "en", "fr", "ja", "ko", "zh" })
+        {
+            var localized = Assert.Single((await client.GetFromJsonAsync<JsonElement[]>(
+                $"{Route}?lang=%20{language.ToUpperInvariant()}%20"))!);
+            Assert.Equal($"{language}: {name}", localized.GetProperty("name").GetString());
+            Assert.Equal($"{language}: {description}", localized.GetProperty("description").GetString());
+            Assert.Equal(name, localized.GetProperty("sourceName").GetString());
+            Assert.Equal(description, localized.GetProperty("sourceDescription").GetString());
+            Assert.True(JsonElement.DeepEquals(original.GetProperty("pois"), localized.GetProperty("pois")));
+            Assert.Single(await db.TourTranslations.Where(t => t.Language == language).ToListAsync());
+        }
+
+        foreach (var language in new[] { "vi", "unsupported" })
+        {
+            var fallback = Assert.Single((await client.GetFromJsonAsync<JsonElement[]>($"{Route}?lang={language}"))!);
+            Assert.True(JsonElement.DeepEquals(original, fallback), fallback.GetRawText());
+        }
+    }
+
+    [Fact]
+    public async Task ManualTranslationsSurviveFailedAndEmptyAutomaticResults()
+    {
+        const string sourceName = "Tên tiếng Việt đã sửa";
+        const string sourceDescription = "Mô tả tiếng Việt đã sửa";
+        await using var factory = new ApiFactory();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<TranslateService>(new StubTranslator((text, _, language) => (text, language) switch
+            {
+                (sourceName, "en") => ("Updated English title", true),
+                (_, "en") => ("  ", true),
+                _ => (text, false)
+            }))));
+        using var visitor = host.CreateClient();
+        using var admin = host.CreateClient();
+        await factory.AuthenticateAsAdminAsync(admin);
+
+        var original = Assert.Single((await visitor.GetFromJsonAsync<JsonElement[]>(Route))!);
+        var id = original.GetProperty("id").GetInt32();
+        var stops = original.GetProperty("pois").EnumerateArray().Select(stop => stop.GetProperty("poiId").GetInt32()).ToArray();
+        var english = new { name = "Edited English title", description = "Edited English description" };
+        var french = new { name = "Titre corrigé", description = "Description corrigée" };
+        using var anonymous = await visitor.PutAsJsonAsync($"{Route}/{id}/translations/en", english);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        using var editEnglish = await admin.PutAsJsonAsync($"{Route}/{id}/translations/EN", english);
+        Assert.Equal(HttpStatusCode.OK, editEnglish.StatusCode);
+        using var editFrench = await admin.PutAsJsonAsync($"{Route}/{id}/translations/fr", french);
+        Assert.Equal(HttpStatusCode.OK, editFrench.StatusCode);
+
+        using var update = await admin.PutAsJsonAsync($"{Route}/{id}?lang=en", new
+        {
+            name = sourceName, description = sourceDescription, poiIds = stops
+        });
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        var updated = await update.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Updated English title", updated.GetProperty("name").GetString());
+        Assert.Equal(english.description, updated.GetProperty("description").GetString());
+
+        var localizedFrench = Assert.Single((await visitor.GetFromJsonAsync<JsonElement[]>($"{Route}?lang=fr"))!);
+        Assert.Equal(french.name, localizedFrench.GetProperty("name").GetString());
+        Assert.Equal(french.description, localizedFrench.GetProperty("description").GetString());
+        var fallback = Assert.Single((await visitor.GetFromJsonAsync<JsonElement[]>($"{Route}?lang=ja"))!);
+        Assert.Equal(sourceName, fallback.GetProperty("name").GetString());
+        Assert.Equal(sourceDescription, fallback.GetProperty("description").GetString());
+
+        await using var db = factory.OpenDatabaseContext();
+        Assert.Equal(new[] { "en", "fr" }, await db.TourTranslations.OrderBy(t => t.Language).Select(t => t.Language).ToArrayAsync());
+    }
+
+    [Fact]
+    public async Task TourTranslationMigrationPreservesExistingToursAndStops()
+    {
+        const string previousMigration = "20261202000000_RemoveModelManagedDemoPois";
+        const string name = "Tour đã lưu";
+        const string description = "Mô tả đã lưu";
+        await using var factory = new ApiFactory();
+        int id;
+        await using (var before = factory.OpenDatabaseContext())
+        {
+            await before.GetService<IMigrator>().MigrateAsync(previousMigration);
+            var tour = new Tour
+            {
+                Name = name,
+                Description = description,
+                TourPois = [new TourPoi { PoiId = 1, Order = 1 }]
+            };
+            before.Tours.Add(tour);
+            await before.SaveChangesAsync();
+            id = tour.Id;
+        }
+
+        using var client = factory.CreateClient();
+        var saved = Assert.Single((await client.GetFromJsonAsync<JsonElement[]>(Route))!);
+        Assert.Equal(id, saved.GetProperty("id").GetInt32());
+        Assert.Equal(name, saved.GetProperty("name").GetString());
+        Assert.Equal(description, saved.GetProperty("description").GetString());
+        Assert.Equal(1, Assert.Single(saved.GetProperty("pois").EnumerateArray()).GetProperty("poiId").GetInt32());
+
+        await using var db = factory.OpenDatabaseContext();
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+        Assert.Empty(await db.TourTranslations.ToListAsync());
+        db.TourTranslations.Add(new TourTranslation { TourId = id, Language = "en", Name = "Existing tour" });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        db.TourTranslations.Add(new TourTranslation { TourId = id, Language = "en", Name = "Duplicate" });
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }
 
     [Theory]
@@ -127,5 +281,38 @@ public sealed class TourTests
         using var missingDelete = await admin.DeleteAsync($"{Route}/{MissingId}");
         Assert.Equal(HttpStatusCode.NotFound, missingUpdate.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, missingDelete.StatusCode);
+    }
+
+    private static (string Text, bool Succeeded) SuccessfulTranslation(string text, string source, string target)
+    {
+        Assert.Equal("vi", source);
+        return ($"{target}: {text}", true);
+    }
+
+    [Fact]
+    public async Task FailedBackfillIsNotRetriedOnEveryAnonymousRequest()
+    {
+        var calls = 0;
+        await using var factory = new ApiFactory();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<TranslateService>(new StubTranslator((text, _, _) =>
+            {
+                Interlocked.Increment(ref calls);
+                return (text, false);
+            }))));
+        using var client = host.CreateClient();
+
+        Assert.Single((await client.GetFromJsonAsync<JsonElement[]>($"{Route}?lang=en"))!);
+        var afterFirst = calls;
+        Assert.True(afterFirst > 0);
+        Assert.Single((await client.GetFromJsonAsync<JsonElement[]>($"{Route}?lang=en"))!);
+        Assert.Equal(afterFirst, calls);
+    }
+
+    private sealed class StubTranslator(Func<string, string, string, (string, bool)> translate)
+        : TranslateService(NullLogger<TranslateService>.Instance)
+    {
+        public override Task<(string Text, bool Succeeded)> TranslateAsync(string text, string fromLang, string toLang) =>
+            Task.FromResult(translate(text, fromLang, toLang));
     }
 }
