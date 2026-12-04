@@ -1,0 +1,15 @@
+# 34: App MAUI — chạy nền + sửa hành vi (Codex)
+
+- **Worker:** Codex `gpt-6.2-sol`, effort **high** (định vị chạy nền iOS/Android + nhiều chỗ trong MainPage.xaml.cs). Owner chốt 2026-12-03.
+- **Context:** `docs/PRD.md` (mục 9 câu hỏi mở + rủi ro), `mobile-app/FoodGuideApp/MainPage.xaml.cs` (geofence ~600-750, TTS), `SettingsPage.xaml(.cs)`, `QrScannerPage.xaml.cs`, `App.xaml.cs`, `Services/AnalyticsService.cs`, `Services/UsageTrackingService.cs`, `Platforms/iOS/Info.plist`, `Platforms/Android/AndroidManifest.xml`.
+- **Làm:**
+  1. **Chạy nền (owner: CÓ):** khi bật theo dõi GPS, vẫn nhận vị trí + tự thuyết minh khi khoá màn hình/app ở nền. iOS: `UIBackgroundModes` = `location` (+ `audio` để TTS phát khi khoá màn hình nếu cần), xin quyền "Always" sau "When In Use" với mô tả tiếng Việt, `AllowsBackgroundLocationUpdates`/`PausesLocationUpdatesAutomatically=false` qua CLLocationManager (MAUI Geolocation.StartListeningForegroundAsync không chạy nền — dùng API nền phù hợp). Android: foreground service có notification "Đang theo dõi vị trí để thuyết minh" + quyền `ACCESS_BACKGROUND_LOCATION`/`FOREGROUND_SERVICE_LOCATION`. Tắt theo dõi thì dừng service. Không đổi hành vi khi app ở foreground.
+  2. **Bỏ popup "Kết quả QR: Mạnh/Yếu"** (giá trị ngẫu nhiên): quét QR hợp lệ → mở thẳng trang POI; QR không hợp lệ → thông báo rõ bằng tiếng Việt.
+  3. **Bán kính trong Cài đặt có tác dụng thật:** lựa chọn "Theo từng quán" (mặc định, dùng `RadiusMeters` của POI) hoặc "Tuỳ chỉnh" (10–200 m, áp cho mọi POI). Lưu Preferences, geofence + vòng tròn trên bản đồ dùng đúng giá trị. Sửa ANR khi nhập bán kính lần đầu (đừng làm việc nặng trên UI thread).
+  4. **`app_open` chỉ đếm 1 lần mỗi lần mở app** (hiện App.xaml.cs + MainPage đều gửi).
+  5. **Sự kiện listen ghi thời lượng thật** (gửi khi TTS xong/bị dừng, không cố định 10s trước khi phát).
+  6. Nếu dễ: giảm ANR lúc mở nguội (tải POI/khởi tạo nặng ra khỏi UI thread).
+- **Scope:** chỉ thư mục `mobile-app/FoodGuideApp/` (+ thêm test cho logic thuần nếu tách được ra class, vd chọn bán kính hiệu lực). KHÔNG đụng `TourDetailPage.*` (task 36 đang sửa song song), WebAPI, WebAdmin.
+- **Acceptance:** `dotnet build -f net9.0-android` 0 error (cách build ở task 30/32: SDK 9.0.319, `-m:2 -nr:false`); WebAPI.Tests vẫn pass. Emulator `foodguide_api35` (bạn là task DUY NHẤT dùng emulator lúc này), API tạm cổng 58xx + DB copy trong `../tmp-34` (KHÔNG dùng 5200 — của lead): kiểm (a) bật GPS, `adb emu geo fix 106.7058 10.7592` → thuyết minh Ốc Oanh; (b) bấm Home cho app xuống nền, đổi geo fix sang `106.7049 10.7598` → vẫn thuyết minh Ốc Thảo (log/notification); (c) Cài đặt tuỳ chỉnh 25 m có tác dụng; (d) quét QR không còn popup Mạnh/Yếu. Ảnh/ghi chú evidence `.lead/evidence/34/` (không video, không commit). iOS: không có máy Mac — chỉ cần cấu hình đúng; CI job `publish-ios` sẽ build.
+- Cùng lỗi sau 2 lần thử → dừng, ghi "Cần hỗ trợ" (lead gọi Claude Code giúp). Sandbox không commit được thì để thay đổi trong worktree cho lead commit.
+- **Report (tiếng Việt):** files changed, lệnh + kết quả, cách kiểm chạy nền, việc còn mở.

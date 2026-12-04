@@ -1,6 +1,6 @@
 @page "/tours"
 @rendermode InteractiveServer
-@inject IHttpClientFactory HttpFactory
+@inject DashboardApiClient Api
 @inject UserSession Session
 @inject NavigationManager Nav
 
@@ -15,8 +15,8 @@
         </div>
         @if (Session.IsAdmin)
         {
-            <button class="btn btn-primary btn-lg" @onclick="BeginCreate">
-                <i class="bi bi-plus-circle"></i>
+            <button type="button" class="fg-btn fg-btn-primary" @onclick="BeginCreate" disabled="@IsWriting">
+                <i class="bi bi-plus-circle" aria-hidden="true"></i>
                 Tạo tour
             </button>
         }
@@ -24,34 +24,31 @@
 
     @if (!string.IsNullOrWhiteSpace(message))
     {
-        <div class="alert @(isError ? "alert-danger" : "alert-success") border-0 shadow-sm d-flex align-items-center justify-content-between">
-            <span><i class="bi @(isError ? "bi-exclamation-triangle" : "bi-check-circle")"></i>@message</span>
-            <button type="button" class="btn-close" @onclick="ClearMessage"></button>
+        <div class="alert @(isError ? "alert-danger" : "alert-success") d-flex align-items-center justify-content-between" role="status">
+            <span><i class="bi @(isError ? "bi-exclamation-triangle" : "bi-check-circle")" aria-hidden="true"></i>@message</span>
+            <button type="button" class="btn-close" aria-label="Đóng thông báo" @onclick="ClearMessage"></button>
         </div>
     }
 
     <section class="metric-grid compact">
-        <div class="metric-card accent-blue">
-            <i class="bi bi-map"></i>
+        <div class="metric-card">
             <span>Tổng tour</span>
-            <strong>@(tours?.Count ?? 0)</strong>
+            <strong class="fg-mono">@(tours?.Count ?? 0)</strong>
         </div>
-        <div class="metric-card accent-green">
-            <i class="bi bi-geo"></i>
+        <div class="metric-card">
             <span>POI khả dụng</span>
-            <strong>@(allPois?.Count ?? 0)</strong>
+            <strong class="fg-mono">@(allPois?.Count ?? 0)</strong>
         </div>
-        <div class="metric-card accent-orange">
-            <i class="bi bi-signpost-2"></i>
+        <div class="metric-card">
             <span>Tour dài nhất</span>
-            <strong>@LongestTourText</strong>
+            <strong class="fg-mono">@LongestTourText</strong>
         </div>
     </section>
 
     <div class="cms-split">
         @if (Session.IsAdmin)
         {
-            <section class="cms-panel form-panel sticky-panel">
+            <section class="fg-card form-panel sticky-panel">
                 <div class="panel-heading">
                     <div>
                         <h2>@(editingTourId == 0 ? "Tạo tour" : "Sửa tour")</h2>
@@ -59,28 +56,82 @@
                     </div>
                     @if (editingTourId != 0)
                     {
-                        <button class="btn btn-light" @onclick="BeginCreate">
-                            <i class="bi bi-x-lg"></i>
+                        <button type="button" class="fg-btn btn-icon" title="Hủy chỉnh sửa" aria-label="Hủy chỉnh sửa" @onclick="BeginCreate" disabled="@IsWriting">
+                            <i class="bi bi-x-lg" aria-hidden="true"></i>
                         </button>
                     }
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">Tên tour</label>
-                    <input class="form-control form-control-lg" @bind="form.Name" placeholder="Ví dụ: Tour ẩm thực trung tâm" />
+                    <label class="form-label" for="tour-name-input">Tên tour</label>
+                    <input id="tour-name-input" class="form-control form-control-lg" @bind="form.Name" placeholder="Ví dụ: Tour ẩm thực trung tâm" />
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">Mô tả</label>
-                    <textarea class="form-control" rows="3" @bind="form.Description" placeholder="Mô tả ngắn về trải nghiệm tour"></textarea>
+                    <label class="form-label" for="tour-desc-input">Mô tả</label>
+                    <textarea id="tour-desc-input" class="form-control" rows="3" @bind="form.Description" placeholder="Mô tả ngắn về trải nghiệm tour"></textarea>
                 </div>
+
+                @if (editingTourId != 0)
+                {
+                    <fieldset class="border-top pt-3 mb-3" disabled="@IsWriting">
+                        <legend class="fs-6 fw-bold">Bản dịch tour</legend>
+                        @if (translationLoadFailed)
+                        {
+                            <div class="alert alert-danger" role="alert">Không thể tải bản dịch.</div>
+                            <button type="button" class="fg-btn" @onclick="LoadTranslations">Thử lại</button>
+                        }
+                        else if (translationDrafts is null)
+                        {
+                            <p class="mb-0" role="status">Đang tải bản dịch…</p>
+                        }
+                        else if (translationLanguages.Count == 0)
+                        {
+                            <p class="empty-inline mb-0">Chưa có ngôn ngữ đích.</p>
+                        }
+                        else
+                        {
+                            <div class="mb-2">
+                                <label class="form-label" for="tour-translation-language">Ngôn ngữ</label>
+                                <select id="tour-translation-language" class="form-select" @bind="translationLanguage">
+                                    @foreach (var language in translationLanguages)
+                                    {
+                                        <option value="@language.Code">@language.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            @if (translationDrafts.TryGetValue(translationLanguage, out var draft))
+                            {
+                                <div class="mb-2">
+                                    <label class="form-label" for="tour-translation-name">Tên tour đã dịch</label>
+                                    <input id="tour-translation-name" class="form-control" @bind="draft.Name" />
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label" for="tour-translation-description">Mô tả đã dịch</label>
+                                    <textarea id="tour-translation-description" class="form-control" rows="3" @bind="draft.Description"></textarea>
+                                </div>
+                                <button type="button" class="fg-btn" @onclick="SaveTranslation">
+                                    @(isSavingTranslation ? "Đang lưu bản dịch…" : "Lưu bản dịch")
+                                </button>
+                            }
+                            <div class="form-check mt-3">
+                                <input id="tour-retranslate" class="form-check-input" type="checkbox" @bind="form.Retranslate" />
+                                <label class="form-check-label" for="tour-retranslate">Dịch lại tự động khi lưu tour</label>
+                            </div>
+                        }
+                    </fieldset>
+                }
 
                 <div class="poi-check-list">
                     <div class="list-title">Chọn POI</div>
-                    @if (allPois == null)
+                    @if (isLoading && allPois == null)
                     {
-                        <div class="empty-inline">Đang tải POI...</div>
+                        <div class="tour-skeleton-list" aria-label="Đang tải danh sách POI">
+                            <span class="fg-skeleton fg-skeleton-line"></span>
+                            <span class="fg-skeleton fg-skeleton-line"></span>
+                            <span class="fg-skeleton fg-skeleton-line"></span>
+                        </div>
                     }
-                    else if (!allPois.Any())
+                    else if (allPois == null || !allPois.Any())
                     {
                         <div class="empty-inline">Chưa có POI để tạo tour.</div>
                     }
@@ -107,14 +158,14 @@
                         {
                             var index = selectedPoiIds.IndexOf(poiId);
                             <div class="route-row">
-                                <span class="route-order">@((index + 1).ToString("00"))</span>
+                                <span class="route-order fg-mono">@((index + 1).ToString("00"))</span>
                                 <strong>@GetPoiName(poiId)</strong>
                                 <div class="route-actions">
-                                    <button class="btn btn-light btn-sm" @onclick="() => MovePoi(poiId, -1)" disabled="@(index == 0)" title="Đưa lên">
-                                        <i class="bi bi-arrow-up"></i>
+                                    <button type="button" class="fg-btn tour-step-btn" @onclick="() => MovePoi(poiId, -1)" disabled="@(index == 0)" title="Đưa lên" aria-label="Đưa lên">
+                                        <i class="bi bi-arrow-up" aria-hidden="true"></i>
                                     </button>
-                                    <button class="btn btn-light btn-sm" @onclick="() => MovePoi(poiId, 1)" disabled="@(index == selectedPoiIds.Count - 1)" title="Đưa xuống">
-                                        <i class="bi bi-arrow-down"></i>
+                                    <button type="button" class="fg-btn tour-step-btn" @onclick="() => MovePoi(poiId, 1)" disabled="@(index == selectedPoiIds.Count - 1)" title="Đưa xuống" aria-label="Đưa xuống">
+                                        <i class="bi bi-arrow-down" aria-hidden="true"></i>
                                     </button>
                                 </div>
                             </div>
@@ -123,16 +174,16 @@
                 }
 
                 <div class="form-actions">
-                    <button class="btn btn-outline-secondary" @onclick="ResetForm">Làm mới</button>
-                    <button class="btn btn-success" @onclick="SaveTour" disabled="@isSaving">
+                    <button type="button" class="fg-btn" @onclick="ResetForm" disabled="@IsWriting">Làm mới</button>
+                    <button type="button" class="fg-btn fg-btn-primary" @onclick="SaveTour" disabled="@IsWriting">
                         @if (isSaving)
                         {
-                            <span class="spinner-border spinner-border-sm"></span>
+                            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
                             <span>Đang lưu</span>
                         }
                         else
                         {
-                            <i class="bi bi-save"></i>
+                            <i class="bi bi-save" aria-hidden="true"></i>
                             <span>@(editingTourId == 0 ? "Tạo tour" : "Lưu tour")</span>
                         }
                     </button>
@@ -140,31 +191,65 @@
             </section>
         }
 
-        <section class="cms-panel">
+        <section class="fg-card tour-list-panel">
             <div class="panel-heading toolbar-heading">
                 <div>
                     <h2>Danh sách tour</h2>
                     <p>Các tour đang hoạt động và lộ trình POI tương ứng.</p>
                 </div>
                 <div class="search-box">
-                    <i class="bi bi-search"></i>
-                    <input class="form-control" placeholder="Tìm tour" @bind="searchTerm" @bind:event="oninput" />
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input class="form-control" placeholder="Tìm tour" aria-label="Tìm tour" @bind="searchTerm" @bind:event="oninput" />
                 </div>
             </div>
 
-            @if (tours == null)
+            @if (isLoading && tours == null)
             {
-                <div class="empty-state">
-                    <div class="spinner-border text-primary" role="status"></div>
-                    <p>Đang tải danh sách tour...</p>
+                <div class="tour-skeleton-grid" aria-label="Đang tải danh sách tour">
+                    @for (var i = 0; i < 3; i++)
+                    {
+                        <div class="tour-skeleton-card">
+                            <span class="fg-skeleton fg-skeleton-line" style="width: 45%;"></span>
+                            <span class="fg-skeleton fg-skeleton-line" style="width: 80%;"></span>
+                            <span class="fg-skeleton fg-skeleton-card"></span>
+                        </div>
+                    }
+                </div>
+            }
+            else if (!string.IsNullOrWhiteSpace(loadError) && tours == null)
+            {
+                <div class="fg-error" role="alert">
+                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                    <div>
+                        <strong>Không thể tải danh sách tour</strong>
+                        <p class="mb-0 mt-1">@loadError</p>
+                    </div>
+                    <button type="button" class="fg-btn" @onclick="LoadData">
+                        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                        Thử lại
+                    </button>
                 </div>
             }
             else if (!FilteredTours.Any())
             {
-                <div class="empty-state">
-                    <i class="bi bi-signpost-2"></i>
+                <div class="fg-empty">
+                    <i class="bi bi-signpost-2" aria-hidden="true"></i>
                     <h3>Chưa có tour phù hợp</h3>
                     <p>Tạo tour mới hoặc đổi từ khóa tìm kiếm.</p>
+                    @if (!string.IsNullOrWhiteSpace(searchTerm))
+                    {
+                        <button type="button" class="fg-btn" @onclick="@(() => searchTerm = string.Empty)">
+                            <i class="bi bi-x-circle" aria-hidden="true"></i>
+                            Xóa tìm kiếm
+                        </button>
+                    }
+                    else if (Session.IsAdmin)
+                    {
+                        <button type="button" class="fg-btn fg-btn-primary" @onclick="BeginCreate">
+                            <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                            Tạo tour
+                        </button>
+                    }
                 </div>
             }
             else
@@ -173,21 +258,33 @@
                     @foreach (var tour in FilteredTours)
                     {
                         var orderedPois = tour.Pois.OrderBy(p => p.Order).ToList();
-                        <article class="tour-card">
+                        var isEditingThis = editingTourId == tour.Id;
+                        <article class="fg-card tour-card @(isEditingThis ? "is-editing" : "")">
                             <div class="tour-card-header">
-                                <div>
+                                <div class="tour-card-title-group">
+                                    <div class="tour-stamp-row">
+                                        <span class="fg-stamp fg-stamp-ok">@orderedPois.Count điểm dừng</span>
+                                        <span class="fg-stamp fg-stamp-warn fg-mono">#@tour.Id</span>
+                                        @if (isEditingThis)
+                                        {
+                                            <span class="fg-stamp fg-stamp-accent">Đang sửa</span>
+                                        }
+                                    </div>
                                     <h3>@tour.Name</h3>
-                                    <p>@tour.Description</p>
+                                    @if (!string.IsNullOrWhiteSpace(tour.Description))
+                                    {
+                                        <p>@tour.Description</p>
+                                    }
                                 </div>
                                 @if (Session.IsAdmin)
                                 {
-                                    <div class="action-row">
-                                        <button class="btn btn-outline-primary btn-sm" @onclick="() => EditTour(tour)">
-                                            <i class="bi bi-pencil"></i>
+                                    <div class="action-row tour-card-actions">
+                                        <button type="button" class="fg-btn" @onclick="() => EditTour(tour)" disabled="@IsWriting">
+                                            <i class="bi bi-pencil" aria-hidden="true"></i>
                                             Sửa
                                         </button>
-                                        <button class="btn btn-outline-danger btn-sm" @onclick="() => DeleteTour(tour.Id)">
-                                            <i class="bi bi-trash"></i>
+                                        <button type="button" class="fg-btn fg-btn-danger" @onclick="() => DeleteTour(tour.Id)" disabled="@IsWriting">
+                                            <i class="bi bi-trash" aria-hidden="true"></i>
                                             Xóa
                                         </button>
                                     </div>
@@ -196,19 +293,22 @@
 
                             @if (orderedPois.Any())
                             {
-                                <div class="route-preview">
+                                <ol class="tour-route" aria-label="Lộ trình @tour.Name">
                                     @foreach (var poi in orderedPois)
                                     {
-                                        <div class="route-chip">
-                                            <span>@poi.Order</span>
-                                            @poi.Name
-                                        </div>
+                                        <li class="tour-stop">
+                                            <span class="tour-stop-node fg-mono" aria-hidden="true">@poi.Order.ToString("00")</span>
+                                            <div class="tour-stop-body">
+                                                <span class="tour-stop-name">@poi.Name</span>
+                                                <span class="tour-stop-meta fg-mono">Điểm dừng @poi.Order</span>
+                                            </div>
+                                        </li>
                                     }
-                                </div>
+                                </ol>
                             }
                             else
                             {
-                                <div class="empty-inline">Tour này chưa có POI.</div>
+                                <div class="empty-inline mt-3">Tour này chưa có POI.</div>
                             }
                         </article>
                     }
@@ -224,8 +324,17 @@
     private List<int> selectedPoiIds = new();
     private TourForm form = new();
     private int editingTourId;
+    private bool isLoading = true;
     private bool isSaving;
+    private bool isSavingTranslation;
+    private bool translationLoadFailed;
+    private int translationLoadVersion;
+    private List<LanguageOption> translationLanguages = new();
+    private Dictionary<string, TourTranslationForm>? translationDrafts;
+    private string translationLanguage = "";
+    private bool IsWriting => isSaving || isSavingTranslation;
     private bool isError;
+    private string? loadError;
     private string? message;
     private string searchTerm = "";
 
@@ -260,22 +369,30 @@
     // Công dụng: tải danh sách POI và tour từ API.
     private async Task LoadData()
     {
+        isLoading = true;
+        loadError = null;
+
         try
         {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             allPois = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi") ?? new();
             await LoadTours();
         }
         catch (Exception ex)
         {
+            loadError = ex.Message;
             SetMessage($"Không thể tải dữ liệu tour: {ex.Message}", true);
+        }
+        finally
+        {
+            isLoading = false;
         }
     }
 
     // Công dụng: tải lại danh sách tour đang hoạt động.
     private async Task LoadTours()
     {
-        var http = HttpFactory.CreateClient("WebAPI");
+        var http = Api.Client;
         tours = await http.GetFromJsonAsync<List<TourDto>>("/api/Tour") ?? new();
     }
 
@@ -283,12 +400,14 @@
     private void BeginCreate()
     {
         editingTourId = 0;
+        translationLoadVersion++;
+        translationDrafts = null;
         ResetForm();
         ClearMessage();
     }
 
     // Công dụng: đưa tour đang chọn vào form để chỉnh sửa.
-    private void EditTour(TourDto tour)
+    private async Task EditTour(TourDto tour)
     {
         editingTourId = tour.Id;
         form = new TourForm
@@ -298,6 +417,72 @@
         };
         selectedPoiIds = tour.Pois.OrderBy(p => p.Order).Select(p => p.PoiId).ToList();
         ClearMessage();
+        await LoadTranslations();
+    }
+
+    private async Task LoadTranslations()
+    {
+        var tourId = editingTourId;
+        var version = ++translationLoadVersion;
+        translationDrafts = null;
+        translationLoadFailed = false;
+
+        try
+        {
+            var http = Api.Client;
+            var languagesTask = http.GetFromJsonAsync<List<LanguageOption>>("/api/Language");
+            var savedTask = http.GetFromJsonAsync<List<TourTranslationForm>>($"/api/Tour/{tourId}/translations");
+            await Task.WhenAll(languagesTask, savedTask);
+            if (version != translationLoadVersion)
+                return;
+
+            var languages = await languagesTask ?? new();
+            var saved = await savedTask ?? new();
+            translationLanguages = languages.Select(language => language with { Code = language.Code.Trim().ToLowerInvariant() })
+                .Where(language => language.Code is not ("" or "vi"))
+                .DistinctBy(language => language.Code).ToList();
+            var savedByLanguage = saved.ToDictionary(item => item.Language);
+            translationDrafts = translationLanguages.ToDictionary(language => language.Code,
+                language => savedByLanguage.GetValueOrDefault(language.Code) ?? new TourTranslationForm());
+            translationLanguage = translationLanguages.FirstOrDefault()?.Code ?? "";
+        }
+        catch (Exception)
+        {
+            if (version == translationLoadVersion)
+                translationLoadFailed = true;
+        }
+    }
+
+    private async Task SaveTranslation()
+    {
+        if (translationDrafts is null || !translationDrafts.TryGetValue(translationLanguage, out var draft))
+            return;
+
+        if (string.IsNullOrWhiteSpace(draft.Name) && string.IsNullOrWhiteSpace(draft.Description))
+        {
+            SetMessage("Vui lòng nhập tên hoặc mô tả cho bản dịch.", true);
+            return;
+        }
+
+        isSavingTranslation = true;
+        try
+        {
+            using var response = await Api.Client.PutAsJsonAsync(
+                $"/api/Tour/{editingTourId}/translations/{Uri.EscapeDataString(translationLanguage)}",
+                new { draft.Name, draft.Description });
+            if (response.IsSuccessStatusCode)
+                SetMessage("Đã lưu bản dịch tour.", false);
+            else
+                SetMessage($"Không thể lưu bản dịch: {await response.Content.ReadAsStringAsync()}", true);
+        }
+        catch (Exception ex)
+        {
+            SetMessage($"Không thể kết nối API: {ex.Message}", true);
+        }
+        finally
+        {
+            isSavingTranslation = false;
+        }
     }
 
     // Công dụng: thêm hoặc bỏ POI trong lộ trình tour.
@@ -356,10 +541,11 @@
             {
                 form.Name,
                 form.Description,
+                form.Retranslate,
                 PoiIds = selectedPoiIds
             };
 
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var isCreate = editingTourId == 0;
             var response = isCreate
                 ? await http.PostAsJsonAsync("/api/Tour", payload)
@@ -391,7 +577,7 @@
     {
         try
         {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var response = await http.DeleteAsync($"/api/Tour/{id}");
 
             if (response.IsSuccessStatusCode)
@@ -462,6 +648,16 @@
 
     public class TourForm
     {
+        public string Name { get; set; } = "";
+        public string Description { get; set; } = "";
+        public bool Retranslate { get; set; }
+    }
+
+    public record LanguageOption(string Code, string Name);
+
+    public class TourTranslationForm
+    {
+        public string Language { get; set; } = "";
         public string Name { get; set; } = "";
         public string Description { get; set; } = "";
     }

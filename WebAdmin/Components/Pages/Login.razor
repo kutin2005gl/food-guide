@@ -1,64 +1,135 @@
 @page "/login"
 @rendermode InteractiveServer
-@inject IHttpClientFactory HttpFactory
+@inject DashboardApiClient Api
 @inject NavigationManager Nav
 @inject UserSession Session
 
-<div class="d-flex justify-content-center mt-5">
-    <div class="card p-4" style="width:400px">
-        <h4 class="text-center mb-4">Đăng nhập Admin</h4>
+<PageTitle>Đăng nhập Admin</PageTitle>
 
-        @if (errorMsg != null)
+<div class="login-shell">
+    <section class="fg-card login-card" aria-labelledby="login-title">
+        <div class="login-head">
+            <span class="fg-stamp fg-stamp-ok">FoodGuide Admin</span>
+            <h1 id="login-title">Đăng nhập Admin</h1>
+            <p>Nhập tài khoản quản trị hoặc nhân viên để truy cập hệ thống.</p>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(errorMsg))
         {
-            <div class="alert alert-danger">@errorMsg</div>
+            <div class="alert alert-danger" role="alert">
+                <span><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> @errorMsg</span>
+            </div>
         }
 
-        <div class="mb-3">
-            <label>Tài khoản</label>
-            <input class="form-control" @bind="username"/>
-        </div>
-        <div class="mb-3">
-            <label>Mật khẩu</label>
-            <input class="form-control" type="password" @bind="password"/>
-        </div>
-        <button class="btn btn-primary w-100" @onclick="DoLogin">Đăng nhập</button>
-    </div>
+        <form class="d-grid gap-3" @onsubmit="DoLogin">
+            <div>
+                <label class="form-label" for="login-username">Tài khoản</label>
+                <input id="login-username"
+                       class="form-control"
+                       autocomplete="username"
+                       placeholder="Nhập tên đăng nhập..."
+                       @bind="username" />
+            </div>
+            <div>
+                <label class="form-label" for="login-password">Mật khẩu</label>
+                <input id="login-password"
+                       class="form-control"
+                       type="password"
+                       autocomplete="current-password"
+                       placeholder="••••••••"
+                       @bind="password" />
+            </div>
+            <button type="submit" class="fg-btn fg-btn-primary w-100 mt-1" disabled="@isSubmitting">
+                <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+                @(isSubmitting ? "Đang đăng nhập..." : "Đăng nhập")
+            </button>
+        </form>
+    </section>
 </div>
+
+<style>
+    .login-shell {
+        display: grid;
+        margin-inline: auto;
+        max-width: 420px;
+        padding-block: var(--space-6);
+        width: 100%;
+    }
+
+    .login-card {
+        display: grid;
+        gap: var(--space-4);
+        padding: var(--space-5);
+    }
+
+    .login-head {
+        display: grid;
+        gap: var(--space-2);
+        justify-items: start;
+    }
+
+    .login-head h1 {
+        font-size: var(--text-xl);
+        margin: 0;
+    }
+
+    .login-head p {
+        color: var(--fg-muted);
+        margin: 0;
+    }
+</style>
 
 @code {
     private string username = "";
     private string password = "";
     private string? errorMsg;
+    private bool isSubmitting;
 
     private async Task DoLogin()
     {
-        errorMsg = null;
-        var http = HttpFactory.CreateClient("WebAPI");
-
-        var response = await http.PostAsJsonAsync("/api/Auth/login", new
+        if (isSubmitting)
         {
-            username, password
-        });
-
-        if (response.IsSuccessStatusCode)
-        {
-            var result = await response.Content.ReadFromJsonAsync<LoginResult>();
-            Session.Username = result!.Username;
-            Session.FullName = result.FullName;
-            Session.Role = result.Role;
-            Session.PoiId = result.PoiId;
-            Session.NotifyStateChanged();
-            Nav.NavigateTo("/pois", forceLoad: false);
+            return;
         }
-        else
+
+        isSubmitting = true;
+        errorMsg = null;
+        var http = Api.Client;
+
+        try
         {
-            var err = await response.Content.ReadFromJsonAsync<ErrorResult>();
-            errorMsg = err?.Message ?? "Đăng nhập thất bại";
+            using var response = await http.PostAsJsonAsync("/api/Auth/login", new { username, password });
+            if (!response.IsSuccessStatusCode)
+            {
+                var error = await response.Content.ReadFromJsonAsync<ErrorResult>();
+                errorMsg = error?.Message ?? "Đăng nhập thất bại.";
+                return;
+            }
+
+            var result = await response.Content.ReadFromJsonAsync<LoginResult>();
+            if (result is null || string.IsNullOrWhiteSpace(result.Token))
+            {
+                errorMsg = "Không nhận được thông tin phiên đăng nhập.";
+                return;
+            }
+
+            Session.Login(result.Token, result.Username, result.FullName, result.Role, result.PoiId);
+            Nav.NavigateTo("/pois");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException)
+        {
+            errorMsg = "Không thể đăng nhập. Vui lòng thử lại.";
+        }
+        finally
+        {
+            password = "";
+            isSubmitting = false;
         }
     }
 
     public class LoginResult
     {
+        public string Token { get; set; } = "";
         public string Username { get; set; } = "";
         public string FullName { get; set; } = "";
         public string Role { get; set; } = "";

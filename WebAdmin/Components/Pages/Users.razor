@@ -1,188 +1,248 @@
 @page "/users"
 @rendermode InteractiveServer
-@inject IHttpClientFactory HttpFactory
+@inject DashboardApiClient Api
 @inject UserSession Session
 @inject NavigationManager Nav
 
-<div class="container-fluid px-4 mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4 p-3 bg-white shadow-sm rounded-3">
+<PageTitle>Quản lý tài khoản</PageTitle>
+
+<div class="cms-page">
+    <section class="cms-hero">
         <div>
-            <h3 class="fw-bold text-primary mb-0"><i class="bi bi-people-fill me-2"></i>Quản lý Hệ thống</h3>
-            <small class="text-muted">Quản lý tài khoản Admin và nhân viên phụ trách quầy (Staff)</small>
+            <h1>Quản lý tài khoản</h1>
+            <p>Quản lý tài khoản Quản trị viên (Admin) và nhân viên phụ trách quầy (Staff).</p>
         </div>
-        <span class="badge bg-dark rounded-pill px-3 py-2">Tổng số: @(users?.Count ?? 0)</span>
-    </div>
+        <span class="fg-stamp fg-stamp-ok">Tổng số: @(users?.Count ?? 0)</span>
+    </section>
 
     @if (!Session.IsAdmin)
     {
-        <div class="alert alert-danger border-0 shadow-sm animate__animated animate__headShake">
-            <i class="bi bi-shield-lock-fill me-2"></i> <strong>Cảnh báo:</strong> Bạn không có quyền truy cập vào khu vực quản trị viên.
+        <div class="fg-error" role="alert">
+            <i class="bi bi-shield-lock" aria-hidden="true"></i>
+            <p class="mb-0 fw-semibold">Bạn không có quyền truy cập vào khu vực quản trị viên.</p>
         </div>
     }
     else
     {
-        <div class="row g-4">
-            <div class="col-lg-4">
-                <div class="card border-0 shadow-sm">
-                    <div class="card-header bg-primary text-white fw-bold py-3">
-                        <i class="bi bi-person-plus-fill me-2"></i>TẠO TÀI KHOẢN MỚI
-                    </div>
-                    <div class="card-body p-4 bg-light">
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Tên đăng nhập</label>
-                            <input class="form-control border-0 shadow-sm" @bind="form.Username" placeholder="Nhập username..." />
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Mật khẩu</label>
-                            <input class="form-control border-0 shadow-sm" type="password" @bind="form.Password" placeholder="••••••••" />
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Họ và Tên</label>
-                            <input class="form-control border-0 shadow-sm" @bind="form.FullName" placeholder="Nguyễn Văn A..." />
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Vai trò hệ thống</label>
-                            <select class="form-select border-0 shadow-sm" @bind="form.Role">
-                                <option value="Staff">Nhân viên (Staff)</option>
-                                <option value="Admin">Quản trị viên (Admin)</option>
-                            </select>
-                        </div>
+        @if (!string.IsNullOrWhiteSpace(loadError))
+        {
+            <div class="fg-error" role="alert">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <p class="mb-0 fw-semibold">@loadError</p>
+                <button type="button" class="fg-btn" @onclick="LoadAllAsync" disabled="@isLoading">
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                    Thử lại
+                </button>
+            </div>
+        }
 
-                        @if (form.Role == "Staff")
-                        {
-                            <div class="mb-3 animate__animated animate__fadeInDown">
-                                <label class="form-label fw-bold text-primary">Quầy phụ trách (POI)</label>
-                                <select class="form-select border-primary-subtle shadow-sm" @bind="form.PoiId">
-                                    <option value="0">-- Chọn địa điểm phụ trách --</option>
-                                    @if (pois != null)
-                                    {
-                                        @foreach (var poi in pois)
-                                        {
-                                            <option value="@poi.Id">@poi.Name</option>
-                                        }
-                                    }
-                                </select>
-                                <small class="text-muted mt-1 d-block"><i class="bi bi-info-circle"></i> Staff chỉ có quyền sửa nội dung tại quầy này.</small>
-                            </div>
-                        }
-
-                        <button class="btn btn-success w-100 py-2 fw-bold shadow mt-3" @onclick="CreateUser">
-                            <i class="bi bi-check-circle-fill me-2"></i>Xác nhận tạo
-                        </button>
+        <div class="cms-split">
+            <section class="fg-card">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Tạo tài khoản mới</h2>
+                        <p>Cấp quyền Admin hoặc Staff gắn với từng POI.</p>
                     </div>
                 </div>
 
-                @if (message != null)
+                <div class="d-grid gap-3">
+                    <div>
+                        <label class="form-label" for="user-username">Tên đăng nhập</label>
+                        <input id="user-username" class="form-control" @bind="form.Username" placeholder="Nhập tên đăng nhập..." />
+                    </div>
+                    <div>
+                        <label class="form-label" for="user-password">Mật khẩu</label>
+                        <input id="user-password" class="form-control" type="password" @bind="form.Password" placeholder="••••••••" />
+                    </div>
+                    <div>
+                        <label class="form-label" for="user-fullname">Họ và tên</label>
+                        <input id="user-fullname" class="form-control" @bind="form.FullName" placeholder="Nguyễn Văn A..." />
+                    </div>
+                    <div>
+                        <label class="form-label" for="user-role">Vai trò hệ thống</label>
+                        <select id="user-role" class="form-select" @bind="form.Role">
+                            <option value="Staff">Nhân viên (Staff)</option>
+                            <option value="Admin">Quản trị viên (Admin)</option>
+                        </select>
+                    </div>
+
+                    @if (form.Role == "Staff")
+                    {
+                        <div>
+                            <label class="form-label" for="user-poi">Quầy phụ trách (POI) (bắt buộc)</label>
+                            <select id="user-poi" class="form-select" aria-describedby="user-poi-hint" required @bind="form.PoiId">
+                                <option value="0">-- Chọn địa điểm phụ trách --</option>
+                                @if (pois != null)
+                                {
+                                    @foreach (var poi in pois)
+                                    {
+                                        <option value="@poi.Id">@poi.Name</option>
+                                    }
+                                }
+                            </select>
+                            <p id="user-poi-hint" class="form-hint">Staff chỉ có quyền sửa nội dung tại quầy được gán.</p>
+                        </div>
+                    }
+
+                    <button type="button" class="fg-btn fg-btn-primary w-100 mt-1" @onclick="CreateUser" disabled="@isSubmitting">
+                        <i class="bi bi-person-plus" aria-hidden="true"></i>
+                        @(isSubmitting ? "Đang tạo..." : "Xác nhận tạo")
+                    </button>
+
+                    @if (!string.IsNullOrWhiteSpace(message))
+                    {
+                        <div class="alert @(isSuccessMessage ? "alert-success" : "alert-danger")" role="status">
+                            <span>@message</span>
+                        </div>
+                    }
+                </div>
+            </section>
+
+            <section class="fg-card">
+                <div class="panel-heading toolbar-heading">
+                    <div>
+                        <h2>Danh sách tài khoản</h2>
+                        <p>Bật hoặc khóa quyền đăng nhập của từng tài khoản.</p>
+                    </div>
+                    <button type="button" class="fg-btn" @onclick="LoadAllAsync" disabled="@isLoading">
+                        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                        Làm mới
+                    </button>
+                </div>
+
+                @if (isLoading && users == null)
                 {
-                    <div class="alert @(message.Contains("✅") ? "alert-success" : "alert-danger") border-0 shadow-sm mt-3 animate__animated animate__fadeIn">
-                        @message
+                    <div class="d-grid gap-2" aria-label="Đang tải danh sách tài khoản">
+                        @for (var i = 0; i < 4; i++)
+                        {
+                            <div class="skeleton-row">
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                            </div>
+                        }
                     </div>
                 }
-            </div>
-
-            <div class="col-lg-8">
-                <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+                else if (users == null || !users.Any())
+                {
+                    <div class="fg-empty">
+                        <i class="bi bi-people" aria-hidden="true"></i>
+                        <p class="mb-0">Chưa có tài khoản nào trong hệ thống.</p>
+                    </div>
+                }
+                else
+                {
                     <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="bg-dark text-white text-uppercase small">
+                        <table class="table cms-table align-middle">
+                            <thead>
                                 <tr>
-                                    <th class="ps-4 py-3">Người dùng</th>
+                                    <th>Người dùng</th>
                                     <th>Vai trò</th>
                                     <th>Quầy phụ trách</th>
                                     <th>Trạng thái</th>
-                                    <th class="text-center pe-4">Hành động</th>
+                                    <th class="text-end">Hành động</th>
                                 </tr>
                             </thead>
-                            <tbody class="bg-white">
-                                @if (users == null)
+                            <tbody>
+                                @foreach (var user in users)
                                 {
                                     <tr>
-                                        <td colspan="5" class="text-center py-5 text-muted">Đang tải danh sách...</td>
-                                    </tr>
-                                }
-                                else
-                                {
-                                    @foreach (var user in users)
-                                    {
-                                        <tr>
-                                            <td class="ps-4">
-                                                <div class="d-flex align-items-center">
-                                                    <div class="avatar-circle me-3 bg-primary-subtle text-primary fw-bold">
-                                                        @user.Username.Substring(0, 1).ToUpper()
-                                                    </div>
-                                                    <div>
-                                                        <div class="fw-bold text-dark">@user.FullName</div>
-                                                        <div class="small text-muted">@@@user.Username</div>
-                                                    </div>
+                                        <td>
+                                            <div class="d-flex align-items-center gap-3">
+                                                <div class="user-avatar fg-mono" aria-hidden="true">
+                                                    @(string.IsNullOrWhiteSpace(user.Username) ? "?" : user.Username[..1].ToUpperInvariant())
                                                 </div>
-                                            </td>
-                                            <td>
-                                                <span class="badge @(user.Role == "Admin" ? "bg-danger" : "bg-primary") rounded-pill px-3">
-                                                    @user.Role
+                                                <div class="min-w-0">
+                                                    <div class="item-title">@(string.IsNullOrWhiteSpace(user.FullName) ? user.Username : user.FullName)</div>
+                                                    <div class="fg-mono small text-muted-fg">@@@user.Username</div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="fg-stamp @(user.Role == "Admin" ? "fg-stamp-accent" : "fg-stamp-ok")">
+                                                @user.Role
+                                            </span>
+                                        </td>
+                                        <td>
+                                            @if (user.Role == "Admin")
+                                            {
+                                                <span class="text-muted-fg small">Toàn quyền hệ thống</span>
+                                            }
+                                            else
+                                            {
+                                                <span>
+                                                    <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>
+                                                    @(pois?.FirstOrDefault(p => p.Id == user.PoiId)?.Name ?? "Chưa gán")
                                                 </span>
-                                            </td>
-                                            <td>
-                                                @if (user.Role == "Admin")
-                                                {
-                                                    <span class="text-muted italic small">Toàn quyền hệ thống</span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="text-dark fw-medium">
-                                                        <i class="bi bi-geo-alt me-1 text-danger"></i>
-                                                        @(pois?.FirstOrDefault(p => p.Id == user.PoiId)?.Name ?? "Chưa gán")
-                                                    </span>
-                                                }
-                                            </td>
-                                            <td>
+                                            }
+                                        </td>
+                                        <td>
+                                            @if (user.IsActive)
+                                            {
+                                                <span class="fg-stamp fg-stamp-ok">Hoạt động</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="fg-stamp fg-stamp-warn">Đã khóa</span>
+                                            }
+                                        </td>
+                                        <td class="text-end">
+                                            <button type="button"
+                                                    class="fg-btn"
+                                                    disabled="@(user.Username == Session.Username)"
+                                                    @onclick="() => ToggleUser(user.Id)">
                                                 @if (user.IsActive)
                                                 {
-                                                    <span class="text-success small fw-bold"><i class="bi bi-circle-fill me-1" style="font-size: 8px;"></i> Hoạt động</span>
+                                                    <i class="bi bi-lock" aria-hidden="true"></i>
+                                                    <span>Khóa</span>
                                                 }
                                                 else
                                                 {
-                                                    <span class="text-danger small fw-bold"><i class="bi bi-circle-fill me-1" style="font-size: 8px;"></i> Đã khóa</span>
+                                                    <i class="bi bi-unlock" aria-hidden="true"></i>
+                                                    <span>Mở khóa</span>
                                                 }
-                                            </td>
-                                            <td class="text-center pe-4">
-                                                <button class="btn btn-sm @(user.IsActive ? "btn-outline-warning" : "btn-success") px-3 rounded-pill fw-bold"
-                                                        @onclick="() => ToggleUser(user.Id)">
-                                                    @if (user.IsActive) { <i class="bi bi-lock-fill"></i> @(" Khóa") }
-                                                    else { <i class="bi bi-unlock-fill"></i> @(" Mở khóa") }
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    }
+                                            </button>
+                                        </td>
+                                    </tr>
                                 }
                             </tbody>
                         </table>
                     </div>
-                </div>
-            </div>
+                }
+            </section>
         </div>
     }
 </div>
 
 <style>
-    .avatar-circle {
-        width: 40px;
-        height: 40px;
-        border-radius: 50%;
-        display: flex;
+    .user-avatar {
         align-items: center;
+        background: var(--fg-primary-tint);
+        border: var(--fg-border);
+        border-radius: var(--fg-radius);
+        color: var(--fg-primary);
+        display: inline-flex;
+        flex: none;
+        font-size: var(--text-md);
+        font-weight: 800;
+        height: 40px;
         justify-content: center;
-        font-size: 1.2rem;
+        width: 40px;
     }
-    .table thead th { font-weight: 700; font-size: 0.75rem; letter-spacing: 0.5px; border: none; }
-    .table tbody tr:hover { background-color: #f8faff; }
-    .animate__animated { animation-duration: 0.5s; }
-    .shadow-sm { box-shadow: 0 .125rem .25rem rgba(0,0,0,.075)!important; }
+
+    .text-muted-fg {
+        color: var(--fg-muted);
+    }
 </style>
 
 @code {
     private List<UserDto>? users;
     private List<PoiDto>? pois;
     private string? message;
+    private bool isSuccessMessage;
+    private string? loadError;
+    private bool isLoading;
+    private bool isSubmitting;
     private RegisterForm form = new();
 
     protected override async Task OnInitializedAsync()
@@ -193,53 +253,121 @@
             return;
         }
 
-        try {
-            var http = HttpFactory.CreateClient("WebAPI");
+        await LoadAllAsync();
+    }
+
+    private async Task LoadAllAsync()
+    {
+        isLoading = true;
+        loadError = null;
+
+        try
+        {
+            var http = Api.Client;
             pois = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi");
             await LoadUsers();
-        } catch { message = "❌ Không thể kết nối đến máy chủ!"; }
+        }
+        catch
+        {
+            loadError = "Không thể kết nối đến máy chủ!";
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
 
     private async Task LoadUsers()
     {
-        var http = HttpFactory.CreateClient("WebAPI");
+        var http = Api.Client;
         users = await http.GetFromJsonAsync<List<UserDto>>("/api/Auth/users");
     }
 
     private async Task CreateUser()
     {
-        if (string.IsNullOrWhiteSpace(form.Username) || string.IsNullOrWhiteSpace(form.Password)) {
-            message = "⚠️ Vui lòng nhập đầy đủ Tài khoản & Mật khẩu!";
+        if (string.IsNullOrWhiteSpace(form.Username) || string.IsNullOrWhiteSpace(form.Password))
+        {
+            isSuccessMessage = false;
+            message = "Vui lòng nhập đầy đủ Tài khoản và Mật khẩu!";
             return;
         }
 
-        var http = HttpFactory.CreateClient("WebAPI");
-        var response = await http.PostAsJsonAsync("/api/Auth/register", new
+        if (form.Role == "Staff" && (pois is null || !pois.Any(p => p.Id == form.PoiId)))
         {
-            form.Username,
-            form.Password,
-            form.FullName,
-            form.Role,
-            PoiId = form.PoiId == 0 ? (int?)null : form.PoiId
-        });
+            isSuccessMessage = false;
+            message = "Vui lòng chọn một địa điểm đang hoạt động cho tài khoản Staff.";
+            return;
+        }
 
-        if (response.IsSuccessStatusCode) {
-            message = "✅ Tạo tài khoản thành công!";
-            form = new RegisterForm();
-            await LoadUsers();
-        } else {
-            message = "❌ Lỗi: Tài khoản đã tồn tại hoặc dữ liệu không hợp lệ!";
+        isSubmitting = true;
+        message = null;
+
+        try
+        {
+            var http = Api.Client;
+            using var response = await http.PostAsJsonAsync("/api/Auth/register", new
+            {
+                form.Username,
+                form.Password,
+                form.FullName,
+                form.Role,
+                PoiId = form.Role == "Staff" ? form.PoiId : (int?)null
+            });
+
+            if (response.IsSuccessStatusCode)
+            {
+                isSuccessMessage = true;
+                message = "Tạo tài khoản thành công!";
+                form = new RegisterForm();
+                await LoadUsers();
+            }
+            else
+            {
+                // API trả về lý do cụ thể (trùng tên, mật khẩu quá ngắn, ...)
+                string? reason = null;
+                try { reason = (await response.Content.ReadFromJsonAsync<ErrorResult>())?.Message; }
+                catch (System.Text.Json.JsonException) { }
+                isSuccessMessage = false;
+                message = $"Lỗi: {reason ?? "Dữ liệu không hợp lệ!"}";
+            }
+        }
+        catch
+        {
+            isSuccessMessage = false;
+            message = "Không thể kết nối đến máy chủ!";
+        }
+        finally
+        {
+            isSubmitting = false;
         }
     }
 
+    private sealed record ErrorResult(string? Message);
+
     private async Task ToggleUser(int id)
     {
-        var http = HttpFactory.CreateClient("WebAPI");
-        await http.PutAsJsonAsync($"/api/Auth/users/{id}/toggle", new { });
-        await LoadUsers();
+        loadError = null;
+        try
+        {
+            var http = Api.Client;
+            using var response = await http.PutAsJsonAsync($"/api/Auth/users/{id}/toggle", new { });
+            if (!response.IsSuccessStatusCode)
+            {
+                var reason = (await response.Content.ReadFromJsonAsync<ErrorResult>())?.Message;
+                loadError = reason ?? "Không thể cập nhật trạng thái tài khoản.";
+                return;
+            }
+
+            await LoadUsers();
+        }
+        catch
+        {
+            loadError = "Không thể cập nhật trạng thái tài khoản.";
+        }
     }
 
-    public class UserDto {
+    public class UserDto
+    {
         public int Id { get; set; }
         public string Username { get; set; } = "";
         public string FullName { get; set; } = "";
@@ -248,12 +376,14 @@
         public bool IsActive { get; set; }
     }
 
-    public class PoiDto {
+    public class PoiDto
+    {
         public int Id { get; set; }
         public string Name { get; set; } = "";
     }
 
-    public class RegisterForm {
+    public class RegisterForm
+    {
         public string Username { get; set; } = "";
         public string Password { get; set; } = "";
         public string FullName { get; set; } = "";

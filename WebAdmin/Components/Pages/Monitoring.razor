@@ -1,23 +1,28 @@
 @page "/monitoring"
 @rendermode InteractiveServer
-@inject IHttpClientFactory HttpFactory
+@inject DashboardApiClient Api
 
-<PageTitle>Monitoring hệ thống</PageTitle>
+<PageTitle>Giám sát hệ thống</PageTitle>
 
-<div class="monitoring-page">
-    <section class="monitoring-header">
-        <div>
-            <p class="eyebrow">WebAdmin</p>
-            <h1>Monitoring hệ thống</h1>
-            <p class="header-subtitle">Theo dõi thiết bị, lượt mở app, quét QR và lượt nghe thuyết minh POI theo thời gian gần nhất.</p>
+<div class="cms-page monitoring-page">
+    <section class="cms-hero">
+        <div class="monitoring-title-group">
+            <div class="title-with-stamp">
+                <h1>Giám sát hệ thống</h1>
+                <span class="fg-stamp fg-stamp-live">
+                    <i class="bi bi-broadcast" aria-hidden="true"></i>
+                    LIVE
+                </span>
+            </div>
+            <p>Theo dõi thiết bị, lượt mở app, quét QR và lượt nghe thuyết minh POI theo thời gian gần nhất.</p>
         </div>
         <div class="header-actions">
             @if (summary != null)
             {
-                <span class="generated-time">Cập nhật: @summary.GeneratedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                <span class="generated-time fg-mono">Cập nhật: @summary.GeneratedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
             }
-            <button class="refresh-button" @onclick="LoadAsync" disabled="@isLoading">
-                <i class="bi bi-arrow-clockwise"></i>
+            <button class="fg-btn fg-btn-primary" @onclick="LoadAsync" disabled="@isLoading">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
                 @(isLoading ? "Đang tải..." : "Làm mới")
             </button>
         </div>
@@ -25,118 +30,172 @@
 
     @if (!string.IsNullOrWhiteSpace(error))
     {
-        <div class="alert alert-danger">@error</div>
-    }
-
-    @if (summary == null || weekly == null)
-    {
-        <div class="loading-panel">
-            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-            Đang tải dữ liệu monitoring...
+        <div class="fg-error" role="alert">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <p class="mb-0 fw-semibold">@error</p>
+            <button type="button" class="fg-btn" @onclick="LoadAsync" disabled="@isLoading">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                Thử lại
+            </button>
         </div>
     }
-    else
+
+    @if (isLoading && (summary == null || weekly == null))
     {
-        <section class="metric-grid" aria-label="Tổng quan hiện tại">
-            @foreach (var metric in GetMetrics())
+        <section class="monitoring-metric-grid" aria-label="Đang tải số liệu giám sát">
+            @for (var i = 0; i < 6; i++)
             {
-                <div class="metric-card accent-@metric.Accent">
-                    <div class="metric-icon"><i class="bi @metric.Icon"></i></div>
-                    <div class="metric-title">@metric.Title</div>
-                    <div class="metric-value">@metric.Value.ToString("N0")</div>
-                    <p class="metric-caption">@metric.Caption</p>
+                <div class="fg-card">
+                    <span class="fg-skeleton fg-skeleton-line mb-2" style="width: 60%;"></span>
+                    <span class="fg-skeleton fg-skeleton-card" style="min-height: 2.5rem;"></span>
+                    <span class="fg-skeleton fg-skeleton-line mt-2" style="width: 80%;"></span>
                 </div>
             }
         </section>
 
-        <section class="dashboard-section">
-            <div class="section-title-row">
-                <div>
-                    <h2>Thống kê tuần này</h2>
-                    <p>@weekly.WeekStart.ToString("dd/MM/yyyy") - @weekly.WeekEnd.ToString("dd/MM/yyyy")</p>
-                </div>
+        <section class="fg-card">
+            <span class="fg-skeleton fg-skeleton-line mb-3" style="width: 35%;"></span>
+            <span class="fg-skeleton fg-skeleton-card" style="min-height: 220px;"></span>
+        </section>
+    }
+    else if (summary == null || weekly == null)
+    {
+        if (string.IsNullOrWhiteSpace(error))
+        {
+            <div class="fg-empty">
+                <i class="bi bi-activity" aria-hidden="true"></i>
+                <p class="mb-0">Chưa có dữ liệu giám sát.</p>
+                <button type="button" class="fg-btn" @onclick="LoadAsync" disabled="@isLoading">
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                    Thử lại
+                </button>
             </div>
-
-            <div class="chart-layout">
-                <div class="chart-card">
-                    <div class="chart-heading">
-                        <h3>Thiết bị theo ngày</h3>
-                        <span>Cột càng cao nghĩa là càng nhiều thiết bị sử dụng app.</span>
+        }
+    }
+    else
+    {
+        <section class="monitoring-metric-grid" aria-label="Tổng quan hiện tại">
+            @foreach (var metric in GetMetrics())
+            {
+                <article class="fg-card monitoring-metric-card accent-@metric.Accent">
+                    <div class="metric-head">
+                        <span class="metric-title">@metric.Title</span>
+                        <span class="metric-icon" aria-hidden="true"><i class="bi @metric.Icon"></i></span>
                     </div>
-                    <div class="device-bars">
-                        @foreach (var day in weekly.Days)
-                        {
-                            var height = GetBarHeight(day.UniqueDevices, MaxDevices);
-                            <div class="bar-item">
-                                <div class="bar-track">
-                                    <div class="bar-fill" style="height:@height%"></div>
-                                    <span>@day.UniqueDevices</span>
-                                </div>
-                                <strong>@day.Label</strong>
-                            </div>
-                        }
-                    </div>
-                </div>
-
-                <div class="chart-card">
-                    <div class="chart-heading">
-                        <h3>Mở app / QR / Nghe POI</h3>
-                        <span>So sánh các hành động chính trong tuần.</span>
-                    </div>
-                    <div class="multi-bars">
-                        @foreach (var day in weekly.Days)
-                        {
-                            <div class="multi-row">
-                                <div class="multi-label">@day.Label</div>
-                                <div class="multi-series">
-                                    <div class="series-line">
-                                        <span>Mở app</span>
-                                        <div class="series-track"><div class="series-fill app-open" style="width:@GetBarHeight(day.AppOpens, MaxInteractions)%"></div></div>
-                                        <strong>@day.AppOpens</strong>
-                                    </div>
-                                    <div class="series-line">
-                                        <span>Quét QR</span>
-                                        <div class="series-track"><div class="series-fill qr-scan" style="width:@GetBarHeight(day.QrScans, MaxInteractions)%"></div></div>
-                                        <strong>@day.QrScans</strong>
-                                    </div>
-                                    <div class="series-line">
-                                        <span>Nghe POI</span>
-                                        <div class="series-track"><div class="series-fill poi-listen" style="width:@GetBarHeight(day.PoiListens, MaxInteractions)%"></div></div>
-                                        <strong>@day.PoiListens</strong>
-                                    </div>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                </div>
-            </div>
+                    <strong class="metric-value fg-mono">@metric.Value.ToString("N0")</strong>
+                    <p class="metric-caption">@metric.Caption</p>
+                </article>
+            }
         </section>
 
-        <section class="dashboard-section">
-            <div class="section-title-row">
+        <section class="fg-card">
+            <div class="panel-heading">
+                <div>
+                    <h2>Thống kê tuần này</h2>
+                    <p class="fg-mono">@weekly.WeekStart.ToString("dd/MM/yyyy") - @weekly.WeekEnd.ToString("dd/MM/yyyy")</p>
+                </div>
+            </div>
+
+            @if (!weekly.Days.Any())
+            {
+                <div class="fg-empty">
+                    <i class="bi bi-bar-chart" aria-hidden="true"></i>
+                    <p class="mb-0">Chưa có dữ liệu thống kê trong tuần này.</p>
+                </div>
+            }
+            else
+            {
+                <div class="chart-layout">
+                    <div class="chart-card">
+                        <div class="chart-heading">
+                            <h3>Thiết bị theo ngày</h3>
+                            <span>Cột càng cao nghĩa là càng nhiều thiết bị sử dụng app.</span>
+                        </div>
+                        <div class="device-bars">
+                            @foreach (var day in weekly.Days)
+                            {
+                                var height = GetBarHeight(day.UniqueDevices, MaxDevices);
+                                <div class="bar-item">
+                                    <div class="bar-track">
+                                        <div class="bar-fill" style="height:@height%"></div>
+                                        <span class="fg-mono">@day.UniqueDevices</span>
+                                    </div>
+                                    <strong>@day.Label</strong>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="chart-card">
+                        <div class="chart-heading">
+                            <h3>Mở app / QR / Nghe POI</h3>
+                            <span>So sánh các hành động chính trong tuần.</span>
+                        </div>
+                        <div class="multi-bars">
+                            @foreach (var day in weekly.Days)
+                            {
+                                <div class="multi-row">
+                                    <div class="multi-label">@day.Label</div>
+                                    <div class="multi-series">
+                                        <div class="series-line">
+                                            <span>Mở app</span>
+                                            <div class="series-track"><div class="series-fill app-open" style="width:@GetBarHeight(day.AppOpens, MaxInteractions)%"></div></div>
+                                            <strong class="fg-mono">@day.AppOpens</strong>
+                                        </div>
+                                        <div class="series-line">
+                                            <span>Quét QR</span>
+                                            <div class="series-track"><div class="series-fill qr-scan" style="width:@GetBarHeight(day.QrScans, MaxInteractions)%"></div></div>
+                                            <strong class="fg-mono">@day.QrScans</strong>
+                                        </div>
+                                        <div class="series-line">
+                                            <span>Nghe POI</span>
+                                            <div class="series-track"><div class="series-fill poi-listen" style="width:@GetBarHeight(day.PoiListens, MaxInteractions)%"></div></div>
+                                            <strong class="fg-mono">@day.PoiListens</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </section>
+
+        <section class="fg-card">
+            <div class="panel-heading">
                 <div>
                     <h2>Heatmap sử dụng app</h2>
                     <p>Màu càng đậm nghĩa là càng nhiều thiết bị hoạt động trong ngày đó.</p>
                 </div>
             </div>
 
-            <div class="heatmap-grid">
-                @foreach (var day in weekly.Days)
-                {
-                    var intensity = GetHeatmapIntensity(day.UniqueDevices, MaxDevices);
-                    <div class="heatmap-cell heat-@intensity">
-                        <span>@day.Label</span>
-                        <strong>@day.UniqueDevices</strong>
-                        <small>@day.TotalEvents lượt sử dụng</small>
-                    </div>
-                }
-            </div>
+            @if (!weekly.Days.Any())
+            {
+                <div class="fg-empty">
+                    <i class="bi bi-grid-3x3" aria-hidden="true"></i>
+                    <p class="mb-0">Chưa có dữ liệu heatmap.</p>
+                </div>
+            }
+            else
+            {
+                <div class="heatmap-grid">
+                    @foreach (var day in weekly.Days)
+                    {
+                        var intensity = GetHeatmapIntensity(day.UniqueDevices, MaxDevices);
+                        <div class="heatmap-cell heat-@intensity">
+                            <span>@day.Label</span>
+                            <strong class="fg-mono">@day.UniqueDevices</strong>
+                            <small class="fg-mono">@day.TotalEvents lượt sử dụng</small>
+                        </div>
+                    }
+                </div>
+            }
         </section>
 
-        <section class="table-section">
-            <div class="section-title-row">
+        <section class="fg-card">
+            <div class="panel-heading toolbar-heading">
                 <div>
-                    <h2>Chi tiết theo ngày</h2>
+                    <h2 id="monitoring-daily-heading">Chi tiết theo ngày</h2>
                     <p>Dữ liệu được lấy từ API monitoring hiện có.</p>
                 </div>
                 <div class="detail-date-filter">
@@ -151,33 +210,47 @@
                     </label>
                 </div>
             </div>
-            <div class="table-responsive">
-                <table class="table monitoring-table">
-                    <thead>
-                        <tr>
-                            <th>Ngày</th>
-                            <th>Thiết bị</th>
-                            <th>Lượt mở app</th>
-                            <th>Lượt quét QR</th>
-                            <th>Lượt nghe POI</th>
-                            <th>Tổng lượt</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var day in FilteredDetailDays)
-                        {
+
+            @if (!FilteredDetailDays.Any())
+            {
+                <div class="fg-empty">
+                    <i class="bi bi-calendar-x" aria-hidden="true"></i>
+                    <p class="mb-0">Không có dữ liệu cho ngày đã chọn.</p>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive" tabindex="0" role="region" aria-labelledby="monitoring-daily-heading">
+                    <table class="table cms-table monitoring-table">
+                        <thead>
                             <tr>
-                                <td><strong>@day.Label</strong><span>@day.Date.ToString("dd/MM/yyyy")</span></td>
-                                <td>@day.UniqueDevices</td>
-                                <td>@day.AppOpens</td>
-                                <td>@day.QrScans</td>
-                                <td>@day.PoiListens</td>
-                                <td>@day.TotalEvents</td>
+                                <th>Ngày</th>
+                                <th class="text-end">Thiết bị</th>
+                                <th class="text-end">Lượt mở app</th>
+                                <th class="text-end">Lượt quét QR</th>
+                                <th class="text-end">Lượt nghe POI</th>
+                                <th class="text-end">Tổng lượt</th>
                             </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
+                        </thead>
+                        <tbody>
+                            @foreach (var day in FilteredDetailDays)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="item-title">@day.Label</div>
+                                        <small class="fg-mono text-muted-fg">@day.Date.ToString("dd/MM/yyyy")</small>
+                                    </td>
+                                    <td class="text-end fg-mono">@day.UniqueDevices.ToString("N0")</td>
+                                    <td class="text-end fg-mono">@day.AppOpens.ToString("N0")</td>
+                                    <td class="text-end fg-mono">@day.QrScans.ToString("N0")</td>
+                                    <td class="text-end fg-mono">@day.PoiListens.ToString("N0")</td>
+                                    <td class="text-end fg-mono fw-bold">@day.TotalEvents.ToString("N0")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
         </section>
     }
 </div>
@@ -212,7 +285,7 @@
 
         try
         {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var summaryTask = http.GetFromJsonAsync<MonitoringSummary>("/api/monitoring/summary");
             var weeklyTask = http.GetFromJsonAsync<MonitoringWeekly>("/api/monitoring/weekly");
 
@@ -222,7 +295,7 @@
         }
         catch (Exception ex)
         {
-            error = $"Không tải được dữ liệu monitoring: {ex.Message}";
+            error = $"Không tải được dữ liệu giám sát: {ex.Message}";
         }
         finally
         {
@@ -328,12 +401,12 @@
 
         return
         [
-            new("Tổng thiết bị", summary.TotalDevices, "Tất cả guest session đã ghi nhận", "violet", "bi-hdd-network"),
-            new("Đang dùng", summary.ActiveDevicesNow, "Thiết bị hoạt động 10 giây gần nhất", "blue", "bi-broadcast-pin"),
-            new("Thiết bị hôm nay", summary.ActiveDevicesToday, "Guest session có hoạt động hôm nay", "green", "bi-phone"),
-            new("Lượt mở app", summary.TotalAppOpens, "Tổng số lần mở ứng dụng", "orange", "bi-box-arrow-in-right"),
-            new("Quét QR", summary.TotalQrScans, "Tổng lượt quét mã QR", "cyan", "bi-qr-code-scan"),
-            new("Nghe POI", summary.TotalPoiListens, "Tổng lượt nghe thuyết minh", "rose", "bi-volume-up")
+            new("Tổng thiết bị", summary.TotalDevices, "Tất cả guest session đã ghi nhận", "primary", "bi-hdd-network"),
+            new("Đang dùng", summary.ActiveDevicesNow, "Thiết bị hoạt động 10 giây gần nhất", "accent", "bi-broadcast-pin"),
+            new("Thiết bị hôm nay", summary.ActiveDevicesToday, "Guest session có hoạt động hôm nay", "primary", "bi-phone"),
+            new("Lượt mở app", summary.TotalAppOpens, "Tổng số lần mở ứng dụng", "ink", "bi-box-arrow-in-right"),
+            new("Quét QR", summary.TotalQrScans, "Tổng lượt quét mã QR", "accent", "bi-qr-code-scan"),
+            new("Nghe POI", summary.TotalPoiListens, "Tổng lượt nghe thuyết minh", "primary", "bi-volume-up")
         ];
     }
 

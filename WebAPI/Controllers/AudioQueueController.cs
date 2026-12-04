@@ -1,25 +1,18 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAPI.Authentication;
 using WebAPI.Services;
+using WebAPI.Services.Interfaces;
 
 namespace WebAPI.Controllers;
 
-// Controller MỚI — KHÔNG sửa TtsController cũ.
-// Tiếp nhận audio request từ nhiều user đồng thời,
-// đẩy vào MultiUserAudioQueueService để xử lý tuần tự, tránh phát trùng.
 [ApiController]
 [Route("api/[controller]")]
-public class AudioQueueController : ControllerBase
+public class AudioQueueController(IAudioCacheService audioCache) : ControllerBase
 {
-    private readonly IMultiUserAudioQueueService _audioQueue;
-
-    public AudioQueueController(IMultiUserAudioQueueService audioQueue)
-    {
-        _audioQueue = audioQueue;
-    }
-
-    // POST api/audioqueue/enqueue
-    // Nhận yêu cầu audio từ user, thêm vào hàng đợi và chờ kết quả.
     [HttpPost("enqueue")]
+    [Authorize(Roles = DashboardAuthentication.PoiEditors)]
     public async Task<IActionResult> Enqueue(
         [FromBody] AudioQueueRequest body,
         CancellationToken cancellationToken)
@@ -30,47 +23,40 @@ public class AudioQueueController : ControllerBase
         if (body.PoiId <= 0)
             return BadRequest(new { message = "PoiId không hợp lệ." });
 
-        var request = new MultiUserAudioRequest
-        {
-            UserId = body.UserId ?? "anonymous",
-            PoiId = body.PoiId,
-            Language = body.Language ?? "vi",
-            Text = body.Text,
-            Priority = body.Priority,
-        };
+        if (!User.CanManagePoi(body.PoiId)) return Forbid();
 
-        string audioKey = await _audioQueue.EnqueueAsync(request, cancellationToken);
+        var audio = await audioCache.GetOrCreateAsync(body.Text, body.Language ?? "vi", cancellationToken);
 
-        if (string.IsNullOrEmpty(audioKey))
+        if (audio is null)
         {
-            return Ok(new
+            return StatusCode(503, new
             {
-                message = "Request bị bỏ qua (trùng hoặc cooldown).",
+                message = "Dịch vụ tạo âm thanh tạm thời không khả dụng.",
                 audioKey = (string?)null,
-                pending = _audioQueue.PendingCount,
+                pending = audioCache.PendingCount,
             });
         }
 
         return Ok(new
         {
             message = "Xử lý audio thành công.",
-            audioKey,
-            pending = _audioQueue.PendingCount,
+            audioKey = audio.Key,
+            pending = audioCache.PendingCount,
         });
     }
 
-    // GET api/audioqueue/status
     [HttpGet("status")]
+    [Authorize(Roles = DashboardAuthentication.Admin)]
     public IActionResult Status()
     {
-        return Ok(new { pending = _audioQueue.PendingCount });
+        return Ok(new { pending = audioCache.PendingCount });
     }
 }
 
 public record AudioQueueRequest(
     string? UserId,
     int PoiId,
-    string Text,
+    [StringLength(AudioCacheService.MaxNarrationCharacters)] string Text,
     string? Language,
     int Priority = 1
 );

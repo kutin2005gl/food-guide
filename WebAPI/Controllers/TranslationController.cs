@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAPI.Authentication;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Data;
 using WebAPI.Models.Entities;
@@ -22,6 +24,7 @@ public class TranslationController : ControllerBase
     }
 
     [HttpGet("{poiId}")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetByPoi(int poiId)
     {
         var translations = await _db.Translations
@@ -41,6 +44,7 @@ public class TranslationController : ControllerBase
     }
 
     [HttpGet("stats")]
+    [Authorize(Roles = DashboardAuthentication.Admin)]
     public async Task<IActionResult> GetStats()
     {
         // 1. Lấy tất cả bản dịch ra memory trước
@@ -68,62 +72,119 @@ public class TranslationController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = DashboardAuthentication.PoiEditors)]
     public async Task<IActionResult> Save([FromBody] TranslationDto dto)
     {
-        // 1. Lưu bản dịch gốc (ngôn ngữ mà người dùng vừa nhập)
-        await SaveSingle(dto.PoiId, dto.Language, dto.Text);
-        await _db.SaveChangesAsync();
+        if (!User.CanManagePoi(dto.PoiId)) return Forbid();
 
-        // 2. Lấy danh sách ngôn ngữ ĐANG HỖ TRỢ từ Database
-        // Loại trừ ngôn ngữ gốc để không dịch đè lên chính nó
-        var targetLanguages = await _db.SupportedLanguages
-            .Where(l => l.Code != dto.Language)
-            .ToListAsync();
+        dto = dto with { Language = NormalizeLanguage(dto.Language) };
+        var refreshExisting = dto.Language == "vi";
+        var (source, existingTranslations) = await SaveSourceAsync(dto);
 
-        // 3. Vòng lặp dịch tự động sang tất cả các ngôn ngữ trong DB
-        foreach (var lang in targetLanguages)
+        var supportedLanguages = await _db.SupportedLanguages.Select(l => l.Code).ToListAsync();
+        var targetLanguages = supportedLanguages
+            .Select(NormalizeLanguage)
+            .Where(language => language != dto.Language && (refreshExisting || !existingTranslations.ContainsKey(language)))
+            .Distinct()
+            .ToList();
+
+        var translatedCount = 0;
+        var failedCount = 0;
+        var skippedCount = 0;
+        foreach (var language in targetLanguages)
         {
             try
             {
-                var translatedText = await _translator.TranslateAsync(dto.Text, dto.Language, lang.Code);
-                await SaveSingle(dto.PoiId, lang.Code, translatedText);
+                var (text, succeeded) = await _translator.TranslateAsync(dto.Text, dto.Language, language);
+                existingTranslations.TryGetValue(language, out var previous);
+
+                // Giữ nội dung dự phòng cho ngôn ngữ còn thiếu khi dịch vụ dịch gặp lỗi.
+                var saved = (succeeded || previous == null) &&
+                    await SaveAutomaticTranslationAsync(source, previous, language, text);
+
+                if (!succeeded)
+                    failedCount++;
+                else if (saved)
+                    translatedCount++;
+                else
+                    skippedCount++;
             }
             catch (Exception ex)
             {
-                // Nếu lỗi 1 ngôn ngữ thì bỏ qua để dịch tiếp ngôn ngữ khác
-                _logger.LogWarning(ex, "Translation failed for language {LanguageCode}", lang.Code);
+                failedCount++;
+                _logger.LogWarning(ex, "Translation failed for language {LanguageCode}", language);
             }
         }
 
-        await _db.SaveChangesAsync();
-        return Ok(new { message = "Đã dịch thành công sang các ngôn ngữ hệ thống hỗ trợ!" });
+        var message = refreshExisting
+            ? "Đã lưu bản gốc tiếng Việt."
+            : "Đã lưu nội dung. Hệ thống chỉ tự dịch các ngôn ngữ chưa có bản dịch.";
+        if (translatedCount > 0)
+            message += $" Đã tự dịch {translatedCount} ngôn ngữ.";
+        if (failedCount > 0)
+            message += $" Không thể tự dịch {failedCount} ngôn ngữ.";
+        if (skippedCount > 0)
+            message += $" Đã bỏ qua {skippedCount} ngôn ngữ do nội dung thay đổi trong lúc dịch.";
+        return Ok(new { message });
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Roles = DashboardAuthentication.PoiEditors)]
     public async Task<IActionResult> Delete(int id)
     {
         var t = await _db.Translations.FindAsync(id);
         if (t == null) return NotFound();
+        if (!User.CanManagePoi(t.PoiId)) return Forbid();
         _db.Translations.Remove(t);
         await _db.SaveChangesAsync();
         return Ok();
     }
 
-    private async Task SaveSingle(int poiId, string language, string text)
+    private async Task<(Translation Source, Dictionary<string, Translation> Existing)> SaveSourceAsync(TranslationDto dto)
     {
-        var existing = await _db.Translations
-            .FirstOrDefaultAsync(t => t.PoiId == poiId && t.Language == language);
+        // Chụp trạng thái các bản dịch trong cùng giao dịch với thao tác lưu bản nguồn.
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        var translations = await _db.Translations
+            .Where(t => t.PoiId == dto.PoiId)
+            .OrderBy(t => t.Id)
+            .ToListAsync();
+        var existing = translations.GroupBy(t => NormalizeLanguage(t.Language))
+            .ToDictionary(group => group.Key, group => group.FirstOrDefault(t => t.Language == group.Key) ?? group.First());
 
-        if (existing != null)
-            existing.Text = text;
-        else
-            _db.Translations.Add(new Translation
-            {
-                PoiId = poiId,
-                Language = language,
-                Text = text
-            });
+        if (!existing.TryGetValue(dto.Language, out var source))
+        {
+            source = new Translation { PoiId = dto.PoiId };
+            _db.Translations.Add(source);
+        }
+
+        source.Language = dto.Language;
+        source.Text = dto.Text;
+        await _db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return (source, existing);
     }
+
+    private async Task<bool> SaveAutomaticTranslationAsync(Translation source, Translation? previous, string language, string text)
+    {
+        if (source.Language != "vi")
+            return await _db.InsertTranslationIfMissingAsync(source.PoiId, language, text) > 0;
+
+        // Kiểm tra bản nguồn và ghi bản dịch trong cùng giao dịch.
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        if (!await _db.Translations.AnyAsync(t => t.Id == source.Id && t.Text == source.Text))
+            return false;
+
+        var saved = previous == null
+            ? await _db.InsertTranslationIfMissingAsync(source.PoiId, language, text)
+            : await _db.Translations
+                .Where(t => t.Id == previous.Id && t.Text == previous.Text)
+                .ExecuteUpdateAsync(update => update.SetProperty(t => t.Text, text));
+
+        await transaction.CommitAsync();
+        return saved > 0;
+    }
+
+    private static string NormalizeLanguage(string language) => language.Trim().ToLowerInvariant();
 }
 
 public record TranslationDto(int PoiId, string Language, string Text);

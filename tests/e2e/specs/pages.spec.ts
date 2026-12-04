@@ -1,0 +1,104 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { capture, expect, homeHeading, login, navigate, openLogin, seededPoi, seededTour, test } from './fixtures';
+
+const pages = [
+  { name: 'Đăng nhập', path: '/login', heading: 'Đăng nhập Admin', target: 'form .fg-btn-primary' },
+  { name: 'Tổng quan', path: '/', heading: homeHeading, target: 'main .fg-btn-primary' },
+  { name: 'Điểm đến', path: '/pois', heading: 'Điểm tham quan', target: 'main .fg-btn-primary' },
+  { name: 'Tour', path: '/tours', heading: 'Quản lý Tour', target: 'main .fg-btn-primary' },
+  { name: 'Mã QR', path: '/qr', heading: 'Quản lý QR Code & Tọa độ', target: '.qr-actions .fg-btn-primary' },
+  { name: 'Thống kê', path: '/analytics', heading: 'Thống kê sử dụng app', target: 'main .fg-btn-primary' },
+  { name: 'Giám sát', path: '/monitoring', heading: 'Giám sát hệ thống', target: 'main .fg-btn-primary' },
+  { name: 'Tài khoản', path: '/users', heading: 'Quản lý tài khoản', target: 'main .fg-btn-primary' },
+  { name: 'Nội dung thuyết minh', path: '/translations', heading: 'Quản lý bản dịch', target: '#translation-poi-select' },
+  { name: 'Quản lý Audio', path: '/audio', heading: 'Quản lý nội dung thuyết minh', target: '#audio-poi-select' },
+  { name: 'Quản lý Ngôn ngữ', path: '/languagesetting', heading: 'Cấu hình ngôn ngữ', target: 'main .fg-btn-primary' },
+];
+
+const ready: Record<string, (page: Page) => Promise<void>> = {
+  '/pois': async page => {
+    await expect(page.getByRole('heading', { name: 'Bản đồ địa điểm' })).toBeVisible();
+    await expect(page.locator('.leaflet-overlay-pane path.leaflet-interactive').first()).toBeVisible();
+  },
+  '/tours': async page => {
+    await expect(page.getByRole('heading', { name: seededTour })).toBeVisible();
+  },
+  '/qr': async page => {
+    const image = page.getByRole('img', { name: `QR ${seededPoi}`, exact: true });
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const card = page.locator('.qr-card').filter({ has: image });
+    await expect(card.getByRole('link', { name: 'Mở trang' })).toHaveAttribute('href', /\/p\/\d+$/);
+    await expect(card.getByRole('link', { name: 'Tải QR' })).toHaveAttribute('download', /\.png$/);
+  },
+  '/analytics': async page => {
+    await expect(page.getByRole('region', { name: 'Tổng quan số liệu' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Lịch sử sự kiện gần đây' })).toBeVisible();
+  },
+  '/monitoring': async page => {
+    await expect(page.getByRole('heading', { name: 'Thống kê tuần này' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Chi tiết theo ngày' })).toBeVisible();
+  },
+  '/users': async page => {
+    await expect(page.getByRole('row').filter({ hasText: process.env.E2E_USERNAME! })).toBeVisible();
+  },
+  '/translations': async page => {
+    await expect(page.getByLabel('Điểm tham quan', { exact: true })).toBeVisible();
+  },
+  '/audio': async page => {
+    await expect(page.getByRole('combobox', { name: 'Chọn điểm tham quan', exact: true })).toBeVisible();
+  },
+  '/languagesetting': async page => {
+    await expect(page.getByRole('table')).toBeVisible();
+  },
+};
+
+for (const route of pages) {
+  test(`Trang ${route.name} @page`, async ({ page }, info) => {
+    if (route.path === '/login') {
+      await openLogin(page);
+    } else {
+      await login(page);
+      if (route.path !== '/pois') await navigate(page, route.name, route.path);
+    }
+
+    await expect(page.getByRole('heading', { name: route.heading, exact: true })).toBeVisible();
+    await ready[route.path]?.(page);
+    await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
+    await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'light');
+
+    const slug = route.path.slice(1) || 'home';
+    await capture(page, info, slug);
+
+    // Report every finding before evaluating the audit assertions.
+    const size = await page.evaluate(() => {
+      const { clientWidth, scrollWidth } = document.documentElement;
+      return { clientWidth, scrollWidth };
+    });
+    const controls = page.locator([
+      `${route.target}:visible`,
+      '.navbar-toggler:visible',
+      '.bottom-nav a:visible',
+    ].join(', '));
+    await expect(page.locator(`${route.target}:visible`).first()).toBeVisible();
+    const targets = await controls.evaluateAll(elements => elements.map(element => {
+      const { width, height } = element.getBoundingClientRect();
+      const name = element.getAttribute('aria-label') || element.textContent?.trim().replace(/\s+/g, ' ');
+      return { name, width, height };
+    }));
+    const smallTargets = targets.filter(({ width, height }) => width < 44 || height < 44);
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    const violations = axe.violations.map(({ id, impact, helpUrl, nodes }) => ({
+      rule: id, impact, helpUrl, nodeCount: nodes.length, targets: nodes.map(node => node.target),
+    }));
+    await info.attach('audit.json', {
+      contentType: 'application/json',
+      body: JSON.stringify({ page: route.name, path: route.path, size, smallTargets, violations }, null, 2),
+    });
+
+    expect.soft(size.scrollWidth, `Tràn ngang tại ${route.path}`).toBeLessThanOrEqual(size.clientWidth);
+    expect.soft(smallTargets, 'Mục tiêu chạm nhỏ hơn 44 × 44 CSS px').toEqual([]);
+    expect.soft(violations, 'Vi phạm WCAG 2.0 A/AA (axe)').toEqual([]);
+  });
+}

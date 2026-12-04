@@ -1,229 +1,277 @@
 @page "/analytics"
 @rendermode InteractiveServer
-@inject IHttpClientFactory HttpFactory
+@inject DashboardApiClient Api
 @inject UserSession Session
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<PageTitle>Thống kê & lịch sử app</PageTitle>
+<PageTitle>Thống kê sử dụng app</PageTitle>
 
 <div class="cms-page analytics-page">
     <section class="cms-hero">
         <div>
-            <span class="eyebrow">Analytics</span>
             <h1>Thống kê sử dụng app</h1>
-            <p>Theo dõi người dùng, lượt nghe, POI nổi bật, vị trí tương tác và lịch sử event để demo hoạt động của mobile app.</p>
+            <p>Theo dõi người dùng, lượt nghe, POI nổi bật, vị trí tương tác và lịch sử sự kiện từ mobile app.</p>
         </div>
-        <button class="btn btn-primary btn-lg" @onclick="LoadData" disabled="@isLoading">
-            <i class="bi bi-arrow-clockwise"></i>
-            Làm mới
+        <button class="fg-btn fg-btn-primary" @onclick="LoadData" disabled="@isLoading">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+            @(isLoading ? "Đang tải..." : "Làm mới")
         </button>
     </section>
 
     @if (!string.IsNullOrWhiteSpace(message))
     {
-        <div class="alert alert-danger border-0 shadow-sm d-flex align-items-center justify-content-between">
-            <span><i class="bi bi-exclamation-triangle"></i>@message</span>
-            <button type="button" class="btn-close" @onclick="ClearMessage"></button>
+        <div class="fg-error" role="alert">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <p class="mb-0 fw-semibold">@message</p>
+            <button type="button" class="fg-btn" @onclick="LoadData" disabled="@isLoading">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                Thử lại
+            </button>
         </div>
     }
 
-    <section class="cms-panel">
-        <div class="panel-heading toolbar-heading">
-            <div>
-                <h2>Biểu đồ theo ngày trong tuần</h2>
-                <p>So sánh active users, lượt mở app, quét QR và nghe POI trong 7 ngày gần nhất.</p>
-            </div>
-            <span class="status-pill info">@((weeklyTrend?.Sum(d => d.TotalEvents) ?? 0).ToString("N0")) event/tuần</span>
-        </div>
-
-        @if (weeklyTrend != null && weeklyTrend.Any())
-        {
-            <div class="weekly-chart" role="img" aria-label="Biểu đồ analytics theo ngày trong tuần">
-                @foreach (var day in weeklyTrend)
-                {
-                    <div class="weekly-column">
-                        <div class="weekly-bars" title="@BuildTrendTitle(day)">
-                            <span class="weekly-bar users" style="height:@GetTrendHeight(day.UniqueDevices)%"></span>
-                            <span class="weekly-bar opens" style="height:@GetTrendHeight(day.AppOpens)%"></span>
-                            <span class="weekly-bar scans" style="height:@GetTrendHeight(day.QrScans)%"></span>
-                            <span class="weekly-bar listens" style="height:@GetTrendHeight(day.PoiListens)%"></span>
-                        </div>
-                        <strong>@day.Label</strong>
-                        <small>@FormatShortDate(day.Date)</small>
-                    </div>
-                }
-            </div>
-            <div class="trend-legend">
-                <span><i class="legend-dot users"></i>Active users</span>
-                <span><i class="legend-dot opens"></i>App open</span>
-                <span><i class="legend-dot scans"></i>QR scan</span>
-                <span><i class="legend-dot listens"></i>POI listen</span>
-            </div>
-        }
-        else
-        {
-            <div class="empty-state compact-empty">
-                <i class="bi bi-calendar-week"></i>
-                <p>Chưa có dữ liệu theo tuần.</p>
-            </div>
-        }
-    </section>
-
-    <div class="insight-grid">
-        <section class="cms-panel">
-            <div class="panel-heading">
-                <div>
-                    <h2>Top POI nghe nhiều</h2>
-                    <p>Địa điểm có lượng tương tác audio cao nhất.</p>
-                </div>
-            </div>
-
-            @if (topPois != null && topPois.Any())
+    @if (isLoading && summary == null)
+    {
+        <section class="metric-grid" aria-label="Đang tải số liệu">
+            @for (var i = 0; i < 4; i++)
             {
-                <div class="rank-list">
-                    @foreach (var poi in topPois)
-                    {
-                        <div class="rank-item">
-                            <div class="rank-copy">
-                                <strong>@poi.PoiName</strong>
-                                <span>@poi.Count lượt nghe</span>
-                            </div>
-                            <div class="rank-bar">
-                                <span style="width:@GetTopPoiWidth(poi.Count)%"></span>
-                            </div>
-                        </div>
-                    }
-                </div>
-            }
-            else
-            {
-                <div class="empty-state compact-empty">
-                    <i class="bi bi-bar-chart"></i>
-                    <p>Chưa có dữ liệu nghe.</p>
+                <div class="fg-card">
+                    <span class="fg-skeleton fg-skeleton-line mb-2" style="width: 55%;"></span>
+                    <span class="fg-skeleton fg-skeleton-card" style="min-height: 2.5rem;"></span>
                 </div>
             }
         </section>
 
-        <section class="cms-panel">
-            <div class="panel-heading">
+        <section class="fg-card">
+            <span class="fg-skeleton fg-skeleton-line mb-3" style="width: 35%;"></span>
+            <span class="fg-skeleton fg-skeleton-card" style="min-height: 220px;"></span>
+        </section>
+    }
+    else
+    {
+        @if (summary != null)
+        {
+            <section class="metric-grid" aria-label="Tổng quan số liệu">
+                <article class="fg-card metric-card">
+                    <span>Đang hoạt động</span>
+                    <strong class="fg-mono">@summary.ActiveUsers.ToString("N0")</strong>
+                </article>
+                <article class="fg-card metric-card">
+                    <span>Tổng sự kiện</span>
+                    <strong class="fg-mono">@summary.Total.ToString("N0")</strong>
+                </article>
+                <article class="fg-card metric-card">
+                    <span>Sự kiện hôm nay</span>
+                    <strong class="fg-mono">@summary.TodayCount.ToString("N0")</strong>
+                </article>
+                <article class="fg-card metric-card">
+                    <span>Tổng lượt nghe POI</span>
+                    <strong class="fg-mono">@summary.TotalListens.ToString("N0")</strong>
+                </article>
+            </section>
+        }
+
+        <section class="fg-card">
+            <div class="panel-heading toolbar-heading">
                 <div>
-                    <h2>Thời gian nghe trung bình</h2>
-                    <p>Giúp đánh giá độ hấp dẫn của nội dung từng POI.</p>
+                    <h2>Biểu đồ theo ngày trong tuần</h2>
+                    <p>So sánh active users, lượt mở app, quét QR và nghe POI trong 7 ngày gần nhất.</p>
                 </div>
+                <span class="fg-stamp">@((weeklyTrend?.Sum(d => d.TotalEvents) ?? 0).ToString("N0")) event/tuần</span>
             </div>
 
-            @if (avgDurations != null && avgDurations.Any())
+            @if (weeklyTrend != null && weeklyTrend.Any())
+            {
+                <div class="weekly-chart" role="img" aria-label="Biểu đồ analytics theo ngày trong tuần">
+                    @foreach (var day in weeklyTrend)
+                    {
+                        <div class="weekly-column">
+                            <div class="weekly-bars" title="@BuildTrendTitle(day)">
+                                <span class="weekly-bar users" style="height:@GetTrendHeight(day.UniqueDevices)%"></span>
+                                <span class="weekly-bar opens" style="height:@GetTrendHeight(day.AppOpens)%"></span>
+                                <span class="weekly-bar scans" style="height:@GetTrendHeight(day.QrScans)%"></span>
+                                <span class="weekly-bar listens" style="height:@GetTrendHeight(day.PoiListens)%"></span>
+                            </div>
+                            <strong class="fg-mono">@day.Label</strong>
+                            <small class="fg-mono">@FormatShortDate(day.Date)</small>
+                        </div>
+                    }
+                </div>
+                <div class="trend-legend">
+                    <span><i class="legend-dot users" aria-hidden="true"></i>Active users</span>
+                    <span><i class="legend-dot opens" aria-hidden="true"></i>Mở app</span>
+                    <span><i class="legend-dot scans" aria-hidden="true"></i>Quét QR</span>
+                    <span><i class="legend-dot listens" aria-hidden="true"></i>Nghe POI</span>
+                </div>
+            }
+            else
+            {
+                <div class="fg-empty">
+                    <i class="bi bi-calendar-week" aria-hidden="true"></i>
+                    <p class="mb-0">Chưa có dữ liệu theo tuần.</p>
+                </div>
+            }
+        </section>
+
+        <div class="insight-grid">
+            <section class="fg-card">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Top POI nghe nhiều</h2>
+                        <p>Địa điểm có lượng tương tác audio cao nhất.</p>
+                    </div>
+                </div>
+
+                @if (topPois != null && topPois.Any())
+                {
+                    <div class="rank-list">
+                        @foreach (var poi in topPois)
+                        {
+                            <div class="rank-item">
+                                <div class="rank-copy">
+                                    <strong>@poi.PoiName</strong>
+                                    <span class="fg-mono">@poi.Count.ToString("N0") lượt nghe</span>
+                                </div>
+                                <div class="rank-bar">
+                                    <span style="width:@GetTopPoiWidth(poi.Count)%"></span>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="fg-empty">
+                        <i class="bi bi-bar-chart" aria-hidden="true"></i>
+                        <p class="mb-0">Chưa có dữ liệu nghe.</p>
+                    </div>
+                }
+            </section>
+
+            <section class="fg-card">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Thời gian nghe trung bình</h2>
+                        <p>Đánh giá độ hấp dẫn của nội dung từng POI.</p>
+                    </div>
+                </div>
+
+                @if (avgDurations != null && avgDurations.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table cms-table align-middle">
+                            <thead>
+                                <tr>
+                                    <th>POI</th>
+                                    <th class="text-end">Thời lượng</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var duration in avgDurations)
+                                {
+                                    <tr>
+                                        <td class="item-title">@duration.PoiName</td>
+                                        <td class="text-end">
+                                            <span class="fg-stamp fg-stamp-ok">@FormatDuration(duration.AvgSeconds)</span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="fg-empty">
+                        <i class="bi bi-clock-history" aria-hidden="true"></i>
+                        <p class="mb-0">Chưa có dữ liệu thời lượng nghe.</p>
+                    </div>
+                }
+            </section>
+        </div>
+
+        <section class="fg-card map-panel">
+            <div class="panel-heading toolbar-heading">
+                <div>
+                    <h2>Heatmap vị trí</h2>
+                    <p>Các điểm GPS đã ghi nhận từ ứng dụng mobile.</p>
+                </div>
+                <span class="fg-stamp fg-stamp-ok">@((heatmapPoints?.Count ?? 0).ToString("N0")) điểm</span>
+            </div>
+
+            @if (heatmapPoints != null && heatmapPoints.Any())
+            {
+                <div id="map"></div>
+            }
+            else
+            {
+                <div class="fg-empty">
+                    <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                    <p class="mb-0">Chưa có dữ liệu vị trí.</p>
+                </div>
+            }
+        </section>
+
+        <section class="fg-card">
+            <div class="panel-heading toolbar-heading">
+                <div>
+                    <h2>Lịch sử sự kiện gần đây</h2>
+                    <p>Nhật ký tương tác mới nhất từ mobile app.</p>
+                </div>
+                <span class="fg-stamp">@(recentEvents?.Count ?? 0) sự kiện</span>
+            </div>
+
+            @if (recentEvents == null)
+            {
+                <div class="d-grid gap-2">
+                    <span class="fg-skeleton fg-skeleton-line"></span>
+                    <span class="fg-skeleton fg-skeleton-line"></span>
+                    <span class="fg-skeleton fg-skeleton-line"></span>
+                </div>
+            }
+            else if (!recentEvents.Any())
+            {
+                <div class="fg-empty">
+                    <i class="bi bi-activity" aria-hidden="true"></i>
+                    <p class="mb-0">Chưa có lịch sử sự kiện.</p>
+                </div>
+            }
+            else
             {
                 <div class="table-responsive">
                     <table class="table cms-table align-middle">
                         <thead>
                             <tr>
+                                <th>Thời gian</th>
+                                <th>Sự kiện</th>
                                 <th>POI</th>
-                                <th class="text-end">Thời lượng</th>
+                                <th>Phiên</th>
+                                <th class="text-end">GPS / Thời lượng</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var duration in avgDurations)
+                            @foreach (var appEvent in recentEvents)
                             {
                                 <tr>
-                                    <td>@duration.PoiName</td>
-                                    <td class="text-end"><span class="status-pill info">@FormatDuration(duration.AvgSeconds)</span></td>
+                                    <td class="fg-mono">@FormatDateTime(appEvent.CreatedAt)</td>
+                                    <td><span class="fg-stamp">@appEvent.EventType</span></td>
+                                    <td class="item-title">@(appEvent.PoiName ?? "-")</td>
+                                    <td><code>@ShortSession(appEvent.SessionId)</code></td>
+                                    <td class="text-end">
+                                        <div class="code-stack align-items-end">
+                                            <code>@FormatCoordinate(appEvent.Latitude, appEvent.Longitude)</code>
+                                            <code>@(appEvent.DurationSeconds.HasValue ? FormatDuration(appEvent.DurationSeconds.Value) : "-")</code>
+                                        </div>
+                                    </td>
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
             }
-            else
-            {
-                <div class="empty-state compact-empty">
-                    <i class="bi bi-clock-history"></i>
-                    <p>Chưa có dữ liệu thời lượng nghe.</p>
-                </div>
-            }
         </section>
-    </div>
-
-    <section class="cms-panel map-panel">
-        <div class="panel-heading toolbar-heading">
-            <div>
-                <h2>Heatmap vị trí</h2>
-                <p>Các điểm GPS đã ghi nhận từ ứng dụng mobile.</p>
-            </div>
-            <span class="status-pill success">@((heatmapPoints?.Count ?? 0).ToString("N0")) điểm</span>
-        </div>
-
-        @if (heatmapPoints != null && heatmapPoints.Any())
-        {
-            <div id="map"></div>
-        }
-        else
-        {
-            <div class="empty-state compact-empty">
-                <i class="bi bi-geo-alt"></i>
-                <p>Chưa có dữ liệu vị trí.</p>
-            </div>
-        }
-    </section>
-
-    <section class="cms-panel">
-        <div class="panel-heading toolbar-heading">
-            <div>
-                <h2>Lịch sử event gần đây</h2>
-                <p>Log tương tác mới nhất từ mobile app.</p>
-            </div>
-            <span class="status-pill info">@(recentEvents?.Count ?? 0) event</span>
-        </div>
-
-        @if (recentEvents == null)
-        {
-            <div class="empty-state compact-empty">
-                <div class="spinner-border text-primary" role="status"></div>
-                <p>Đang tải event...</p>
-            </div>
-        }
-        else if (!recentEvents.Any())
-        {
-            <div class="empty-state compact-empty">
-                <i class="bi bi-activity"></i>
-                <p>Chưa có lịch sử event.</p>
-            </div>
-        }
-        else
-        {
-            <div class="table-responsive">
-                <table class="table cms-table align-middle">
-                    <thead>
-                        <tr>
-                            <th>Thời gian</th>
-                            <th>Event</th>
-                            <th>POI</th>
-                            <th>Session</th>
-                            <th class="text-end">GPS / Thời lượng</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var appEvent in recentEvents)
-                        {
-                            <tr>
-                                <td>@FormatDateTime(appEvent.CreatedAt)</td>
-                                <td><span class="status-pill info">@appEvent.EventType</span></td>
-                                <td>@(appEvent.PoiName ?? "-")</td>
-                                <td><code>@ShortSession(appEvent.SessionId)</code></td>
-                                <td class="text-end">
-                                    <div class="code-stack align-items-end">
-                                        <code>@FormatCoordinate(appEvent.Latitude, appEvent.Longitude)</code>
-                                        <code>@(appEvent.DurationSeconds.HasValue ? FormatDuration(appEvent.DurationSeconds.Value) : "-")</code>
-                                    </div>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
-    </section>
+    }
 </div>
 
 @code {
@@ -257,7 +305,7 @@
 
         try
         {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var active = await http.GetFromJsonAsync<ActiveDto>("/api/Analytics/active-users");
             var sum = await http.GetFromJsonAsync<SumDto>("/api/Analytics/summary");
 

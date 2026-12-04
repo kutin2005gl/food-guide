@@ -1,26 +1,53 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:zxing="clr-namespace:ZXing.Net.Maui.Controls;assembly=ZXing.Net.MAUI.Controls"
              x:Class="FoodGuideApp.QrScannerPage"
-             Title="Quét QR">
+             Title="Quét QR" BackgroundColor="{StaticResource Bg}">
+    <Grid RowDefinitions="Auto,*,Auto,Auto" Padding="16,10,16,20" RowSpacing="14">
+        <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="12">
+            <Button Text="×" FontSize="25" Padding="0" Style="{StaticResource SecondaryButton}"
+                    Clicked="OnCloseClicked" SemanticProperties.Description="Đóng máy quét" />
+            <Label x:Name="scannerTitle" Grid.Column="1" Text="Quét mã QR" FontSize="17"
+                   Style="{StaticResource SectionHeading}" VerticalOptions="Center" />
+            <Border Grid.Column="2" Style="{StaticResource StampBorder}"
+                    BackgroundColor="{StaticResource MapSurface}" VerticalOptions="Center">
+                <Label Text="CAMERA" Style="{StaticResource StampLabel}" />
+            </Border>
+        </Grid>
 
-	<Grid RowDefinitions="*,Auto,Auto" Padding="20">
-		<zxing:CameraBarcodeReaderView
-            x:Name="barcodeReader"
-            Grid.Row="0"
-            HorizontalOptions="Fill"
-            VerticalOptions="Fill"
-            BarcodesDetected="BarcodeReader_BarcodesDetected" />
+        <Border Grid.Row="1" Style="{StaticResource CardBorder}" Margin="0,0,3,3"
+                BackgroundColor="{StaticResource Ink}">
+            <Grid>
+                <zxing:CameraBarcodeReaderView x:Name="barcodeReader" BarcodesDetected="BarcodeReader_BarcodesDetected" />
+                <Border Style="{StaticResource StampBorder}" Margin="12" Stroke="{StaticResource Surface}"
+                        BackgroundColor="{StaticResource Ink}" HorizontalOptions="Start" VerticalOptions="Start"
+                        InputTransparent="True">
+                    <Label x:Name="scanningLabel" Text="ĐANG QUÉT" Style="{StaticResource StampLabel}"
+                           TextColor="{StaticResource Surface}" />
+                </Border>
+                <Grid WidthRequest="224" HeightRequest="224" HorizontalOptions="Center" VerticalOptions="Center"
+                      InputTransparent="True">
+                    <Path Data="M0,36 L0,0 L36,0 M188,0 L224,0 L224,36 M0,188 L0,224 L36,224 M188,224 L224,224 L224,188"
+                          Stroke="{StaticResource SurfaceBrush}" StrokeThickness="5"
+                          StrokeLineJoin="Round" />
+                    <BoxView HeightRequest="3" Color="{StaticResource Accent}" Margin="10,0"
+                             VerticalOptions="Center" />
+                </Grid>
+            </Grid>
+        </Border>
 
-		<Label Grid.Row="1"
-               Margin="0,15,0,10"
-               Text="Đưa mã QR vào giữa khung để quét"
-               HorizontalOptions="Center"
-               FontSize="18" />
-
-		<Button Grid.Row="2"
-                Text="Đóng"
-                Clicked="OnCloseClicked" />
-	</Grid>
+        <VerticalStackLayout Grid.Row="2" Spacing="6" Margin="0,0,0,20">
+            <Label x:Name="scanHintLabel" Text="Đưa mã QR vào giữa khung để quét"
+                   Style="{StaticResource SectionHeading}" FontSize="17" HorizontalTextAlignment="Center" />
+            <Label x:Name="scanHelpLabel" Text="Mã QR tại mỗi quán mở trang chi tiết của quán."
+                   Style="{StaticResource SupportingText}" HorizontalTextAlignment="Center" />
+        </VerticalStackLayout>
+        <Grid Grid.Row="3" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+            <Button x:Name="torchButton" Text="Đèn pin" Style="{StaticResource SecondaryButton}"
+                    Clicked="OnTorchClicked" />
+            <Button x:Name="closeButton" Grid.Column="1" Text="Đóng"
+                    Style="{StaticResource SecondaryButton}" Clicked="OnCloseClicked" />
+        </Grid>
+    </Grid>
 </ContentPage>

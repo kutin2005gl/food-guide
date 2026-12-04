@@ -1,9 +1,27 @@
 ﻿<!DOCTYPE html>
-<html lang="en">
+<html lang="vi" data-theme="light" data-bs-theme="light">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
+
+    <!-- Chỉ dùng giao diện sáng (owner chốt 2026-12-03) -->
+    <script>
+        (function () {
+            window.fgFocusWhenReady = function (id) {
+                var tries = 0;
+                (function tick() {
+                    var el = document.getElementById(id);
+                    if (el) {
+                        el.focus({ preventScroll: true });
+                        el.scrollIntoView({ block: 'center' });
+                    } else if (++tries < 60) {
+                        setTimeout(tick, 50);
+                    }
+                })();
+            };
+        })();
+    </script>
 
     <HeadOutlet @rendermode="new InteractiveServerRenderMode(prerender: false)" />
 

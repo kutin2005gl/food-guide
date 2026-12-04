@@ -2,294 +2,140 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="FoodGuideApp.MainPage"
-             Title="Trang chủ"
-             BackgroundColor="#F6F7FB">
+             Title="Bản đồ"
+             Shell.NavBarIsVisible="False"
+             BackgroundColor="{StaticResource Bg}">
+    <Grid RowDefinitions="*,Auto">
+        <Grid BackgroundColor="{StaticResource MapSurface}">
+            <WebView x:Name="mapWebView" Navigated="OnMapWebViewNavigated" />
 
-    <ScrollView>
-        <VerticalStackLayout Padding="18,16,18,28" Spacing="16">
-
-            <Border BackgroundColor="#0F172A"
-                    StrokeThickness="0"
-                    StrokeShape="RoundRectangle 28"
-                    Padding="20">
-                <Border.Shadow>
-                    <Shadow Brush="#0F172A" Offset="0,12" Radius="24" Opacity="0.16" />
-                </Border.Shadow>
-
-                <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="8">
-                    <Label x:Name="appTitleLabel"
-                           Text="HỆ THỐNG THUYẾT MINH ẨM THỰC"
-                           FontSize="12"
-                           FontAttributes="Bold"
-                           TextColor="#A7F3D0"
-                           LineBreakMode="WordWrap" />
-
-                    <Border Grid.Column="1"
-                            BackgroundColor="#16332F"
-                            Stroke="#2DD4BF"
-                            StrokeShape="RoundRectangle 14"
-                            Padding="10,5"
-                            VerticalOptions="Start">
-                        <Label Text="DEMO"
-                               FontSize="11"
-                               FontAttributes="Bold"
-                               TextColor="#CCFBF1" />
-                    </Border>
-
-                    <Label x:Name="subTitleLabel"
-                           Grid.Row="1"
-                           Grid.ColumnSpan="2"
-                           Text="PoC GPS Tracking"
-                           FontSize="30"
-                           FontAttributes="Bold"
-                           TextColor="White"
-                           LineBreakMode="WordWrap" />
-
-                    <Label Grid.Row="2"
-                           Grid.ColumnSpan="2"
-                           Text="Theo dõi vị trí, nhận diện POI gần nhất và mở nhanh nội dung thuyết minh."
-                           FontSize="14"
-                           TextColor="#CBD5E1"
-                           LineBreakMode="WordWrap" />
-                </Grid>
-            </Border>
-
-            <Border BackgroundColor="White"
-                    Stroke="#E5E7EB"
-                    StrokeThickness="1"
-                    StrokeShape="RoundRectangle 24"
-                    Padding="16">
-                <Border.Shadow>
-                    <Shadow Brush="#64748B" Offset="0,8" Radius="18" Opacity="0.08" />
-                </Border.Shadow>
-
-                <VerticalStackLayout Spacing="14">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Trạng thái GPS"
-                                   FontSize="13"
-                                   FontAttributes="Bold"
-                                   TextColor="#64748B" />
-
-                            <Label x:Name="locationLabel"
-                                   Text="Chưa có vị trí"
-                                   FontSize="18"
-                                   FontAttributes="Bold"
-                                   TextColor="#111827"
-                                   LineBreakMode="WordWrap" />
-                        </VerticalStackLayout>
-
-                        <Border Grid.Column="1"
-                                BackgroundColor="#ECFDF5"
-                                Stroke="#A7F3D0"
-                                StrokeShape="RoundRectangle 18"
-                                Padding="10,6"
-                                VerticalOptions="Start">
-                            <Label Text="LIVE"
-                                   FontSize="12"
-                                   FontAttributes="Bold"
-                                   TextColor="#047857" />
-                        </Border>
-                    </Grid>
-
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                        <Button x:Name="startTrackingButton"
-                                Text="Bắt đầu theo dõi"
-                                Clicked="OnStartTrackingClicked"
-                                BackgroundColor="#0F766E"
-                                TextColor="White"
-                                CornerRadius="16"
-                                FontAttributes="Bold"
-                                HeightRequest="50" />
-
-                        <Button x:Name="stopTrackingButton"
-                                Grid.Column="1"
-                                Text="Dừng theo dõi"
-                                Clicked="OnStopTrackingClicked"
-                                BackgroundColor="#FEF2F2"
-                                TextColor="#B91C1C"
-                                BorderColor="#FECACA"
-                                BorderWidth="1"
-                                CornerRadius="16"
-                                FontAttributes="Bold"
-                                HeightRequest="50" />
-                    </Grid>
-
-                    <Button x:Name="scanQrButton"
-                            Text="Quét QR"
-                            Clicked="OnScanQrClicked"
-                            BackgroundColor="#FFFBEB"
-                            TextColor="#92400E"
-                            BorderColor="#FDE68A"
-                            BorderWidth="1"
-                            CornerRadius="16"
-                            FontAttributes="Bold"
-                            HeightRequest="48" />
+            <Grid x:Name="mapStatusOverlay" BackgroundColor="{StaticResource MapSurface}" Padding="16">
+                <VerticalStackLayout Spacing="8" VerticalOptions="Center" HorizontalOptions="Center">
+                    <Label x:Name="mapStatusLabel" Text="Đang tải bản đồ…" Style="{StaticResource SupportingText}"
+                           HorizontalTextAlignment="Center" />
+                    <Button x:Name="retryMapButton" Text="Thử lại" IsVisible="False" HorizontalOptions="Center"
+                            Style="{StaticResource SecondaryButton}" Clicked="OnRetryMapClicked" />
                 </VerticalStackLayout>
-            </Border>
+            </Grid>
 
-            <Border BackgroundColor="White"
-                    Stroke="#E5E7EB"
-                    StrokeThickness="1"
-                    StrokeShape="RoundRectangle 24"
-                    Padding="0">
-                <Border.Shadow>
-                    <Shadow Brush="#64748B" Offset="0,10" Radius="22" Opacity="0.10" />
-                </Border.Shadow>
-
-                <Grid RowDefinitions="Auto,420">
-                    <Grid Padding="16,15" ColumnDefinitions="*,Auto">
-                        <VerticalStackLayout Spacing="3">
-                            <Label Text="Bản đồ tham quan"
-                                   FontSize="19"
-                                   FontAttributes="Bold"
-                                   TextColor="#111827" />
-                            <Label x:Name="resultLabel"
-                                   Text="Chưa tải POI"
-                                   FontSize="13"
-                                   TextColor="#64748B"
-                                   LineBreakMode="WordWrap" />
-                        </VerticalStackLayout>
-
-                        <Border Grid.Column="1"
-                                BackgroundColor="#EEF2FF"
-                                Stroke="#C7D2FE"
-                                StrokeShape="RoundRectangle 14"
-                                Padding="10,6"
-                                VerticalOptions="Start">
-                            <Label Text="ALL POI"
-                                   FontSize="12"
-                                   FontAttributes="Bold"
-                                   TextColor="#3730A3" />
-                        </Border>
-                    </Grid>
-
-                    <Grid Grid.Row="1">
-                        <WebView x:Name="mapWebView"
-                                 Navigated="OnMapWebViewNavigated" />
-
-                        <Border BackgroundColor="#F8FAFC"
-                                Stroke="#E2E8F0"
-                                StrokeShape="RoundRectangle 18"
-                                Padding="12,9"
-                                Margin="14"
-                                HorizontalOptions="Start"
-                                VerticalOptions="End">
-                            <HorizontalStackLayout Spacing="10">
-                                <HorizontalStackLayout Spacing="5">
-                                    <BoxView WidthRequest="10"
-                                             HeightRequest="10"
-                                             CornerRadius="5"
-                                             BackgroundColor="#2563EB"
-                                             VerticalOptions="Center" />
-                                    <Label Text="Bạn"
-                                           FontSize="12"
-                                           FontAttributes="Bold"
-                                           TextColor="#334155" />
-                                </HorizontalStackLayout>
-
-                                <HorizontalStackLayout Spacing="5">
-                                    <BoxView WidthRequest="10"
-                                             HeightRequest="10"
-                                             CornerRadius="5"
-                                             BackgroundColor="#F59E0B"
-                                             VerticalOptions="Center" />
-                                    <Label Text="Gần nhất"
-                                           FontSize="12"
-                                           FontAttributes="Bold"
-                                           TextColor="#334155" />
-                                </HorizontalStackLayout>
-                            </HorizontalStackLayout>
-                        </Border>
-                    </Grid>
-                </Grid>
-            </Border>
-
-            <Border BackgroundColor="#FFF7ED"
-                    Stroke="#FED7AA"
-                    StrokeThickness="1"
-                    StrokeShape="RoundRectangle 24"
-                    Padding="16">
-                <Border.Shadow>
-                    <Shadow Brush="#FDBA74" Offset="0,8" Radius="18" Opacity="0.12" />
-                </Border.Shadow>
-
-                <VerticalStackLayout Spacing="13">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                        <Border BackgroundColor="#F97316"
-                                StrokeThickness="0"
-                                StrokeShape="RoundRectangle 14"
-                                WidthRequest="42"
-                                HeightRequest="42"
-                                VerticalOptions="Start">
-                            <Label Text="POI"
-                                   FontSize="11"
-                                   FontAttributes="Bold"
-                                   TextColor="White"
-                                   HorizontalOptions="Center"
-                                   VerticalOptions="Center" />
-                        </Border>
-
-                        <VerticalStackLayout Grid.Column="1" Spacing="4">
-                            <Label Text="POI gần nhất"
-                                   FontSize="18"
-                                   FontAttributes="Bold"
-                                   TextColor="#7C2D12" />
-                            <Label x:Name="geofenceLabel"
-                                   Text="Chưa vào vùng geofence"
-                                   FontSize="14"
-                                   TextColor="#C2410C"
-                                   LineBreakMode="WordWrap" />
-                        </VerticalStackLayout>
-                    </Grid>
-
-                    <Border BackgroundColor="White"
-                            Stroke="#FED7AA"
-                            StrokeShape="RoundRectangle 18"
-                            Padding="14">
-                        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="12" RowSpacing="5">
-                            <Label x:Name="nearestPoiNameLabel"
-                                   Text="Chưa xác định POI gần nhất"
-                                   FontSize="17"
-                                   FontAttributes="Bold"
-                                   TextColor="#111827"
-                                   LineBreakMode="WordWrap" />
-
-                            <Border Grid.Column="1"
-                                    BackgroundColor="#FEF3C7"
-                                    Stroke="#FCD34D"
-                                    StrokeShape="RoundRectangle 14"
-                                    Padding="9,5"
-                                    VerticalOptions="Start">
-                                <Label x:Name="nearestStatusBadgeLabel"
-                                       Text="ĐANG CHỜ"
-                                       FontSize="11"
-                                       FontAttributes="Bold"
-                                       TextColor="#92400E" />
+            <Border Style="{StaticResource CardBorder}" Margin="16,12,16,0"
+                    Padding="12,8" VerticalOptions="Start">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <Label x:Name="tourMapTitleLabel" Text="Bản đồ tham quan"
+                                   Style="{StaticResource SectionHeading}" FontSize="18"
+                                   LineBreakMode="TailTruncation" />
+                            <Border x:Name="liveBadge" Grid.Column="1"
+                                    Style="{StaticResource StampBorder}"
+                                    IsVisible="False" Stroke="{StaticResource Accent}"
+                                    BackgroundColor="{StaticResource Bg}"
+                                    VerticalOptions="Center">
+                                <Label Text="LIVE" Style="{StaticResource StampLabel}"
+                                       TextColor="{StaticResource Accent}" />
                             </Border>
-
-                            <Label x:Name="nearestPoiDistanceLabel"
-                                   Grid.Row="1"
-                                   Grid.ColumnSpan="2"
-                                   Text="Bật theo dõi để hệ thống tự tìm điểm gần nhất."
-                                   FontSize="13"
-                                   TextColor="#64748B"
-                                   LineBreakMode="WordWrap" />
                         </Grid>
-                    </Border>
-
-                    <Button x:Name="viewNearestPoiButton"
-                            Text="Xem POI gần nhất"
-                            Clicked="OnViewNearestPoiClicked"
-                            BackgroundColor="#2563EB"
-                            TextColor="White"
-                            CornerRadius="16"
-                            FontAttributes="Bold"
-                            HeightRequest="50"
-                            IsEnabled="False" />
-                </VerticalStackLayout>
+                        <Label x:Name="resultLabel" Text="Đang tải bản đồ…"
+                               Style="{StaticResource SupportingText}" FontSize="13"
+                               LineBreakMode="TailTruncation" MaxLines="1" />
+                        <Label x:Name="locationLabel" Style="{StaticResource SupportingText}"
+                               FontSize="11" LineBreakMode="WordWrap" MaxLines="2" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" WidthRequest="64" VerticalOptions="Center">
+                        <Label Text="GPS" Style="{StaticResource StampLabel}"
+                               HorizontalTextAlignment="Center" />
+                        <Switch x:Name="gpsSwitch" Toggled="OnGpsToggled" HorizontalOptions="Center"
+                                OnColor="{StaticResource Primary}" MinimumHeightRequest="44"
+                                SemanticProperties.Description="Theo dõi vị trí GPS" />
+                    </VerticalStackLayout>
+                </Grid>
             </Border>
 
-        </VerticalStackLayout>
-    </ScrollView>
+            <Button Text="◎" Margin="0,204,16,0" Padding="0"
+                    WidthRequest="44" HeightRequest="48" FontSize="22"
+                    Style="{StaticResource SecondaryButton}" Clicked="OnCenterMapClicked"
+                    HorizontalOptions="End" VerticalOptions="Start"
+                    SemanticProperties.Description="Về vị trí của bạn" />
+
+            <Border Style="{StaticResource CardBorder}" Margin="16,0,0,24" Padding="8,5"
+                    HorizontalOptions="Start" VerticalOptions="End" InputTransparent="True">
+                <HorizontalStackLayout Spacing="6">
+                    <BoxView WidthRequest="9" HeightRequest="9" CornerRadius="5"
+                             Color="#2563eb" VerticalOptions="Center" />
+                    <Label x:Name="mapYouLabel" Text="Bạn" FontSize="12" />
+                    <BoxView WidthRequest="9" HeightRequest="9" CornerRadius="5"
+                             Color="{StaticResource Primary}" VerticalOptions="Center" />
+                    <Label x:Name="mapNearestLabel" Text="Quán" FontSize="12" />
+                    <Label x:Name="mapRadiusLabel" Text="◌ Bán kính" FontSize="12" />
+                </HorizontalStackLayout>
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="1" Padding="16,12,16,20">
+            <BoxView HeightRequest="2" Color="{StaticResource Ink}" Margin="-16,-12,-16,0"
+                     VerticalOptions="Start" />
+            <VerticalStackLayout x:Name="nearestPanel" Spacing="10">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Label x:Name="nearestPoiTitleLabel" Text="Quán gần nhất"
+                           Style="{StaticResource SupportingText}" FontAttributes="Bold"
+                           VerticalOptions="Center" />
+                    <Border Grid.Column="1" Style="{StaticResource StampBorder}"
+                            Stroke="{StaticResource Primary}"
+                            BackgroundColor="{StaticResource SelectedSurface}">
+                        <Label x:Name="nearestStatusBadgeLabel" Text="ĐANG CHỜ"
+                               Style="{StaticResource StampLabel}" TextColor="{StaticResource Primary}" />
+                    </Border>
+                </Grid>
+
+                <Border x:Name="nearestPoiCard" Style="{StaticResource CardBorder}" Padding="14,12">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <Label x:Name="nearestPoiNameLabel" Style="{StaticResource SectionHeading}"
+                                   FontSize="18" MaxLines="2" LineBreakMode="TailTruncation" />
+                            <VerticalStackLayout x:Name="nearestDistanceBlock" Grid.Column="1" IsVisible="False">
+                                <Label x:Name="distanceCaptionLabel" Text="cách bạn" FontSize="11"
+                                       Style="{StaticResource SupportingText}" HorizontalTextAlignment="End" />
+                                <Label x:Name="nearestPoiDistanceLabel" Style="{StaticResource MonoLabel}"
+                                       TextColor="{StaticResource Primary}" FontSize="23" FontAttributes="Bold" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Label x:Name="geofenceLabel" Style="{StaticResource SupportingText}"
+                               TextColor="{StaticResource Accent}" FontSize="13" MaxLines="2" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Button x:Name="viewNearestPoiButton" Text="Xem chi tiết quán"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Clicked="OnViewNearestPoiClicked" IsEnabled="False" />
+                            <Button x:Name="scanQrButton" Grid.Column="1" Text="Quét QR"
+                                    Style="{StaticResource SecondaryButton}" Clicked="OnScanQrClicked" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+
+            <Border x:Name="ttsBannerBorder" Style="{StaticResource CardBorder}" Padding="14"
+                    BackgroundColor="{StaticResource Accent}" IsVisible="False"
+                    SemanticProperties.Description="Đang thuyết minh">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Border Style="{StaticResource StampBorder}" Stroke="{StaticResource Surface}"
+                                HorizontalOptions="Start">
+                            <Label x:Name="ttsStampLabel" Text="ĐANG THUYẾT MINH"
+                                   Style="{StaticResource StampLabel}" TextColor="{StaticResource Surface}" />
+                        </Border>
+                        <Label x:Name="audioTimeLabel" Grid.Column="1" IsVisible="False"
+                               Style="{StaticResource MonoLabel}" FontSize="12" FontAttributes="Bold"
+                               TextColor="{StaticResource Surface}" VerticalOptions="Center" />
+                    </Grid>
+                    <Label x:Name="ttsPoiNameLabel" Style="{StaticResource SectionHeading}"
+                           TextColor="{StaticResource Surface}" />
+                    <Label x:Name="ttsLanguageLabel" TextColor="{StaticResource Surface}" FontSize="13" />
+                    <ProgressBar x:Name="audioProgressBar" IsVisible="False"
+                                 ProgressColor="{StaticResource Surface}"
+                                 SemanticProperties.Description="Tiến độ thuyết minh" />
+                    <Button x:Name="stopTtsButton" Text="Dừng" Style="{StaticResource SecondaryButton}"
+                            MinimumHeightRequest="48" Clicked="OnStopTtsClicked" />
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+    </Grid>
 </ContentPage>

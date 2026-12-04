@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="vi" data-load-id="__MAP_LOAD_ID__">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link id="leafletStyles" rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --fg-bg: #faf6ee;
+      --fg-surface: #ffffff;
+      --fg-ink: #1c1a16;
+      --fg-muted: #5d574c;
+      --fg-primary: #00704a;
+      --fg-accent: #c8431f;
+    }
+    html, body, #map { height: 100%; margin: 0; padding: 0; background: var(--fg-bg); }
+    body { font-family: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--fg-ink); }
+
+    .stop-pin {
+      width: 30px; height: 30px; box-sizing: border-box;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 50%;
+      background: var(--fg-primary); color: #fff;
+      border: 2px solid var(--fg-ink);
+      box-shadow: 2px 2px 0 var(--fg-ink);
+      font: 800 14px/1 ui-monospace, "JetBrains Mono", Consolas, monospace;
+      transition: transform .15s ease;
+    }
+    .stop-pin.is-active { transform: scale(1.25); background: var(--fg-accent); }
+
+    .map-status {
+      position: absolute; inset: 0; z-index: 600;
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px; box-sizing: border-box; text-align: center;
+      background: rgba(250, 246, 238, .92);
+      color: var(--fg-muted); font-size: 15px; font-weight: 500;
+    }
+    .map-status[hidden] { display: none; }
+    .map-status span { border: 2px dashed var(--fg-muted); border-radius: 6px; padding: 12px 16px; }
+
+    .leaflet-popup-content-wrapper { border-radius: 6px; border: 2px solid var(--fg-ink); box-shadow: 3px 3px 0 var(--fg-ink); }
+    .leaflet-popup-content { margin: 10px 14px; font-size: 14px; }
+    .popup-order { display: block; color: var(--fg-muted); font: 700 11px/1.4 ui-monospace, Consolas, monospace; text-transform: uppercase; letter-spacing: .06em; }
+    .leaflet-control-attribution { font-size: 10px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stop-pin { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="map-status" id="mapStatus"><span id="mapStatusText">Đang tải lộ trình…</span></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // Tile công khai của OpenStreetMap Đức (giống bản đồ chính của app).
+    const TILE_URL = 'https://tile.openstreetmap.de/{z}/{x}/{y}.png';
+    const COLOR_PRIMARY = '#00704a';
+    const COLOR_CASING = '#ffffff';
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let map = null;
+    let tileLayer = null;
+    let routeLayer = null;
+    let stopLayer = null;
+    let markersByOrder = {};
+    let activeOrder = null;
+    let tourBounds = null;
+    let hasOsrmAttribution = false;
+
+    function escapeHtml(text) {
+      return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function ensureMap() {
+      if (map) return map;
+      // zoomSnap nhỏ để fitBounds ôm sát cả tour ngắn (vài trăm mét).
+      map = L.map('map', { zoomControl: false, zoomSnap: 0.25 }).setView([10.7600, 106.7045], 16);
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
+      tileLayer = L.tileLayer(TILE_URL, {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+      routeLayer = L.layerGroup().addTo(map);
+      stopLayer = L.layerGroup().addTo(map);
+      return map;
+    }
+
+    function setStatus(text) {
+      ensureMap();
+      const status = document.getElementById('mapStatus');
+      if (text) {
+        document.getElementById('mapStatusText').textContent = text;
+        status.hidden = false;
+      } else {
+        status.hidden = true;
+      }
+    }
+
+    function stopIcon(order, active) {
+      return L.divIcon({
+        className: '',
+        html: `<div class="stop-pin${active ? ' is-active' : ''}" aria-hidden="true">${order}</div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
+        popupAnchor: [0, -16]
+      });
+    }
+
+    // data: { stops:[{order,name,lat,lng}], route:{path:[[lat,lng]], estimated}, emptyText, labels:{stop, start, end} }
+    // Quãng đường và ghi chú ước lượng do app hiển thị bên ngoài bản đồ.
+    function renderTour(dataJson) {
+      const data = typeof dataJson === 'string' ? JSON.parse(dataJson) : dataJson;
+      ensureMap();
+      routeLayer.clearLayers();
+      stopLayer.clearLayers();
+      markersByOrder = {};
+      activeOrder = null;
+
+      const stops = data.stops || [];
+      const labels = data.labels || {};
+      const path = data.route?.path || [];
+      const usesOsrm = stops.length > 0 && path.length >= 2 && !data.route.estimated;
+      if (usesOsrm !== hasOsrmAttribution) {
+        if (usesOsrm) map.attributionControl.addAttribution('OSRM');
+        else map.attributionControl.removeAttribution('OSRM');
+        hasOsrmAttribution = usesOsrm;
+      }
+
+      if (stops.length === 0) {
+        setStatus(data.emptyText || 'Chưa có toạ độ cho các điểm trong tour.');
+        return;
+      }
+
+      const bounds = L.latLngBounds([]);
+      if (path.length >= 2) {
+        const estimated = !!data.route.estimated;
+        // Viền trắng bên dưới để đường nổi trên nền bản đồ.
+        L.polyline(path, { color: COLOR_CASING, weight: 9, opacity: 0.9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(routeLayer);
+        L.polyline(path, {
+          color: COLOR_PRIMARY,
+          weight: 5,
+          opacity: 1,
+          lineCap: estimated ? 'butt' : 'round',
+          lineJoin: 'round',
+          dashArray: estimated ? '10 8' : null,
+          interactive: false
+        }).addTo(routeLayer);
+        path.forEach(p => bounds.extend(p));
+      }
+
+      stops.forEach((s, index) => {
+        let role = '';
+        if (index === 0 && labels.start) role = ` · ${labels.start}`;
+        else if (index === stops.length - 1 && stops.length > 1 && labels.end) role = ` · ${labels.end}`;
+
+        const marker = L.marker([s.lat, s.lng], {
+          icon: stopIcon(s.order, false),
+          title: `${s.order}. ${s.name}`,
+          alt: `${s.order}. ${s.name}`,
+          zIndexOffset: 1000 - index
+        });
+        marker.bindPopup(`<span class="popup-order">${escapeHtml(labels.stop || 'Điểm')} ${s.order}${escapeHtml(role)}</span><strong>${escapeHtml(s.name)}</strong>`);
+        marker.on('click', () => highlight(s.order));
+        marker.addTo(stopLayer);
+        markersByOrder[s.order] = marker;
+        bounds.extend([s.lat, s.lng]);
+      });
+
+      setStatus(null);
+      tourBounds = bounds;
+      resetMap();
+    }
+
+    // Vừa khít toàn tour; cũng là nút "Hiện tất cả điểm dừng" của app.
+    function resetMap() {
+      if (!map || !tourBounds || !tourBounds.isValid()) return;
+      map.closePopup();
+      map.invalidateSize();
+      map.fitBounds(tourBounds, { paddingTopLeft: [32, 48], paddingBottomRight: [64, 40], maxZoom: 18, animate: false });
+    }
+
+    function retryTiles() {
+      // Không dùng redraw(): Leaflet 1.9.4 xin tile ở zoom lẻ (zoomSnap 0.25) nên tile lỗi.
+      tileLayer?.remove().addTo(map);
+    }
+
+    // Gọi từ app: dữ liệu base64 (UTF-8) để không bị hỏng ký tự khi truyền qua WebView.
+    function renderTourBase64(base64) {
+      const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+      renderTour(new TextDecoder().decode(bytes));
+    }
+
+    function highlight(order) {
+      if (activeOrder !== null && markersByOrder[activeOrder]) {
+        markersByOrder[activeOrder].setIcon(stopIcon(activeOrder, false));
+      }
+      activeOrder = order;
+      if (markersByOrder[order]) markersByOrder[order].setIcon(stopIcon(order, true));
+    }
+
+    // Gọi từ app khi người dùng chạm một điểm trong danh sách.
+    function focusStop(order) {
+      const marker = markersByOrder[order];
+      if (!map || !marker) return;
+      highlight(order);
+      const target = marker.getLatLng();
+      const zoom = Math.max(map.getZoom(), 18);
+      if (reducedMotion) map.setView(target, zoom, { animate: false });
+      else map.flyTo(target, zoom, { duration: 0.6 });
+      marker.openPopup();
+    }
+
+    function getTourMapReadiness() {
+      const loadId = document.documentElement.dataset.loadId;
+      try {
+        if (!document.getElementById('leafletStyles').sheet) return `${loadId}:failed`;
+        ensureMap();
+        return `${loadId}:ready`;
+      } catch (error) {
+        console.error(error);
+        return `${loadId}:failed`;
+      }
+    }
+  </script>
+</body>
+</html>

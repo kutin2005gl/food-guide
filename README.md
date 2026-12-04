@@ -1,10 +1,22 @@
 # Food Guide: Culinary Audio Guide System
 
+[![CI](https://github.com/kutin2005gl/food-guide/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/kutin2005gl/food-guide/actions/workflows/ci.yml)
+
 Food Guide is a location-based audio guide for local food spots. Visitors browse places and curated tours on a map, scan QR codes to open a point of interest (POI), and hear its narration in their chosen language. When a visitor walks into a POI's geofence, the app can narrate it automatically. Administrators and staff manage the content from a web dashboard.
 
-> The visitor app and the dashboard UI text is primarily Vietnamese.
+> The visitor app and dashboard use Vietnamese as their primary interface language.
+
+## Highlights
+
+- Triggers multilingual narration from GPS geofences, with background tracking through an Android foreground service and iOS Core Location.
+- Plays server-generated MP3s cached by text and voice, with on-device text-to-speech when download or playback fails.
+- Caches POIs and tour stops locally, shows OSRM walking routes with a straight-line fallback, and queues usage and listening events for later delivery.
+- Enforces Admin and assigned-POI Staff permissions in the API. Vietnamese edits refresh translations, and edits in other languages fill missing translations only.
+- Uses Playwright for phone and laptop dashboard workflows, GitHub Actions for .NET builds and tests, and a separate workflow to package an unsigned iOS IPA.
 
 ## Table of contents
+
+- [Highlights](#highlights)
 
 1. [Introduction](#1-introduction)
 2. [Features](#2-features)
@@ -30,23 +42,29 @@ Visitors exploring a food street often have no easy way to learn the story behin
 | Admin | Manages all POIs, tours, languages, users, and QR codes; views analytics and monitoring |
 | Staff (stall owner) | Manages the content, audio page, and QR code of their assigned POI |
 
+The product requirements document (Vietnamese) is [docs/PRD.md](docs/PRD.md): features with acceptance criteria, main user flows, app screens for design, and a field test checklist.
+
 ## 2. Features
 
 ### Visitor app
 
-- **Map and GPS tracking** on a Leaflet / OpenStreetMap view, with POI markers and geofence circles.
-- **Automatic narration** when the visitor enters a geofence. Higher priority wins, then the shorter distance.
+- **Map and GPS tracking** on a Leaflet / OpenStreetMap view, with POI markers and geofence circles. The nearest POI card sits below the home map. Visitors can retry loading the map if it fails. Bottom tabs lead to the map, the POI list, tours, and settings.
+- **Automatic narration** when the visitor enters a geofence. Higher priority wins, then the shorter distance. During playback, a card shows the “Đang thuyết minh” badge, the POI name, the language, playback progress, and a **Dừng** button to stop narration immediately. The card hides automatically when playback ends.
 - **Audio queue** that plays one narration at a time, suppresses duplicates, applies cooldowns, drops stale jobs, and responds to Android audio focus.
-- **On-device text-to-speech** in the selected language.
-- **POI list, POI details, and tours.**
-- **QR scanning** (Android) to open a POI. After a successful scan, the app also shows a randomly generated demo result.
+- **Server MP3 narration with a text-to-speech fallback:** the app plays the API's audio for the selected language and uses on-device text-to-speech when download or playback fails and narration text is available.
+- **POI list** with search and sorting by distance or name, and **POI details**.
+- **Tours** with numbered stops, walking distance, and duration from the public OSRM foot-routing service. If routing fails or times out, the app shows a straight-line estimate between stops. Visitors can retry from the tour detail screen.
+- **Geofence radius setting:** each POI's own radius, or one custom radius from 10 to 200 m.
+- **QR scanning** (Android and iOS) to open a POI.
 - **Deep links** in the form `foodguide://poi/{id}`.
 - **Six languages:** Vietnamese, English, Chinese, Korean, Japanese, and French.
-- **Offline fallback** to the last downloaded POI list.
-- **Guest sessions** for anonymous usage statistics.
-- **Background location tracking** through an Android foreground service.
+- **Offline browsing** uses locally cached POIs and tours, including ordered tour stops, after a successful download.
+- **Anonymous analytics** uses a guest session ID and a bounded, persistent queue for listening, geofence, and app usage events such as opens and QR scans. The app retries pending events on a later enqueue. Location samples use a single delivery attempt.
+- **Background location tracking** uses an Android foreground service and iOS Core Location while tracking is active and the required permissions are granted.
 
 ### Admin dashboard
+
+The dashboard uses a warm light theme only, with a sidebar on laptops and bottom navigation on phones. The sign-in page hides the navigation menu. The design targets WCAG AA accessibility. See [DESIGN.md](DESIGN.md) for the design tokens.
 
 | Page | Route | Admin | Staff |
 | --- | --- | :---: | :---: |
@@ -60,7 +78,9 @@ Visitors exploring a food street often have no easy way to learn the story behin
 | Analytics (top POIs, listening time, trends, heatmap) | `/analytics` | Yes | No |
 | Monitoring (devices, app opens, QR scans, listens) | `/monitoring` | Yes | No |
 
-The table describes what the dashboard shows each role. The API does not enforce these permissions (see [Limitations](#13-limitations-and-future-work)).
+Saving Vietnamese narration attempts to refresh all other configured languages. Saving narration in another language saves that edit and fills only missing translations.
+
+The API enforces these role and POI permissions using JWT bearer authentication (see [API access and roles](#api-access-and-roles)).
 
 ### Public QR landing page
 
@@ -68,26 +88,64 @@ Scanning a POI's QR code with a phone camera opens `/p/{poiId}`: a web page with
 
 ## 3. Architecture
 
+The visitor app, the admin dashboard, and the QR landing page share one Web API. The MAUI app handles geofence detection and narration playback, while the API serves POIs, tours, and Azure-generated MP3s. The app caches POIs, tours, and pending analytics and usage events locally. It requests map tiles and walking routes directly from external services. Diagram labels are in Vietnamese.
+
 ```mermaid
 flowchart LR
-    Visitor([Visitor]) --> App["Visitor app<br/>.NET MAUI"]
-    Visitor -- scans QR --> Landing["Landing page<br/>/p/{poiId}"]
-    Staff([Admin / Staff]) --> Admin["Admin dashboard<br/>Blazor Server"]
-    App -- REST over HTTP/HTTPS --> API["Web API<br/>ASP.NET Core"]
-    Admin -- REST --> API
-    Landing --- API
-    API -- EF Core --> DB[(SQLite)]
-    API -- translation --> GT[Google Translate<br/>via GTranslate]
+    subgraph PHONE["Điện thoại khách"]
+        APP["App khách<br/>.NET MAUI"]
+        MAPV["Bản đồ Leaflet<br/>trong WebView"]
+        TTSD["TTS của thiết bị<br/>(dự phòng)"]
+        GPS["Vị trí nền<br/>Android / iOS"]
+        LOCAL[("Preferences + bộ nhớ đệm POI, tour<br/>và hàng đợi sự kiện")]
+        CAM["Camera trình duyệt"]
+    end
+
+    subgraph SERVER["Máy chủ"]
+        API["Web API<br/>ASP.NET Core .NET 10"]
+        DB[("SQLite<br/>EF Core 9")]
+        FILES[("wwwroot<br/>ảnh POI, audio cache")]
+        LAND["Landing page<br/>/p/{poiId}"]
+    end
+
+    ADMIN["WebAdmin<br/>Blazor Server"]
+    STAFF(["Admin / Staff"])
+
+    subgraph EXT["Dịch vụ bên ngoài"]
+        OSM["Tile bản đồ<br/>OpenStreetMap"]
+        OSRM["OSRM<br/>đường đi bộ"]
+        GT["Google Translate<br/>qua GTranslate"]
+        AZ["Azure AI Speech<br/>tuỳ chọn"]
+    end
+
+    APP --> MAPV
+    APP --> TTSD
+    GPS --> APP
+    APP --> LOCAL
+    MAPV -->|tải tile| OSM
+    APP -->|lộ trình tour| OSRM
+    APP -->|"REST, ẩn danh<br/>X-Guest-Session-Id"| API
+    CAM -->|quét QR| LAND
+    LAND -->|"nút Mở trong ứng dụng<br/>foodguide://poi/{id}"| APP
+    STAFF --> ADMIN
+    ADMIN -->|"REST + JWT Bearer"| API
+    ADMIN -->|tải tile| OSM
+    API --> LAND
+    API -->|EF Core| DB
+    API --> FILES
+    API -->|dịch tự động| GT
+    API -.->|tạo MP3| AZ
 ```
 
 ## 4. Tech stack
 
 | Layer | Technology |
 | --- | --- |
-| Visitor app | .NET MAUI (.NET 9), Android and Windows, ZXing.Net.Maui, Leaflet |
+| Visitor app | .NET MAUI (.NET 9), Android, iOS and Windows, ZXing.Net.Maui, Leaflet |
 | Web API | ASP.NET Core (.NET 10), Entity Framework Core 9, Swagger |
 | Admin dashboard | Blazor Server (.NET 10), Bootstrap, Leaflet |
 | Database | SQLite |
+| Testing and CI | xUnit API integration tests, Playwright Chromium dashboard tests, GitHub Actions |
 | Other | BCrypt.Net (password hashing), GTranslate (translation), QRCoder (QR images), ngrok (public tunnel for testing) |
 
 ## 5. Project structure
@@ -98,19 +156,24 @@ flowchart LR
 │   ├── FoodGuideApp/          # Visitor app (pages, Models, Services, Platforms)
 │   └── FoodGuideApp.slnx
 ├── WebAPI/
+│   ├── Authentication/        # JWT token issuance and role/POI authorization
 │   ├── Controllers/           # REST endpoints and the QR landing page
-│   ├── Data/                  # EF Core DbContext
+│   ├── Data/                  # EF Core DbContext and seeders
 │   ├── Migrations/
 │   ├── Models/                # Entities and DTOs
-│   ├── Services/              # Translation, audio queue
-│   ├── wwwroot/               # Audio files and images
-│   └── FoodGuide.db           # SQLite database
+│   ├── Services/              # Translation, text-to-speech
+│   └── wwwroot/               # Audio files and images
 ├── WebAdmin/
 │   ├── Components/            # Blazor layout and pages
 │   ├── Services/              # User session
 │   └── wwwroot/
 ├── Shared/                    # Data transfer objects
-└── docs/images/               # Design diagrams
+├── tests/
+│   ├── WebAPI.Tests/          # API integration tests
+│   └── e2e/                   # Playwright dashboard tests
+├── tools/
+│   └── update-real-db/        # Upserts the Vĩnh Khánh data into an existing database
+└── docs/                      # PRD, design diagrams, roadmap
 ```
 
 ## 6. Getting started
@@ -120,7 +183,7 @@ flowchart LR
 - .NET 10 SDK for the Web API and admin dashboard.
 - .NET 9 SDK with the .NET MAUI workload for the visitor app (for example, through Visual Studio).
 - An Android device or emulator to try the Android features.
-- [ngrok](https://ngrok.com/) for testing on a physical phone.
+- [ngrok](https://ngrok.com/) (optional separate download) for testing on a physical phone.
 
 Run all commands from the repository root.
 
@@ -144,27 +207,23 @@ Open <http://localhost:5110> and sign in.
 
 #### Accounts
 
-The `admin` account seeded by the migrations cannot be used to sign in: its seeded password is rejected on a new database, and the account is locked in the included `FoodGuide.db`. If you have no other credentials, create an account with `POST /api/Auth/register` in Swagger UI, replacing the password:
+Before starting the Web API for the first time, set the initial admin password using .NET user secrets (replace `<password>` with your own password):
 
-```json
-{
-  "username": "myadmin",
-  "password": "choose-a-strong-password",
-  "fullName": "My Admin",
-  "role": "Admin",
-  "poiId": null
-}
+```powershell
+dotnet user-secrets set "SeedAdmin:Password" "<password>" --project WebAPI/WebAPI.csproj
 ```
 
-For a stall owner, use `"role": "Staff"` and set `poiId` to the POI they manage.
+On startup, the API creates the `admin` account with that password (or replaces the legacy placeholder password on an existing database). You can override the default username `admin` by setting `SeedAdmin:Username`.
+
+Once signed in as an Admin on the dashboard (`/users`) or with a bearer token on `POST /api/Auth/register`, you can create additional `Admin` or `Staff` accounts (set `poiId` for `Staff` to the POI they manage).
 
 #### Using a new database
 
-If you delete `WebAPI/FoodGuide.db`, the API creates a new one with three sample POIs and their Vietnamese and English narration. It contains **no supported languages**, so add them on the language settings page (codes `vi`, `en`, `zh`, `ko`, `ja`, `fr`) before using auto-translation.
+The database is not included in the repository. On first run (or if you delete `WebAPI/FoodGuide.db`), the API creates a new one with seven food stalls on Vĩnh Khánh street (District 4, Ho Chi Minh City), each with a 25 m geofence and narration in all six supported languages (`vi`, `en`, `zh`, `ko`, `ja`, `fr`), plus a walking tour of about 740 m that visits them in order. Stall coordinates are approximate.
 
 ### Step 3: Expose the API with ngrok
 
-Needed for a physical Android device and for opening QR links from a phone.
+Use a tunnel if your phone cannot reach the local API for app testing or QR links. Download [ngrok](https://ngrok.com/) separately and run:
 
 ```powershell
 ngrok http 5000
@@ -172,39 +231,83 @@ ngrok http 5000
 
 Copy the HTTPS forwarding URL, then:
 
-1. Set `BaseUrl` in [AppConfig.cs](mobile-app/FoodGuideApp/Services/AppConfig.cs).
-2. Set `PublicBaseUrl` in [appsettings.json](WebAPI/appsettings.json).
+1. Build the visitor app with `-p:ApiBaseUrl=<your-ngrok-url>`.
+2. Set `PublicBaseUrl` for the Web API using an environment variable (`PublicBaseUrl=<your-ngrok-url>`) or user secrets (`dotnet user-secrets set PublicBaseUrl <your-ngrok-url> --project WebAPI`). User secrets load only in the `Development` environment, which the `WebAPI` launch profile in [launchSettings.json](WebAPI/Properties/launchSettings.json) sets.
 3. Restart the API and rebuild the app.
 
 Both values should point to your own tunnel.
 
 ### Step 4: Run the visitor app
 
-Set `BaseUrl` in [AppConfig.cs](mobile-app/FoodGuideApp/Services/AppConfig.cs) for your target:
+The API base URL is embedded at build time via the `ApiBaseUrl` MSBuild property in [FoodGuideApp.csproj](mobile-app/FoodGuideApp/FoodGuideApp.csproj):
 
-| Target | API base URL |
+| Target | Default API base URL |
 | --- | --- |
 | Windows on the development machine | `http://localhost:5000` |
 | Android emulator | `http://10.0.2.2:5000` |
-| Physical Android device | Your ngrok HTTPS URL |
+| iOS | `http://localhost:5000` |
+| Physical Android or iOS device | Override with `-p:ApiBaseUrl=<reachable-api-url>` |
 
 Open [FoodGuideApp.slnx](mobile-app/FoodGuideApp.slnx), select a target, and run. Grant location permission for geofence narration and camera permission for QR scanning.
 
+### iOS unsigned IPA
+
+1. In GitHub Actions, open **iOS unsigned IPA**, select **Run workflow**, and enter an `api_base_url` reachable from the iPhone. The workflow also runs on pushes of `v*` tags and pull requests that change the mobile app or the workflow. Without an override, the iOS build uses `http://localhost:5000`, which points to the device itself on an iPhone. A local macOS build accepts `-p:ApiBaseUrl=<reachable-api-url>`. [iOS workflow](.github/workflows/ios-ipa.yml)
+2. Download the **FoodGuideApp-unsigned-ipa** artifact and extract `FoodGuideApp-unsigned.ipa`.
+3. Sign the IPA with an Apple signing identity and provisioning profile before installing it on an iPhone.
+
+### Running tests
+
+Run the Web API integration test suite:
+
+```powershell
+dotnet test FoodGuide.Tests.slnx
+```
+
+The Playwright suite uses Chromium phone and laptop viewports to check dashboard navigation, accessibility, and workflows such as signing in and reordering tour stops. It starts the API and dashboard with a temporary SQLite database. [Playwright setup](tests/e2e/README.md)
+
+GitHub Actions builds the API, tests, and dashboard, runs the .NET suite, and reports Web API line coverage for pushes to `main` or `develop` and pull requests targeting either branch. [CI workflow](.github/workflows/ci.yml)
+
 ## 7. Configuration
 
-| Setting | File | Purpose |
+| Setting | Where | Purpose |
 | --- | --- | --- |
-| `BaseUrl` | `mobile-app/FoodGuideApp/Services/AppConfig.cs` | API address used by the app |
-| `PublicBaseUrl` | `WebAPI/appsettings.json` | Public address encoded in QR codes. If empty, the request host is used |
-| `AppDownloadUrl` | `WebAPI/appsettings.json` | Download link on the landing page |
-| `ConnectionStrings:DefaultConnection` | `WebAPI/appsettings.json` | SQLite database location |
-| API address for the dashboard | `WebAdmin/Program.cs` | Defaults to `http://localhost:5000` |
+| `ApiBaseUrl` (MSBuild property) | [FoodGuideApp.csproj](mobile-app/FoodGuideApp/FoodGuideApp.csproj) (override via `-p:ApiBaseUrl=...`) | API address embedded in the app at build time (`http://10.0.2.2:5000` on Android, `http://localhost:5000` on iOS and Windows by default) |
+| `PublicBaseUrl` | [WebAPI/appsettings.json](WebAPI/appsettings.json) (override via env var `PublicBaseUrl` or `dotnet user-secrets` in `Development`) | Public address encoded in QR codes. Empty by default (falls back to the request origin) |
+| `AppDownloadUrl` | [WebAPI/appsettings.json](WebAPI/appsettings.json) (override via env var `AppDownloadUrl` or `dotnet user-secrets` in `Development`) | Download link on the landing page. Empty by default (falls back to `#`) |
+| `ConnectionStrings:DefaultConnection` | [WebAPI/appsettings.json](WebAPI/appsettings.json) | SQLite database location |
+| `Jwt:Key` | `dotnet user-secrets` in `Development` or env var `Jwt__Key` | Signing key for JWT bearer tokens (at least 32 UTF-8 bytes). Required outside `Development`; `Development` generates a temporary key if omitted |
+| `Jwt:LifetimeMinutes` | Configuration or env var `Jwt__LifetimeMinutes` | JWT token lifetime in minutes (defaults to `480`, must be greater than `0`) |
+| `SeedAdmin:Username`, `SeedAdmin:Password` | `dotnet user-secrets` in `Development` or env vars `SeedAdmin__Username`, `SeedAdmin__Password` | Initial admin account seeded at startup when `SeedAdmin:Password` is set (`SeedAdmin:Username` defaults to `admin`) |
+| `Cors:AllowedOrigins` | [WebAPI/appsettings.json](WebAPI/appsettings.json) (override via env var `Cors__AllowedOrigins__0`, etc.) | Allowed absolute HTTP/HTTPS origins for CORS (defaults to `["http://localhost:5110"]`) |
+| `Api:BaseUrl` | [WebAdmin/appsettings.json](WebAdmin/appsettings.json) (override via env var `Api__BaseUrl`) | API address used by the dashboard (defaults to `http://localhost:5000`) |
 
-`ApiConfig.cs` and the `AzureTts` settings are present in the repository but are not used by the current code.
+### Server text-to-speech
+
+The API can create MP3 narration with Azure AI Speech, which the visitor app plays in preference to the phone's voice. Create a Speech resource and store its key outside the repository.
+
+```powershell
+dotnet user-secrets set "AzureTts:Key" "<key>" --project WebAPI/WebAPI.csproj
+dotnet user-secrets set "AzureTts:Region" "<region>" --project WebAPI/WebAPI.csproj
+```
+
+Outside `Development`, use the env vars `AzureTts__Key` and `AzureTts__Region`. The region defaults to `eastasia`. Voices can be changed with `AzureTts:Voices:{language}` (defaults exist for `vi`, `en`, `zh`, `ko`, `ja`, `fr`). The API creates `WebAPI/wwwroot/audio/tts-cache/` on first successful synthesis, reuses MP3s by text and voice, and shares in-progress generation for identical requests. Requests that need audio return `503` when synthesis is unavailable, including when the key is missing.
 
 ## 8. API reference
 
 Swagger UI lists request and response schemas.
+
+### API access and roles
+
+Protected endpoints require a JWT bearer token from `POST /api/Auth/login`. The API checks the account's active status, role, and assigned POI against the database on every authenticated request.
+
+| Access | Endpoints |
+| --- | --- |
+| Public | Login (`POST /api/Auth/login`), POI reads, tour and language lists, translations by POI, narration audio, QR reads, `/p/{poiId}`, analytics and usage event ingestion, static files, Swagger |
+| Admin or Staff (assigned POI only) | POI update and image upload, translation save and delete, TTS generation, audio queue enqueue |
+| Admin only | POI create and delete, tour and language writes, account management (`/api/Auth/register`, `/api/Auth/users`, `/api/Auth/users/{id}/toggle`), analytics, monitoring and usage reports, translation statistics, audio queue status |
+
+### Endpoints
 
 | Group | Method and path | Description |
 | --- | --- | --- |
@@ -214,8 +317,8 @@ Swagger UI lists request and response schemas.
 | Tour | `GET /api/Tour`, `POST /api/Tour` | List or create tours |
 | | `PUT /api/Tour/{id}`, `DELETE /api/Tour/{id}` | Update or delete a tour |
 | Translation | `GET /api/Translation/{poiId}` | Narration for a POI |
-| | `GET /api/Translation/stats` | Audio completion per language |
-| | `POST /api/Translation` | Save text and auto-translate it to the other supported languages |
+| | `GET /api/Translation/stats` | Counts matching `tts_{poiId}_{language}.mp3` files on disk by language |
+| | `POST /api/Translation` | Save narration. Vietnamese triggers retranslation into the other configured languages. Other source languages fill missing translations only |
 | | `DELETE /api/Translation/{id}` | Delete a translation |
 | Language | `GET /api/Language`, `POST /api/Language`, `DELETE /api/Language/{id}` | Manage supported languages |
 | Auth | `POST /api/Auth/login`, `POST /api/Auth/register` | Sign in, create an account |
@@ -225,11 +328,12 @@ Swagger UI lists request and response schemas.
 | | `GET /api/Qr/{poiId}/deep-link` | QR image for the app deep link |
 | | `GET /api/Qr/{poiId}/metadata` | All QR links for a POI |
 | Landing | `GET /p/{poiId}` | Public POI page |
-| TTS | `POST /api/Tts/generate` | Save the narration text for a POI and language (creates no audio file) |
-| Audio queue | `POST /api/AudioQueue/enqueue`, `GET /api/AudioQueue/status` | Server-side queue (placeholder processor) |
-| Analytics | `POST /api/Analytics/event` | Record an anonymous event |
+| TTS | `POST /api/Tts/generate` | Insert narration text for a POI and language if it is missing |
+| Audio | `GET /api/Audio/{poiId}/{language}` | Serve cached or newly synthesized MP3 narration for an active POI. Supports byte ranges and returns `404` for missing narration or `503` when audio is unavailable |
+| Audio queue | `POST /api/AudioQueue/enqueue`, `GET /api/AudioQueue/status` | Generate or reuse cached audio for submitted text, or report the number of in-progress generation jobs |
+| Analytics | `POST /api/Analytics/event` | Record an anonymous event such as a listen, geofence entry, or location sample |
 | | `GET /api/Analytics/{report}` | Reports: `summary`, `active-users`, `top-pois`, `avg-duration`, `heatmap`, `routes`, `trend`, `events` |
-| Usage | `POST /api/Usage/events`, `GET /api/Usage/summary` | App opens and QR scans |
+| Usage | `POST /api/Usage/events`, `GET /api/Usage/summary` | Submit usage events such as app opens and QR scans, or retrieve the admin summary |
 | Monitoring | `GET /api/Monitoring/summary`, `GET /api/Monitoring/weekly` | Dashboard metrics |
 
 ## 9. Database
@@ -248,7 +352,7 @@ erDiagram
 | --- | --- |
 | `Pois` | Name, description, image, coordinates, geofence radius, active flag |
 | `Translations` | Narration text per POI and language |
-| `AudioFiles` | Audio file path per POI and language |
+| `AudioFiles` | Audio file path per POI and language (in the schema; the code does not write to it yet) |
 | `Tours`, `TourPois` | Tours and the ordered POIs in each |
 | `SupportedLanguages` | Language code, name, voice name |
 | `AdminUsers` | Username, password hash, role, assigned POI, active flag |
@@ -257,72 +361,55 @@ erDiagram
 
 ## 10. Design diagrams
 
-These diagrams come from the design phase and are labelled in Vietnamese and English. Some names and endpoints differ from the implementation; the source code is authoritative.
+All design diagrams are in [docs/diagrams.md](docs/diagrams.md). They are drawn in Mermaid from the current code and labelled in Vietnamese:
 
-<details>
-<summary>Use case diagram</summary>
+- Overall architecture
+- Use cases (Visitor, Staff, Admin)
+- Activity: geofence to automatic narration
+- Sequences: visitor app, QR scan and deep link, admin dashboard
+- Entity relationship diagram (ERD)
 
-![Use case diagram](docs/images/use-case.png)
-
-</details>
-
-<details>
-<summary>Activity diagrams</summary>
-
-![Activity diagrams](docs/images/activity.png)
-
-</details>
-
-<details>
-<summary>Sequence diagrams: visitor app</summary>
-
-![Visitor app sequence diagrams](docs/images/sequence-mobile.png)
-
-</details>
-
-<details>
-<summary>Sequence diagrams: admin dashboard</summary>
-
-![Admin dashboard sequence diagrams](docs/images/sequence-admin.png)
-
-</details>
+The full product description, with feature acceptance criteria and a field test checklist, is in [docs/PRD.md](docs/PRD.md).
 
 ## 11. Demo
 
-Screenshots are not yet included. To try the main flow:
+### Screenshots
+
+| Admin dashboard | Visitor app |
+| --- | --- |
+| ![Admin: POI management (laptop)](docs/images/screenshots/admin-pois-laptop.png) | <img src="docs/images/screenshots/app-map.png" alt="Visitor app: map and nearest POI" width="300"> |
+| ![Admin: POI management (phone)](docs/images/screenshots/admin-pois-phone.png) | <img src="docs/images/screenshots/app-narrating.png" alt="Visitor app: narration in progress" width="300"> |
+
+<img src="docs/images/screenshots/app-tour.png" alt="Vĩnh Khánh tour map with a walking route and seven numbered stops" width="300">
+
+To try the main flow:
 
 1. Start the API and admin dashboard.
 2. Create a POI and enter its narration on the translations page.
-3. Open the QR page and scan the landing page code with a phone (requires ngrok).
-4. In the visitor app, open the POI or enter its geofence to hear the narration.
+3. Open the QR page and scan the landing page code with a phone that can reach the public API address.
+4. In the visitor app, enter the POI's geofence while tracking to hear the narration, or open the POI and tap **Nghe thuyết minh**.
 
 ## 12. Troubleshooting
 
 | Problem | What to check |
 | --- | --- |
-| App shows no POIs or old data | The API is running and `BaseUrl` matches your target. The app falls back to cached POIs when the API is unreachable |
+| App shows missing or stale POIs or tours | The API is running and the app was built with an `ApiBaseUrl` matching your target. The app falls back to cached POIs and tours when the API is unreachable |
 | QR code opens the wrong address | `PublicBaseUrl` matches the current ngrok URL; restart the API |
-| Dashboard cannot load data | The API is on port 5000, or update `WebAdmin/Program.cs` |
+| Dashboard cannot load data | The API is on port 5000, or update `Api:BaseUrl` in [WebAdmin/appsettings.json](WebAdmin/appsettings.json) (or set `Api__BaseUrl`) |
 | Cannot sign in | See [Accounts](#accounts) |
 | Auto-translation returns the original text | The machine needs internet access; the translation service may be unavailable |
-| No narration in a language | Install that language's text-to-speech voice on the device |
+| No narration in a language | Configure [server text-to-speech](#server-text-to-speech), or install that language's text-to-speech voice on the device |
 
 ## 13. Limitations and future work
 
 **Current limitations**
 
-- The API has no authentication or authorization. Anyone who can reach it can change data and create accounts, including admin accounts. Exposing it through ngrok makes this public.
-- CORS allows any origin.
-- API and dashboard addresses are hard-coded in source or settings files.
-- The server does not generate audio files; narration relies on device or browser text-to-speech.
-- The server-side audio queue uses a placeholder processor.
-- Each QR scan in the app records two additional monitoring events.
-- A dependency (`SQLitePCLRaw.lib.e_sqlite3` 2.1.10) is reported by NuGet as having a high severity vulnerability.
+- The visitor app's `ApiBaseUrl` is embedded at build time, so changing it requires rebuilding the app.
+- The QR landing page presents narration as text.
+- Offline browsing depends on a previous successful POI and tour download. Map tiles and live OSRM routes depend on external services.
+- Server MP3 synthesis requires Azure AI Speech credentials. Offline narration uses available text and the device’s installed text-to-speech voices.
+- The iOS workflow produces an unsigned IPA that requires signing before device installation.
 
 **Suggested next steps**
 
-- Add token-based authentication and role checks to the API.
-- Move addresses into per-environment configuration.
-- Connect a real TTS engine to the server queue, or remove it.
-- Update the vulnerable dependency.
-- Add automated tests and app screenshots.
+- Read the narration aloud on the QR landing page.

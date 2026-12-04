@@ -4,18 +4,49 @@ namespace FoodGuideApp;
 
 public partial class App : Application
 {
-    private readonly AppShell _shell;
+    // Link nhận được trước khi App sẵn sàng (khởi động nguội) được giữ ở đây.
+    private static Uri? _pendingUri;
+
+    private readonly IServiceProvider services;
+    private readonly TaskCompletionSource<AppShell> shellReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly UsageTrackingService _usageTrackingService = new();
 
-    // Công dụng: nhận MainPage từ Dependency Injection
-    // để MainPage có thể dùng các service đã đăng ký trong MauiProgram.
-    public App(AppShell shell)
+    public App(IServiceProvider services)
     {
         InitializeComponent();
-        _shell = shell;
-        MainPage = shell;
+        UserAppTheme = AppTheme.Light;
+        this.services = services;
+    }
+
+    protected override Window CreateWindow(IActivationState? activationState)
+    {
+        var splash = new SplashPage();
+        var window = new Window(splash);
+        splash.Loaded += Start;
+        return window;
+
+        void Start(object? sender, EventArgs args)
+        {
+            splash.Loaded -= Start;
+            splash.Dispatcher.Dispatch(() => OpenShell(window));
+        }
+    }
+
+    private void OpenShell(Window window)
+    {
+        // Tạo mã phiên trước khi các trang bắt đầu tải dữ liệu song song.
+        _ = GuestSessionService.GetOrCreateSessionId();
+        var shell = services.GetRequiredService<AppShell>();
+        shell.Loaded += OnShellLoaded;
+        window.Page = shell;
         _ = _usageTrackingService.TrackAppOpenAsync();
         _ = HandleInitialUriAsync();
+
+        void OnShellLoaded(object? sender, EventArgs args)
+        {
+            shell.Loaded -= OnShellLoaded;
+            shellReady.TrySetResult(shell);
+        }
     }
 
     protected override async void OnAppLinkRequestReceived(Uri uri)
@@ -24,18 +55,29 @@ public partial class App : Application
         await HandlePoiLinkAsync(uri);
     }
 
+    // Công dụng: Android gọi khi activity nhận intent foodguide://poi/{id}.
+    public static void DispatchLink(Uri uri)
+    {
+        if (Current is App app)
+        {
+            _ = app.HandlePoiLinkAsync(uri);
+        }
+        else
+        {
+            _pendingUri = uri;
+        }
+    }
+
     private async Task HandleInitialUriAsync()
     {
-        if (Current == null || string.IsNullOrWhiteSpace(Environment.GetCommandLineArgs().LastOrDefault()))
+        var uri = _pendingUri;
+        _pendingUri = null;
+        if (uri == null)
         {
             return;
         }
 
-        var possibleUri = Environment.GetCommandLineArgs().LastOrDefault();
-        if (Uri.TryCreate(possibleUri, UriKind.Absolute, out var uri))
-        {
-            await HandlePoiLinkAsync(uri);
-        }
+        await HandlePoiLinkAsync(uri);
     }
 
     private async Task HandlePoiLinkAsync(Uri uri)
@@ -45,14 +87,26 @@ public partial class App : Application
             return;
         }
 
-        var loaded = await PoiNavigationService.LoadPoiToPreferencesAsync(poiId);
-        if (!loaded)
+        try
         {
-            return;
-        }
+            var poi = await PoiNavigationService.LoadPoiAsync(poiId);
+            if (poi is null)
+            {
+                return;
+            }
 
-        await _shell.GoToAsync("//pois");
-        await _shell.Navigation.PushAsync(new PoiInfoPage());
+            await MainThread.InvokeOnMainThreadAsync(async () =>
+            {
+                var shell = await shellReady.Task;
+                await shell.GoToAsync("//pois");
+                Preferences.Set("highlight_poi_id", poi.Id);
+                await shell.Navigation.PushAsync(new PoiInfoPage(poi));
+            });
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[DEEPLINK] {ex.Message}");
+        }
     }
 
     private static bool TryParsePoiId(Uri uri, out int poiId)

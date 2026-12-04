@@ -1,274 +1,226 @@
-using Microsoft.Maui.ApplicationModel;
+using System.Globalization;
 using FoodGuideApp.Models;
 using FoodGuideApp.Services;
 using Microsoft.Maui.Devices.Sensors;
-using Microsoft.Maui.Storage;
 
 namespace FoodGuideApp;
 
 public partial class PoiListPage : ContentPage
 {
-    private List<Poi> pois = new();
     private readonly PoiService poiService = new();
+    private List<PoiListItemViewModel> items = [];
+    private Location? location;
+    private bool sortByName;
+    private bool loading;
+    private bool locating;
+    private bool openingPlace;
 
-    // Công dụng: khởi tạo giao diện danh sách POI.
     public PoiListPage()
     {
         InitializeComponent();
     }
 
-    // Công dụng: tải lại POI, ngôn ngữ và khoảng cách khi màn danh sách xuất hiện.
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-
-        ApplyLanguageToUI();
-
-        pois = await LoadPois();
-
-        string currentLanguage = Preferences.Get("app_language", "vi");
-        var currentLocation = await TryGetLocationForDistanceAsync();
-
-        poiCollectionView.ItemsSource = pois.Select(p =>
-        {
-            var imageSource = CreateCachedImageSource(p.ImageUrl);
-
-            return new PoiListItemViewModel
-            {
-                Poi = p,
-                DisplayName = p.Name ?? LanguageManager.Get(
-                    "Chưa có POI",
-                    "No POI",
-                    "暂无 POI",
-                    "POI 없음",
-                    "POIなし",
-                    "Aucun POI"),
-                DisplayDescription = GetPoiTextByLanguage(p, currentLanguage),
-                ImageUrl = p.ImageUrl ?? "",
-                ImageSource = imageSource,
-                HasImage = imageSource != null,
-                HasNoImage = imageSource == null,
-                DisplayDistance = GetDisplayDistance(p, currentLocation),
-                DisplayLanguage = GetLanguageBadge(currentLanguage)
-            };
-        }).ToList();
+        pageTitleLabel.Text = Title = LanguageManager.Get("Quán ăn", "Places", "餐馆", "식당", "飲食店", "Restaurants");
+        poiListSubtitleLabel.Text = UiText.PoiListSubtitle;
+        searchEntry.Placeholder = LanguageManager.Get("Tìm quán ăn, món ngon…", "Find places or dishes…",
+            "搜索餐馆或菜肴…", "식당 또는 음식 검색…", "飲食店や料理を検索…", "Rechercher un restaurant ou un plat…");
+        sortLabel.Text = LanguageManager.Get("Sắp xếp theo", "Sort by", "排序", "정렬", "並べ替え", "Trier par");
+        nearSortButton.Text = LanguageManager.Get("Gần nhất", "Nearest", "最近", "가까운 순", "近い順", "Proximité");
+        nameSortButton.Text = LanguageManager.Get("Tên A–Z", "Name A–Z", "名称 A–Z", "이름순", "名前順", "Nom A–Z");
+        retryButton.Text = LanguageManager.Get("Thử lại", "Retry", "重试", "다시 시도", "再試行", "Réessayer");
+        await Task.WhenAll(LoadPoisAsync(), UpdateLocationAsync());
     }
 
-    // Công dụng: áp dụng nội dung tiêu đề theo ngôn ngữ đang chọn.
-    private void ApplyLanguageToUI()
+    private async Task LoadPoisAsync()
     {
-        Title = LanguageManager.Get("POI", "POIs", "兴趣点", "POI", "POI", "POI");
+        if (loading)
+            return;
+        loading = true;
+        loadingIndicator.IsRunning = loadingIndicator.IsVisible = items.Count == 0;
+        if (loadingIndicator.IsVisible)
+            emptyCard.IsVisible = false;
 
-        pageTitleLabel.Text = LanguageManager.Get(
-            "Danh sách địa điểm",
-            "List of locations",
-            "地点列表",
-            "장소 목록",
-            "スポット一覧",
-            "Liste des lieux");
-    }
-
-    // Công dụng: tải danh sách POI từ API mobile đang dùng.
-    private async Task<List<Poi>> LoadPois()
-        => await poiService.GetPoisAsync();
-
-    // Công dụng: tạo nguồn ảnh remote có cache ngắn hạn, tránh tải lại ảnh POI khi mở danh sách nhiều lần.
-    private static ImageSource? CreateCachedImageSource(string? imageUrl)
-    {
-        if (!Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        try
         {
-            return null;
+            var cached = await PoiCacheService.LoadAsync();
+            if (cached.Count > 0)
+                ShowPois(cached);
+
+            var pois = await poiService.GetPoisAsync();
+            if (!poiService.LastLoadFailed || items.Count == 0)
+                ShowPois(pois);
         }
-
-        return new UriImageSource
+        finally
         {
-            Uri = uri,
-            CachingEnabled = true,
-            CacheValidity = TimeSpan.FromDays(3)
-        };
+            loading = loadingIndicator.IsRunning = loadingIndicator.IsVisible = false;
+        }
     }
 
-    // Công dụng: lưu POI được chọn vào Preferences rồi mở trang chi tiết hiện có.
-    private async void OnPoiSelected(object sender, SelectionChangedEventArgs e)
+    private void ShowPois(IReadOnlyList<Poi> pois)
     {
-        var selectedItem = e.CurrentSelection.FirstOrDefault() as PoiListItemViewModel;
-        var selected = selectedItem?.Poi;
-        if (selected == null)
+        var language = LanguageManager.CurrentLanguage;
+        items = pois.Select(poi => new PoiListItemViewModel(
+            poi,
+            PoiNavigationService.GetPoiTextByLanguage(poi, language),
+            PoiNavigationService.CreateCachedImageSource(poi.ImageUrl),
+            GetDistance(poi, location),
+            string.Join(" · ", (poi.Translations ?? [])
+                .Where(t => !string.IsNullOrWhiteSpace(t.Language) && !string.IsNullOrWhiteSpace(t.Text))
+                .Select(t => t.Language.ToUpperInvariant()).Distinct())
+        )).ToList();
+        loadingIndicator.IsRunning = loadingIndicator.IsVisible = false;
+        ShowPlaces();
+    }
+
+    private async Task UpdateLocationAsync()
+    {
+        if (locating)
             return;
 
+        locating = true;
+        try
+        {
+            var updatedLocation = await GetLocationAsync();
+            if (location is null && updatedLocation is null)
+                return;
+
+            location = updatedLocation;
+            if (items.Count == 0)
+                return;
+
+            items = items.Select(item => item with { DistanceMeters = GetDistance(item.Poi, location) }).ToList();
+            ShowPlaces();
+        }
+        finally
+        {
+            locating = false;
+        }
+    }
+
+    private void ShowPlaces()
+    {
+        if (poiCollectionView is null || loadingIndicator?.IsVisible == true)
+            return;
+
+        var query = searchEntry.Text?.Trim() ?? "";
+        var comparison = CultureInfo.CurrentCulture.CompareInfo;
+        const CompareOptions options = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
+        var filtered = items.Where(item => query.Length == 0 ||
+            comparison.IndexOf(item.DisplayName, query, options) >= 0 ||
+            comparison.IndexOf(item.DisplayDescription, query, options) >= 0);
+        var sorted = sortByName
+            ? filtered.OrderBy(item => item.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            : filtered.OrderBy(item => item.DistanceMeters ?? double.PositiveInfinity)
+                .ThenBy(item => item.DisplayName, StringComparer.CurrentCultureIgnoreCase);
+        var visible = sorted.ToList();
+        var count = visible.Count;
+
+        countBadge.IsVisible = sortBar.IsVisible = items.Count > 0;
+        countLabel.Text = LanguageManager.Get(
+            $"{count} QUÁN", count == 1 ? "1 PLACE" : $"{count} PLACES", $"{count} 家餐馆",
+            $"{count}개 식당", $"{count} 店", count <= 1 ? $"{count} RESTAURANT" : $"{count} RESTAURANTS");
+        poiCollectionView.ItemsSource = visible;
+        poiCollectionView.IsVisible = visible.Count > 0;
+        emptyCard.IsVisible = visible.Count == 0;
+        retryButton.IsVisible = items.Count == 0 && poiService.LastLoadFailed;
+
+        noPoiDataLabel.Text = items.Count > 0
+            ? LanguageManager.Get("Không tìm thấy quán", "No matching places", "找不到匹配的餐馆",
+                "일치하는 식당이 없습니다", "該当する飲食店がありません", "Aucun restaurant trouvé")
+            : retryButton.IsVisible
+                ? LanguageManager.Get("Không tải được danh sách quán", "Could not load restaurants", "无法加载餐馆列表",
+                    "식당 목록을 불러올 수 없습니다", "飲食店一覧を読み込めません", "Impossible de charger la liste des restaurants")
+                : LanguageManager.Get("Chưa có quán nào", "No places yet", "暂无餐馆", "아직 식당이 없습니다",
+                    "飲食店はまだありません", "Aucun restaurant pour l’instant");
+        emptyHintLabel.Text = retryButton.IsVisible
+            ? LanguageManager.Get("Kiểm tra kết nối mạng rồi thử lại.",
+                "Check your connection and try again.", "请检查网络连接并重试。", "연결을 확인하고 다시 시도하세요.",
+                "通信環境を確認して再試行してください。", "Vérifiez votre connexion puis réessayez.")
+            : items.Count > 0
+                ? LanguageManager.Get("Thử tên quán hoặc món ăn khác.", "Try another place or dish.",
+                    "请换一个餐馆或菜名。", "다른 식당이나 음식을 검색하세요.", "別の店名や料理名を試してください。",
+                    "Essayez un autre nom de restaurant ou de plat.")
+                : "";
+        emptyHintLabel.IsVisible = !string.IsNullOrEmpty(emptyHintLabel.Text);
+        ApplySortStyle(nearSortButton, !sortByName);
+        ApplySortStyle(nameSortButton, sortByName);
+    }
+
+    private void ApplySortStyle(Button button, bool selected)
+    {
+        var ink = (Color)Application.Current!.Resources["Ink"];
+        var paper = (Color)Application.Current.Resources["Surface"];
+        button.BackgroundColor = selected ? ink : paper;
+        button.TextColor = selected ? paper : ink;
+    }
+
+    private void OnSearchChanged(object sender, TextChangedEventArgs e) => ShowPlaces();
+
+    private void OnSortClicked(object sender, EventArgs e)
+    {
+        sortByName = sender == nameSortButton;
+        ShowPlaces();
+    }
+
+    private async void OnRetryClicked(object sender, EventArgs e) =>
+        await Task.WhenAll(LoadPoisAsync(), UpdateLocationAsync());
+
+    private async void OnPoiSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (openingPlace || e.CurrentSelection.FirstOrDefault() is not PoiListItemViewModel item)
+            return;
+        openingPlace = true;
         ((CollectionView)sender).SelectedItem = null;
-
-        string currentLanguage = Preferences.Get("app_language", "vi");
-        string description = GetPoiTextByLanguage(selected, currentLanguage);
-
-        Preferences.Set(
-            "poi_name",
-            selected.Name ?? LanguageManager.Get(
-                "Chưa có POI",
-                "No POI",
-                "暂无 POI",
-                "POI 없음",
-                "POIなし",
-                "Aucun POI"));
-
-        Preferences.Set(
-            "poi_description",
-            string.IsNullOrWhiteSpace(description)
-                ? LanguageManager.Get(
-                    "Không có mô tả",
-                    "No description",
-                    "没有描述",
-                    "설명이 없습니다",
-                    "説明がありません",
-                    "Aucune description")
-                : description);
-
-        Preferences.Set("poi_image_url", selected.ImageUrl ?? "");
-        Preferences.Set("highlight_poi_id", selected.Id);
-
-        string distanceText = "--";
-
+        Preferences.Set("highlight_poi_id", item.Poi.Id);
         try
         {
-            var location = await Geolocation.Default.GetLocationAsync(
-                new GeolocationRequest(GeolocationAccuracy.Best, TimeSpan.FromSeconds(5)));
-
-            if (location != null && IsValidCoordinate(selected.Latitude, selected.Longitude))
-            {
-                double distanceMeters = Location.CalculateDistance(
-                    location,
-                    new Location(selected.Latitude, selected.Longitude),
-                    DistanceUnits.Kilometers) * 1000;
-
-                distanceText = distanceMeters.ToString("F1");
-            }
+            await Navigation.PushAsync(new PoiInfoPage(item.Poi, item.DistanceMeters));
         }
-        catch
+        finally
         {
-            distanceText = "--";
+            openingPlace = false;
         }
-
-        Preferences.Set("poi_distance", distanceText);
-
-        await Navigation.PushAsync(new PoiInfoPage());
     }
 
-    // Công dụng: lấy nội dung mô tả POI theo ngôn ngữ đang chọn, có fallback về tiếng Việt.
-    private string GetPoiTextByLanguage(Poi poi, string currentLanguage)
-    {
-        if (poi == null)
-            return "";
-
-        string lang = (currentLanguage ?? "vi").Trim();
-
-        if (poi.Translations != null && poi.Translations.Count > 0)
-        {
-            var exact = poi.Translations.FirstOrDefault(t =>
-                !string.IsNullOrWhiteSpace(t.Language) &&
-                string.Equals(t.Language.Trim(), lang, StringComparison.OrdinalIgnoreCase) &&
-                !string.IsNullOrWhiteSpace(t.Text));
-
-            if (exact != null)
-                return exact.Text.Trim();
-
-            var vi = poi.Translations.FirstOrDefault(t =>
-                !string.IsNullOrWhiteSpace(t.Language) &&
-                string.Equals(t.Language.Trim(), "vi", StringComparison.OrdinalIgnoreCase) &&
-                !string.IsNullOrWhiteSpace(t.Text));
-
-            if (vi != null)
-                return vi.Text.Trim();
-
-            var first = poi.Translations.FirstOrDefault(t =>
-                !string.IsNullOrWhiteSpace(t.Text));
-
-            if (first != null)
-                return first.Text.Trim();
-        }
-
-        if (!string.IsNullOrWhiteSpace(poi.Description))
-            return poi.Description.Trim();
-
-        return "";
-    }
-
-    // Công dụng: kiểm tra tọa độ POI có nằm trong giới hạn hợp lệ hay không.
-    private bool IsValidCoordinate(double latitude, double longitude)
-    {
-        return latitude >= -90 && latitude <= 90 &&
-               longitude >= -180 && longitude <= 180;
-    }
-
-    // Công dụng: lấy vị trí gần nhất của thiết bị để tính khoảng cách hiển thị trong danh sách.
-    private async Task<Location?> TryGetLocationForDistanceAsync()
+    private static async Task<Location?> GetLocationAsync()
     {
         try
         {
-            var status = await Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>();
-            if (status != PermissionStatus.Granted)
-            {
+            if (await Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>() != PermissionStatus.Granted)
                 return null;
-            }
-
             return await Geolocation.Default.GetLastKnownLocationAsync()
-                   ?? await Geolocation.Default.GetLocationAsync(
-                       new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(3)));
+                ?? await Geolocation.Default.GetLocationAsync(
+                    new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(3)));
         }
-        catch
+        catch (Exception ex)
         {
+            System.Diagnostics.Debug.WriteLine($"[POI LOCATION] {ex.Message}");
             return null;
         }
     }
 
-    // Công dụng: định dạng khoảng cách từ vị trí hiện tại đến POI cho card danh sách.
-    private string GetDisplayDistance(Poi poi, Location? currentLocation)
+    private static double? GetDistance(Poi poi, Location? location) =>
+        location is null || !PlaceMapPoint.HasCoordinates(poi.Latitude, poi.Longitude)
+            ? null
+            : Location.CalculateDistance(location, new Location(poi.Latitude, poi.Longitude), DistanceUnits.Kilometers) * 1000;
+}
+
+public sealed record PoiListItemViewModel(Poi Poi, string DisplayDescription, ImageSource? ImageSource,
+    double? DistanceMeters, string DisplayLanguage)
+{
+    public string DisplayName => Poi.Name ?? LanguageManager.Get(
+        "Quán chưa có tên", "Unnamed place", "未命名餐馆", "이름 없는 식당", "名前のない飲食店", "Restaurant sans nom");
+    public bool HasLanguages => DisplayLanguage.Length > 0;
+    public bool HasImage => ImageSource is not null;
+    public bool HasNoImage => !HasImage;
+
+    public string DisplayDistance => DistanceMeters switch
     {
-        if (currentLocation == null || !IsValidCoordinate(poi.Latitude, poi.Longitude))
-        {
-            return LanguageManager.Get(
-                "Chưa rõ",
-                "Unknown",
-                "未知",
-                "알 수 없음",
-                "不明",
-                "Inconnue");
-        }
-
-        double distanceMeters = Location.CalculateDistance(
-            currentLocation,
-            new Location(poi.Latitude, poi.Longitude),
-            DistanceUnits.Kilometers) * 1000;
-
-        return distanceMeters >= 1000
-            ? $"{distanceMeters / 1000:0.0} km"
-            : $"{distanceMeters:0} m";
-    }
-
-    // Công dụng: rút gọn ngôn ngữ đang chọn thành badge nhỏ cho từng card POI.
-    private string GetLanguageBadge(string language)
-    {
-        return (language ?? "vi").Trim().ToLowerInvariant() switch
-        {
-            "en" => "EN",
-            "zh" => "中文",
-            "ko" => "한국어",
-            "ja" => "日本語",
-            "fr" => "FR",
-            _ => "VI"
-        };
-    }
-
-    public class PoiListItemViewModel
-    {
-        public Poi Poi { get; set; } = new();
-        public string DisplayName { get; set; } = "";
-        public string DisplayDescription { get; set; } = "";
-        public string ImageUrl { get; set; } = "";
-        public ImageSource? ImageSource { get; set; }
-        public bool HasImage { get; set; }
-        public bool HasNoImage { get; set; } = true;
-        public string DisplayDistance { get; set; } = "";
-        public string DisplayLanguage { get; set; } = "";
-    }
+        >= 1000 => $"{DistanceMeters / 1000:0.0} km",
+        double distance => $"{distance:0} m",
+        _ => LanguageManager.Get("Chưa rõ", "Unknown", "未知", "알 수 없음", "不明", "Inconnue")
+    };
 }

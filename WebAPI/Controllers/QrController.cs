@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using QRCoder;
@@ -21,6 +22,7 @@ public class QrController : ControllerBase
     }
 
     [HttpGet("settings")]
+    [AllowAnonymous]
     public IActionResult GetSettings()
     {
         return Ok(new
@@ -32,6 +34,7 @@ public class QrController : ControllerBase
     }
 
     [HttpGet("{poiId:int}")]
+    [AllowAnonymous]
     public async Task<IActionResult> GenerateQr(int poiId)
     {
         var poi = await _db.Pois.FindAsync(poiId);
@@ -45,6 +48,7 @@ public class QrController : ControllerBase
     }
 
     [HttpGet("{poiId:int}/deep-link")]
+    [AllowAnonymous]
     public async Task<IActionResult> GenerateDeepLinkQr(int poiId)
     {
         var poi = await _db.Pois.FindAsync(poiId);
@@ -57,6 +61,7 @@ public class QrController : ControllerBase
     }
 
     [HttpGet("{poiId:int}/metadata")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetPoiQrMetadata(int poiId)
     {
         var poi = await _db.Pois.FindAsync(poiId);

@@ -1,4 +1,7 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAPI.Authentication;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Data;
 using WebAPI.Models.Entities;
@@ -10,16 +13,12 @@ namespace WebAPI.Controllers;
 public class PoiController : ControllerBase
 {
     private const double DefaultRadiusMeters = 30;
+    private const string LatitudeError = "Vĩ độ phải nằm trong khoảng -90 đến 90.";
+    private const string LongitudeError = "Kinh độ phải nằm trong khoảng -180 đến 180.";
+    private const string RadiusError = "Bán kính không được là số âm.";
     private const double NearRadiusPaddingMeters = 50;
     private const int DefaultPoiPriority = 1;
     private const long MaxPoiImageBytes = 2 * 1024 * 1024;
-    private static readonly HashSet<string> AllowedPoiImageTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "image/jpeg",
-        "image/jpg",
-        "image/png",
-        "image/webp"
-    };
 
     private readonly AppDbContext _db;
     private readonly IWebHostEnvironment _env;
@@ -31,6 +30,7 @@ public class PoiController : ControllerBase
     }
 
     [HttpGet]
+    [AllowAnonymous]
     public async Task<IActionResult> GetAll()
     {
         var baseUrl = $"{Request.Scheme}://{Request.Host}";
@@ -45,6 +45,7 @@ public class PoiController : ControllerBase
     }
 
     [HttpGet("{id}")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetById(int id)
     {
         var baseUrl = $"{Request.Scheme}://{Request.Host}";
@@ -58,6 +59,7 @@ public class PoiController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = DashboardAuthentication.Admin)]
     public async Task<IActionResult> Create([FromBody] PoiCreateDto dto)
     {
         var poi = new Poi
@@ -77,9 +79,14 @@ public class PoiController : ControllerBase
 
     // Công dụng: upload ảnh POI có giới hạn dung lượng để mobile không tải ảnh quá lớn.
     [HttpPost("{id}/upload-image")]
+    [Authorize(Roles = DashboardAuthentication.PoiEditors)]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> UploadImage([FromRoute] int id, IFormFile file)
+    [RequestSizeLimit(MaxPoiImageBytes + 16 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxPoiImageBytes)]
+    public async Task<IActionResult> UploadImage([FromRoute] int id, IFormFile file, CancellationToken cancellationToken)
     {
+        if (!User.CanManagePoi(id)) return Forbid();
+
         var poi = await _db.Pois.FindAsync(id);
         if (poi == null) return NotFound();
 
@@ -93,7 +100,11 @@ public class PoiController : ControllerBase
             return BadRequest(new { message = "Ảnh POI tối đa 2MB để tránh app mobile tải ảnh quá lớn." });
         }
 
-        if (!AllowedPoiImageTypes.Contains(file.ContentType))
+        await using var source = file.OpenReadStream();
+        var header = new byte[12];
+        var headerLength = await source.ReadAtLeastAsync(header, header.Length, false, cancellationToken);
+        var extension = GetPoiImageExtension(header.AsSpan(0, headerLength), file.ContentType);
+        if (extension is null)
         {
             return BadRequest(new { message = "Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP." });
         }
@@ -101,13 +112,27 @@ public class PoiController : ControllerBase
         var folder = Path.Combine(_env.WebRootPath, "images", "pois");
         Directory.CreateDirectory(folder);
 
-        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
         var fileName = $"poi_{id}{extension}";
         var filePath = Path.Combine(folder, fileName);
         var oldImagePath = poi.ImagePath;
 
-        using var stream = System.IO.File.Create(filePath);
-        await file.CopyToAsync(stream);
+        // Publish only a completed image. A cancelled upload keeps the previous image available.
+        var temporaryPath = Path.Combine(folder, $".{Guid.NewGuid():N}.tmp");
+        try
+        {
+            await using (var destination = System.IO.File.Create(temporaryPath))
+            {
+                await destination.WriteAsync(header.AsMemory(0, headerLength), cancellationToken);
+                await source.CopyToAsync(destination, cancellationToken);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            System.IO.File.Move(temporaryPath, filePath, overwrite: true);
+        }
+        finally
+        {
+            System.IO.File.Delete(temporaryPath);
+        }
 
         poi.ImagePath = $"/images/pois/{fileName}";
         await _db.SaveChangesAsync();
@@ -118,9 +143,26 @@ public class PoiController : ControllerBase
         return Ok(new { imageUrl = $"{baseUrl}{poi.ImagePath}" });
     }
 
+    private static string? GetPoiImageExtension(ReadOnlySpan<byte> header, string contentType)
+    {
+        return contentType.ToLowerInvariant() switch
+        {
+            "image/jpeg" or "image/jpg" when header.StartsWith(new byte[] { 0xff, 0xd8, 0xff }) => ".jpg",
+            "image/png" when header.StartsWith(new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a }) => ".png",
+            "image/webp" when header.Length >= 12 && header.StartsWith("RIFF"u8) && header[8..].SequenceEqual("WEBP"u8) => ".webp",
+            _ => null
+        };
+    }
+
+    internal static bool IsServableImageExtension(string? extension) =>
+        extension?.ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp";
+
     [HttpPut("{id}")]
+    [Authorize(Roles = DashboardAuthentication.PoiEditors)]
     public async Task<IActionResult> Update(int id, [FromBody] PoiUpdateDto dto)
     {
+        if (!User.CanManagePoi(id)) return Forbid();
+
         // 1. Tìm POI trong Database
         var poi = await _db.Pois.FindAsync(id);
         if (poi == null) return NotFound("Không tìm thấy địa điểm");
@@ -147,6 +189,7 @@ public class PoiController : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Roles = DashboardAuthentication.Admin)]
     public async Task<IActionResult> Delete(int id)
     {
         // 1. Tìm POI kèm theo các bản dịch của nó
@@ -250,9 +293,9 @@ public class PoiController : ControllerBase
     public record PoiCreateDto(
         string Name,
         string Description,
-        double Latitude,
-        double Longitude,
-        double RadiusMeters
+        [Range(-90d, 90d, ErrorMessage = LatitudeError)] double Latitude,
+        [Range(-180d, 180d, ErrorMessage = LongitudeError)] double Longitude,
+        [Range(0d, double.MaxValue, ErrorMessage = RadiusError)] double RadiusMeters
     );
 
     public class PoiDto
@@ -281,8 +324,8 @@ public class PoiController : ControllerBase
         int Id,
         string Name,
         string Description,
-        double Latitude,
-        double Longitude,
-        double RadiusMeters
+        [Range(-90d, 90d, ErrorMessage = LatitudeError)] double Latitude,
+        [Range(-180d, 180d, ErrorMessage = LongitudeError)] double Longitude,
+        [Range(0d, double.MaxValue, ErrorMessage = RadiusError)] double RadiusMeters
     );
 }

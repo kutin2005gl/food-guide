@@ -9,4 +9,5 @@ public class Tour
     public DateTime CreatedAt { get; set; } = new DateTime(2024, 1, 1);
 
     public ICollection<TourPoi> TourPois { get; set; } = new List<TourPoi>();
+    public ICollection<TourTranslation> Translations { get; set; } = new List<TourTranslation>();
 }

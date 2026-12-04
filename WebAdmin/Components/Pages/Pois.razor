@@ -1,100 +1,106 @@
 @page "/pois"
 @rendermode InteractiveServer
-@inject IHttpClientFactory HttpFactory
+@implements IAsyncDisposable
+@inject DashboardApiClient Api
 @inject UserSession Session
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>Quản lý POI</PageTitle>
 
 <div class="cms-page">
-    <section class="cms-hero">
+    <header class="page-header">
         <div>
-            <span class="eyebrow">FoodGuide CMS</span>
-            <h1>Quản lý điểm tham quan</h1>
-            <p>Thêm, sửa, xóa POI và cập nhật vị trí GPS, bán kính geofence, hình ảnh để app mobile hiển thị đúng nội dung.</p>
+            <h1>Điểm tham quan</h1>
+            @if (pois == null)
+            {
+                <p class="poi-header-meta">Địa điểm, vị trí GPS, bán kính geofence và hình ảnh hiển thị trong app.</p>
+            }
+            else
+            {
+                <p class="poi-header-meta">
+                    <span class="fg-mono">@pois.Count</span> POI ·
+                    <span class="fg-mono">@pois.Count(p => !string.IsNullOrWhiteSpace(p.ImageUrl))</span> có hình ảnh ·
+                    bán kính trung bình <span class="fg-mono">@AverageRadiusText</span>
+                </p>
+            }
         </div>
         @if (Session.IsAdmin)
         {
-            <button class="btn btn-primary btn-lg" @onclick="ShowAddForm">
-                <i class="bi bi-plus-circle"></i>
-                Thêm POI
-            </button>
+            <span class="d-grid" onclick="fgFocusWhenReady('poi-name')">
+                <button type="button" class="fg-btn fg-btn-primary" @onclick="ShowAddForm">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    Thêm POI
+                </button>
+            </span>
         }
-    </section>
+    </header>
 
-    <section class="metric-grid compact">
-        <div class="metric-card accent-blue">
-            <i class="bi bi-geo-alt"></i>
-            <span>Tổng POI</span>
-            <strong>@(pois?.Count ?? 0)</strong>
-        </div>
-        <div class="metric-card accent-green">
-            <i class="bi bi-image"></i>
-            <span>Có hình ảnh</span>
-            <strong>@(pois?.Count(p => !string.IsNullOrWhiteSpace(p.ImageUrl)) ?? 0)</strong>
-        </div>
-        <div class="metric-card accent-orange">
-            <i class="bi bi-broadcast-pin"></i>
-            <span>Bán kính TB</span>
-            <strong>@AverageRadiusText</strong>
-        </div>
-    </section>
-
-    @if (!string.IsNullOrWhiteSpace(message))
+    @if (!string.IsNullOrWhiteSpace(message) && !(isError && pois == null && !showForm))
     {
-        <div class="alert @(isError ? "alert-danger" : "alert-success") border-0 shadow-sm d-flex align-items-center justify-content-between">
-            <span><i class="bi @(isError ? "bi-exclamation-triangle" : "bi-check-circle")"></i>@message</span>
-            <button type="button" class="btn-close" @onclick="ClearMessage"></button>
+        <div class="alert @(isError ? "alert-danger" : "alert-success") d-flex align-items-center justify-content-between gap-3" role="@(isError ? "alert" : "status")">
+            <span><i class="bi @(isError ? "bi-exclamation-triangle" : "bi-check-circle")" aria-hidden="true"></i>@message</span>
+            <button type="button" class="btn-close" aria-label="Đóng thông báo" @onclick="ClearMessage"></button>
         </div>
     }
 
     @if (showForm)
     {
-        <section class="cms-panel form-panel">
+        <section class="fg-card poi-form-card" aria-labelledby="poi-form-title">
             <div class="panel-heading">
                 <div>
-                    <h2>@(editingId == 0 ? "Tạo POI mới" : "Cập nhật POI")</h2>
-                    <p>Nhập thông tin đủ ngắn gọn để dễ demo, nhưng vẫn có tọa độ và bán kính cho GPS/geofence.</p>
+                    <h2 id="poi-form-title">@(editingId == 0 ? "Tạo POI mới" : "Cập nhật POI")</h2>
+                    <p>Tên, mô tả, vị trí GPS và bán kính kích hoạt.</p>
                 </div>
-                <button class="btn btn-light" @onclick="HideForm">
-                    <i class="bi bi-x-lg"></i>
+                <button type="button" class="fg-btn btn-icon" aria-label="Đóng biểu mẫu" @onclick="HideForm">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
                 </button>
             </div>
 
             <div class="row g-3">
-                <div class="col-lg-7">
-                    <label class="form-label">Tên địa điểm</label>
-                    <input class="form-control form-control-lg" @bind="form.Name" placeholder="Ví dụ: Phở Bà Dậu" />
+                <div class="col-lg-8">
+                    <label class="form-label" for="poi-name">Tên địa điểm</label>
+                    <input id="poi-name" class="form-control" @bind="form.Name" placeholder="Ví dụ: Phở Bà Dậu" />
                 </div>
-                <div class="col-lg-5">
-                    <label class="form-label">Bán kính kích hoạt (m)</label>
-                    <input class="form-control form-control-lg" type="number" min="1" step="1" @bind="form.RadiusMeters" />
+                <div class="col-lg-4">
+                    <label class="form-label" for="poi-radius">Bán kính kích hoạt (m)</label>
+                    <input id="poi-radius" class="form-control fg-mono" type="number" min="1" step="1" inputmode="numeric" @bind="form.RadiusMeters" />
                 </div>
                 <div class="col-12">
-                    <label class="form-label">Mô tả ngắn</label>
-                    <textarea class="form-control" rows="3" @bind="form.Description" placeholder="Mô tả nội dung thuyết minh chính của POI"></textarea>
+                    <label class="form-label" for="poi-description">Mô tả ngắn</label>
+                    <textarea id="poi-description" class="form-control" rows="3" @bind="form.Description" placeholder="Mô tả nội dung thuyết minh chính của POI"></textarea>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label">Vĩ độ</label>
-                    <input class="form-control" type="number" step="0.000001" @bind="form.Latitude" />
+                    <label class="form-label" for="poi-latitude">Vĩ độ</label>
+                    <input id="poi-latitude" class="form-control fg-mono" type="number" step="0.000001" aria-describedby="poi-latitude-hint" @bind="form.Latitude" />
+                    <p id="poi-latitude-hint" class="form-hint">Từ -90 đến 90, ví dụ <span class="fg-mono">10.776900</span></p>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label">Kinh độ</label>
-                    <input class="form-control" type="number" step="0.000001" @bind="form.Longitude" />
+                    <label class="form-label" for="poi-longitude">Kinh độ</label>
+                    <input id="poi-longitude" class="form-control fg-mono" type="number" step="0.000001" aria-describedby="poi-longitude-hint" @bind="form.Longitude" />
+                    <p id="poi-longitude-hint" class="form-hint">Từ -180 đến 180, ví dụ <span class="fg-mono">106.700900</span></p>
                 </div>
             </div>
 
+            @if (pois != null && pois.Any())
+            {
+                <div class="poi-map-hint">
+                    <i class="bi bi-crosshair" aria-hidden="true"></i>
+                    <span>Mẹo: Nhấp trực tiếp lên bản đồ bên dưới để điền nhanh vĩ độ và kinh độ.</span>
+                </div>
+            }
+
             <div class="form-actions">
-                <button class="btn btn-outline-secondary" @onclick="HideForm">Hủy</button>
-                <button class="btn btn-success" @onclick="SavePoi" disabled="@isSaving">
+                <button type="button" class="fg-btn" @onclick="HideForm">Hủy</button>
+                <button type="button" class="fg-btn fg-btn-primary" @onclick="SavePoi" disabled="@isSaving">
                     @if (isSaving)
                     {
-                        <span class="spinner-border spinner-border-sm"></span>
-                        <span>Đang lưu</span>
+                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                        <span>Đang lưu…</span>
                     }
                     else
                     {
-                        <i class="bi bi-save"></i>
+                        <i class="bi bi-check-lg" aria-hidden="true"></i>
                         <span>Lưu POI</span>
                     }
                 </button>
@@ -102,108 +108,196 @@
         </section>
     }
 
-    <section class="cms-panel">
-        <div class="panel-heading toolbar-heading">
-            <div>
-                <h2>Danh sách POI</h2>
-                <p>Quản lý các địa điểm đang hoạt động trong hệ thống.</p>
-            </div>
-            <div class="search-box">
-                <i class="bi bi-search"></i>
-                <input class="form-control" placeholder="Tìm theo tên hoặc mô tả" @bind="searchTerm" @bind:event="oninput" />
-            </div>
-        </div>
+    <p class="visually-hidden" role="status">@(pois == null && !isError && !showForm ? "Đang tải danh sách POI…" : "")</p>
 
-        @if (pois == null)
-        {
-            <div class="empty-state">
-                <div class="spinner-border text-primary" role="status"></div>
-                <p>Đang tải danh sách POI...</p>
+    @if (pois == null && isError)
+    {
+        <section class="fg-error" role="alert">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <h2>Không tải được danh sách POI</h2>
+            <p>Kiểm tra WebAPI đang chạy rồi thử lại.</p>
+            <p class="small fg-mono">@message</p>
+            <button type="button" class="fg-btn fg-btn-primary" @onclick="RetryLoadPois">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                Thử lại
+            </button>
+        </section>
+    }
+    else if (pois == null)
+    {
+        <section class="poi-skeleton-grid" aria-label="Đang tải danh sách POI">
+            <div class="fg-card">
+                <span class="fg-skeleton poi-skeleton-map" aria-hidden="true"></span>
             </div>
-        }
-        else if (!FilteredPois.Any())
-        {
-            <div class="empty-state">
-                <i class="bi bi-map"></i>
-                <h3>Chưa có POI phù hợp</h3>
-                <p>Thử đổi từ khóa tìm kiếm hoặc thêm POI mới.</p>
+            <div class="fg-card poi-skeleton-list">
+                <span class="fg-skeleton fg-skeleton-line" aria-hidden="true"></span>
+                @for (var i = 0; i < 4; i++)
+                {
+                    <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
+                }
             </div>
-        }
-        else
-        {
-            <div class="table-responsive">
-                <table class="table cms-table align-middle">
-                    <thead>
-                        <tr>
-                            <th>Địa điểm</th>
-                            <th>Tọa độ</th>
-                            <th>Geofence</th>
-                            <th>Hình ảnh</th>
-                            <th class="text-end">Thao tác</th>
-                        </tr>
-                    </thead>
-                    <tbody>
+        </section>
+    }
+    else if (!pois.Any())
+    {
+        <section class="fg-empty">
+            <i class="bi bi-geo-alt" aria-hidden="true"></i>
+            <h2>Chưa có POI nào</h2>
+            <p>@(Session.IsAdmin ? "Bấm “Thêm POI” để tạo địa điểm đầu tiên trên bản đồ." : "Chưa có POI nào được gán cho tài khoản của bạn. Hãy liên hệ quản trị viên.")</p>
+            @if (Session.IsAdmin)
+            {
+                <button type="button" class="fg-btn fg-btn-primary" @onclick="ShowAddForm">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    Thêm POI
+                </button>
+            }
+        </section>
+    }
+    else
+    {
+        <div class="poi-workspace">
+            <section class="fg-card poi-map-stage" aria-labelledby="poi-map-title">
+                <div class="poi-map-bar">
+                    <div class="poi-map-bar-title">
+                        <h2 id="poi-map-title">Bản đồ địa điểm</h2>
+                        <span class="fg-stamp fg-stamp-ok">@FilteredPois.Count() / @pois.Count POI</span>
+                    </div>
+                    <button type="button" class="fg-btn" @onclick="FitMapBounds">
+                        <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>
+                        Căn giữa
+                    </button>
+                </div>
+
+                <div id="poi-leaflet-map" class="poi-map-canvas" role="region" aria-label="Bản đồ các điểm tham quan">
+                    <div class="poi-map-fallback">
+                        <i class="bi bi-map" aria-hidden="true"></i>
+                        <span>Đang khởi tạo bản đồ Leaflet…</span>
+                    </div>
+                </div>
+            </section>
+
+            <aside class="poi-drawer @(isSheetExpanded ? "is-expanded" : "is-collapsed")" aria-labelledby="poi-list-title">
+                <button type="button"
+                        class="poi-sheet-toggle"
+                        aria-expanded="@isSheetExpanded"
+                        @onclick="() => isSheetExpanded = !isSheetExpanded">
+                    <span class="poi-sheet-bar" aria-hidden="true"></span>
+                    <span class="poi-sheet-label">@(isSheetExpanded ? "Thu gọn danh sách" : $"Mở rộng danh sách ({FilteredPois.Count()})")</span>
+                </button>
+
+                <div class="poi-drawer-head">
+                    <div class="poi-drawer-title-row">
+                        <h2 id="poi-list-title">Danh sách POI</h2>
+                        <span class="fg-stamp">@FilteredPois.Count() thẻ</span>
+                    </div>
+                    <div class="search-box">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input type="search"
+                               class="form-control"
+                               aria-label="Tìm theo tên hoặc mô tả"
+                               placeholder="Tìm theo tên hoặc mô tả"
+                               value="@searchTerm"
+                               @oninput="OnSearchInput" />
+                    </div>
+                </div>
+
+                @if (!FilteredPois.Any())
+                {
+                    <div class="fg-empty">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <h3>Không tìm thấy POI phù hợp</h3>
+                        <p>Không có địa điểm nào khớp với “@searchTerm”.</p>
+                        <button type="button" class="fg-btn" @onclick="ClearSearch">Xóa tìm kiếm</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="poi-card-list">
                         @foreach (var poi in FilteredPois)
                         {
-                            <tr>
-                                <td>
-                                    <div class="item-title">@poi.Name</div>
-                                    <div class="item-subtitle">@poi.Description</div>
-                                </td>
-                                <td>
-                                    <div class="code-stack">
-                                        <code>@poi.Latitude.ToString("0.000000")</code>
-                                        <code>@poi.Longitude.ToString("0.000000")</code>
-                                    </div>
-                                </td>
-                                <td>
-                                    <span class="status-pill info">@poi.RadiusMeters.ToString("0") m</span>
-                                </td>
-                                <td>
-                                    <div class="poi-thumb">
-                                        @if (!string.IsNullOrWhiteSpace(poi.ImageUrl))
+                            var isSelected = poi.Id == selectedPoiId;
+                            var hasImage = !string.IsNullOrWhiteSpace(poi.ImageUrl);
+
+                            <article class="fg-card poi-card @(isSelected ? "is-selected" : "")"
+                                     @key="poi.Id"
+                                     @onclick="() => SelectPoi(poi.Id)">
+                                <div class="poi-card-top">
+                                    <div class="poi-card-thumb">
+                                        @if (hasImage)
                                         {
                                             <img src="@poi.ImageUrl" alt="@poi.Name" />
                                         }
                                         else
                                         {
-                                            <i class="bi bi-image"></i>
-                                        }
-
-                                        @if (CanManagePoi(poi))
-                                        {
-                                            <label for="@($"file-{poi.Id}")" class="thumb-upload" title="Cập nhật ảnh">
-                                                <i class="bi bi-camera"></i>
-                                            </label>
-                                            <InputFile id="@($"file-{poi.Id}")" OnChange="e => UploadImage(e, poi.Id)" accept="image/*" class="d-none" />
+                                            <i class="bi bi-image" role="img" aria-label="Chưa có hình ảnh"></i>
                                         }
                                     </div>
-                                </td>
-                                <td class="text-end">
-                                    <div class="action-row justify-content-end">
+                                    <div class="poi-card-body">
+                                        <h3 class="poi-card-title">@poi.Name</h3>
+                                        <div class="poi-card-stamps">
+                                            <span class="fg-stamp fg-stamp-ok">@poi.RadiusMeters.ToString("0") M</span>
+                                            <span class="fg-stamp @(hasImage ? "fg-stamp-ok" : "fg-stamp-warn")">
+                                                @(hasImage ? "Có ảnh" : "Thiếu ảnh")
+                                            </span>
+                                            @if (isSelected)
+                                            {
+                                                <span class="fg-stamp fg-stamp-accent">Đang chọn</span>
+                                            }
+                                        </div>
+                                        @if (poi.Description?.Length > 90)
+                                        {
+                                            <details class="item-more" @onclick:stopPropagation="true">
+                                                <summary><span class="item-subtitle">@poi.Description</span></summary>
+                                            </details>
+                                        }
+                                        else if (!string.IsNullOrWhiteSpace(poi.Description))
+                                        {
+                                            <div class="item-subtitle">@poi.Description</div>
+                                        }
+                                    </div>
+                                </div>
+
+                                <div class="poi-card-coords fg-mono">
+                                    <span>ID <strong>#@poi.Id</strong></span>
+                                    <span>Vĩ độ <strong>@poi.Latitude.ToString("0.000000")</strong></span>
+                                    <span>Kinh độ <strong>@poi.Longitude.ToString("0.000000")</strong></span>
+                                </div>
+
+                                @if (CanManagePoi(poi) || Session.IsAdmin)
+                                {
+                                    <div class="poi-card-actions" @onclick:stopPropagation="true">
                                         @if (CanManagePoi(poi))
                                         {
-                                            <button class="btn btn-outline-primary btn-sm" @onclick="() => EditPoi(poi)">
-                                                <i class="bi bi-pencil"></i>
-                                                Sửa
-                                            </button>
+                                            <span class="upload">
+                                                <InputFile id="@($"file-{poi.Id}")" class="visually-hidden" OnChange="e => UploadImage(e, poi.Id)" accept="image/*" />
+                                                <label for="@($"file-{poi.Id}")" class="fg-btn">
+                                                    <i class="bi bi-camera" aria-hidden="true"></i>
+                                                    Đổi ảnh<span class="visually-hidden"> của @poi.Name</span>
+                                                </label>
+                                            </span>
+                                            <span onclick="fgFocusWhenReady('poi-name')">
+                                                <button type="button" class="fg-btn" @onclick="() => EditPoi(poi)">
+                                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                                    Sửa<span class="visually-hidden"> @poi.Name</span>
+                                                </button>
+                                            </span>
                                         }
                                         @if (Session.IsAdmin)
                                         {
-                                            <button class="btn btn-outline-danger btn-sm" @onclick="() => DeletePoi(poi.Id)">
-                                                <i class="bi bi-trash"></i>
-                                                Xóa
+                                            <button type="button" class="fg-btn poi-btn-danger" @onclick="() => DeletePoi(poi.Id)">
+                                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                                Xóa<span class="visually-hidden"> @poi.Name</span>
                                             </button>
                                         }
                                     </div>
-                                </td>
-                            </tr>
+                                }
+                            </article>
                         }
-                    </tbody>
-                </table>
-            </div>
-        }
-    </section>
+                    </div>
+                }
+            </aside>
+        </div>
+    }
 </div>
 
 @code {
@@ -213,8 +307,13 @@
     private bool isSaving;
     private bool isError;
     private int editingId;
+    private int selectedPoiId;
+    private bool isSheetExpanded;
     private string message = "";
     private string searchTerm = "";
+    private bool mapScriptInitialized;
+    private bool mapNeedsSync;
+    private DotNetObjectReference<Pois>? dotNetRef;
 
     private IEnumerable<PoiDto> FilteredPois =>
         string.IsNullOrWhiteSpace(searchTerm)
@@ -245,7 +344,23 @@
             return;
         }
 
+        dotNetRef = DotNetObjectReference.Create(this);
         await LoadPois();
+    }
+
+    // Công dụng: đồng bộ marker và vùng geofence lên bản đồ Leaflet sau khi DOM đã render.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (pois == null || !pois.Any())
+        {
+            return;
+        }
+
+        if (mapNeedsSync || firstRender)
+        {
+            mapNeedsSync = false;
+            await SyncMapAsync(fitBounds: firstRender);
+        }
     }
 
     // Công dụng: lấy POI từ API và lọc theo quyền của tài khoản đang đăng nhập.
@@ -253,13 +368,215 @@
     {
         try
         {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var allPois = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi") ?? new();
             pois = Session.IsAdmin ? allPois : allPois.Where(p => p.Id == Session.PoiId).ToList();
+            isError = false;
+
+            if (pois.Any() && (selectedPoiId == 0 || !pois.Any(p => p.Id == selectedPoiId)))
+            {
+                selectedPoiId = pois[0].Id;
+            }
+
+            mapNeedsSync = true;
         }
         catch (Exception ex)
         {
             SetMessage($"Không thể tải danh sách POI: {ex.Message}", true);
+        }
+    }
+
+    // Công dụng: thử tải lại danh sách POI khi gặp lỗi kết nối.
+    private async Task RetryLoadPois()
+    {
+        ClearMessage();
+        pois = null;
+        await LoadPois();
+    }
+
+    // Công dụng: cập nhật từ khóa tìm kiếm và đồng bộ lại các điểm hiển thị trên bản đồ.
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        searchTerm = e.Value?.ToString() ?? "";
+        mapNeedsSync = true;
+    }
+
+    // Công dụng: xóa bộ lọc tìm kiếm hiện tại.
+    private void ClearSearch()
+    {
+        searchTerm = "";
+        mapNeedsSync = true;
+    }
+
+    // Công dụng: chọn một POI từ danh sách thẻ để làm nổi bật trên bản đồ.
+    private async Task SelectPoi(int id)
+    {
+        selectedPoiId = id;
+        await SyncMapAsync(fitBounds: false, panToSelected: true);
+    }
+
+    // Công dụng: nhận sự kiện chọn marker từ Leaflet để đồng bộ thẻ POI đang chọn.
+    [JSInvokable]
+    public void SelectPoiFromMap(int id)
+    {
+        selectedPoiId = id;
+        StateHasChanged();
+    }
+
+    // Công dụng: nhận tọa độ khi người dùng nhấp trên bản đồ lúc đang mở form thêm/sửa.
+    [JSInvokable]
+    public void PickCoordinatesFromMap(double lat, double lng)
+    {
+        if (!showForm)
+        {
+            return;
+        }
+
+        form.Latitude = Math.Round(lat, 6);
+        form.Longitude = Math.Round(lng, 6);
+        StateHasChanged();
+    }
+
+    // Công dụng: căn chỉnh bản đồ vừa khít toàn bộ các POI đang lọc.
+    private async Task FitMapBounds()
+    {
+        await SyncMapAsync(fitBounds: true);
+    }
+
+    // Công dụng: khởi tạo helper Leaflet trên trình duyệt (nếu chưa có) và vẽ lại marker + geofence.
+    private async Task SyncMapAsync(bool fitBounds, bool panToSelected = false)
+    {
+        if (pois == null || !pois.Any())
+        {
+            return;
+        }
+
+        try
+        {
+            if (!mapScriptInitialized)
+            {
+                await JS.InvokeVoidAsync("eval", @"
+                    if (!window.fgPoiMap) {
+                        window.fgPoiMap = {
+                            map: null,
+                            container: null,
+                            layerGroup: null,
+                            lastFitKey: '',
+                            render: function (containerId, items, selectedId, fitBounds, panToSelected, dotNetRef) {
+                                var el = document.getElementById(containerId);
+                                if (!el || typeof L === 'undefined') return;
+
+                                if (this.map && this.container !== el) {
+                                    this.map.remove();
+                                    this.map = null;
+                                    this.layerGroup = null;
+                                }
+
+                                if (!this.map) {
+                                    el.innerHTML = '';
+                                    this.container = el;
+                                    // Map mới (div được Blazor tạo lại sau skeleton/lỗi/lưu): buộc fit lại theo marker.
+                                    this.lastFitKey = '';
+                                    this.map = L.map(el, { zoomControl: true }).setView([10.7769, 106.7009], 15);
+                                    L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
+                                        maxZoom: 19,
+                                        attribution: '&copy; OpenStreetMap contributors'
+                                    }).addTo(this.map);
+                                    this.layerGroup = L.layerGroup().addTo(this.map);
+                                    this.map.on('click', function (ev) {
+                                        if (dotNetRef) {
+                                            dotNetRef.invokeMethodAsync('PickCoordinatesFromMap', ev.latlng.lat, ev.latlng.lng);
+                                        }
+                                    });
+                                }
+
+                                this.layerGroup.clearLayers();
+                                var bounds = [];
+                                var selectedLatLng = null;
+
+                                var styles = getComputedStyle(document.documentElement);
+                                var primaryColor = styles.getPropertyValue('--fg-primary').trim() || '#00704a';
+                                var accentColor = styles.getPropertyValue('--fg-accent').trim() || '#c8431f';
+
+                                items.forEach(function (item) {
+                                    if (typeof item.latitude !== 'number' || typeof item.longitude !== 'number') return;
+                                    var isSelected = item.id === selectedId;
+                                    var color = isSelected ? accentColor : primaryColor;
+                                    var pos = [item.latitude, item.longitude];
+                                    bounds.push(pos);
+                                    if (isSelected) selectedLatLng = pos;
+
+                                    L.circle(pos, {
+                                        radius: Math.max(1, item.radiusMeters || 30),
+                                        color: color,
+                                        weight: isSelected ? 3 : 2,
+                                        fillColor: color,
+                                        fillOpacity: isSelected ? 0.22 : 0.12
+                                    }).addTo(this.layerGroup);
+
+                                    var marker = L.circleMarker(pos, {
+                                        radius: isSelected ? 9 : 7,
+                                        color: '#1c1a16',
+                                        weight: 2,
+                                        fillColor: color,
+                                        fillOpacity: 1
+                                    }).addTo(this.layerGroup);
+
+                                    marker.bindTooltip(item.name + ' (' + Math.round(item.radiusMeters || 0) + ' m)', {
+                                        direction: 'top',
+                                        offset: [0, -8]
+                                    });
+
+                                    marker.on('click', function () {
+                                        if (dotNetRef) {
+                                            dotNetRef.invokeMethodAsync('SelectPoiFromMap', item.id);
+                                        }
+                                    });
+                                }, this);
+
+                                var fitKey = items.map(function (i) { return i.id; }).join(',');
+                                var shouldFit = (fitBounds || this.lastFitKey !== fitKey) && bounds.length > 0;
+                                if (shouldFit) {
+                                    this.lastFitKey = fitKey;
+                                }
+
+                                // Cập nhật kích thước trước rồi mới fit/pan, tránh fit trên khung 0px khi layout chưa xong.
+                                var map = this.map;
+                                var applyView = function () {
+                                    if (window.fgPoiMap.map !== map) return;
+                                    map.invalidateSize();
+                                    if (shouldFit) {
+                                        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
+                                    } else if (panToSelected && selectedLatLng) {
+                                        map.panTo(selectedLatLng, { animate: true });
+                                    }
+                                };
+                                applyView();
+                                setTimeout(applyView, 60);
+                            }
+                        };
+                    }");
+                mapScriptInitialized = true;
+            }
+
+            var payload = FilteredPois.Select(p => new
+            {
+                id = p.Id,
+                name = p.Name,
+                latitude = p.Latitude,
+                longitude = p.Longitude,
+                radiusMeters = p.RadiusMeters
+            }).ToList();
+
+            await JS.InvokeVoidAsync("fgPoiMap.render", "poi-leaflet-map", payload, selectedPoiId, fitBounds, panToSelected, dotNetRef);
+        }
+        catch (JSDisconnectedException)
+        {
+            // Bỏ qua khi circuit Blazor đã ngắt kết nối.
+        }
+        catch (JSException)
+        {
+            // Giữ trang hoạt động bình thường nếu trình duyệt chưa tải được Leaflet.
         }
     }
 
@@ -286,6 +603,7 @@
             ImageUrl = poi.ImageUrl
         };
         editingId = poi.Id;
+        selectedPoiId = poi.Id;
         showForm = true;
         ClearMessage();
     }
@@ -307,6 +625,12 @@
             return;
         }
 
+        if (form.Latitude is < -90 or > 90 || form.Longitude is < -180 or > 180)
+        {
+            SetMessage("Vĩ độ phải từ -90 đến 90, kinh độ từ -180 đến 180.", true);
+            return;
+        }
+
         if (form.RadiusMeters <= 0)
         {
             SetMessage("Bán kính kích hoạt phải lớn hơn 0.", true);
@@ -317,7 +641,7 @@
 
         try
         {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var isCreate = editingId == 0;
             var response = editingId == 0
                 ? await http.PostAsJsonAsync("/api/Poi", form)
@@ -349,7 +673,7 @@
     {
         try
         {
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var response = await http.DeleteAsync($"/api/Poi/{id}");
 
             if (response.IsSuccessStatusCode)
@@ -368,7 +692,7 @@
         }
     }
 
-    // Công dụng: tải ảnh POI lên API và cập nhật lại ảnh hiển thị trong bảng.
+    // Công dụng: tải ảnh POI lên API và cập nhật lại ảnh hiển thị trong thẻ.
     private async Task UploadImage(InputFileChangeEventArgs e, int poiId)
     {
         try
@@ -379,7 +703,7 @@
             fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(file.ContentType);
             content.Add(fileContent, "file", file.Name);
 
-            var http = HttpFactory.CreateClient("WebAPI");
+            var http = Api.Client;
             var response = await http.PostAsync($"/api/Poi/{poiId}/upload-image", content);
 
             if (response.IsSuccessStatusCode)
@@ -413,6 +737,13 @@
     {
         message = "";
         isError = false;
+    }
+
+    // Công dụng: giải phóng tham chiếu JS interop khi rời trang.
+    public ValueTask DisposeAsync()
+    {
+        dotNetRef?.Dispose();
+        return ValueTask.CompletedTask;
     }
 
     public class PoiDto

@@ -1,0 +1,5 @@
+- Đã đổi: `WebAdmin/Components/Pages/Pois.razor`, `WebAdmin/Components/Pages/Pois.razor.css` (mới), `WebAdmin/Components/Pages/Translations.razor`, `WebAdmin/Components/Pages/AudioManagement.razor`.
+- `/pois`: bố cục bản đồ Leaflet làm vùng chính + danh sách thẻ POI bên cạnh (laptop) / bottom sheet (phone), thẻ có ảnh, bán kính, tọa độ `.fg-mono`, tem `.fg-stamp`, form thêm/sửa theo `.fg-card`/`.fg-btn`, đủ skeleton/empty/error.
+- `/translations` và `/audio`: áp dụng `.fg-card`, `.fg-btn`, `.fg-btn-primary`, `.fg-stamp`, `.fg-mono`, đủ trạng thái skeleton/empty/error ("Thử lại"), responsive 375px và 1280px.
+- Chưa làm: chưa chạy `dotnet build WebAdmin` và chưa kiểm thử trình duyệt thực tế (tuân thủ yêu cầu không chạy lệnh shell).
+- Lưu ý: giữ nguyên route, API endpoint, và toàn bộ chữ giao diện tiếng Việt.

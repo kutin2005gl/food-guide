@@ -1,4 +1,7 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAPI.Authentication;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Data;
 using WebAPI.Models.Entities;
@@ -6,6 +9,7 @@ using WebAPI.Models.Entities;
 namespace WebAPI.Controllers;
 
 [ApiController]
+[Authorize(Roles = DashboardAuthentication.Admin)]
 [Route("api/[controller]")]
 public class UsageController : ControllerBase
 {
@@ -17,6 +21,9 @@ public class UsageController : ControllerBase
     }
 
     [HttpPost("events")]
+    [AllowAnonymous]
+    [RequestLimits.Policy(RequestLimits.Usage)]
+    [RequestSizeLimit(4 * 1024)]
     public async Task<IActionResult> TrackEvent([FromBody] TrackEventRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.EventType))
@@ -89,7 +96,7 @@ public class UsageController : ControllerBase
         if (Request.Headers.TryGetValue(headerName, out var headerValues))
         {
             var headerSessionId = headerValues.FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(headerSessionId))
+            if (!string.IsNullOrWhiteSpace(headerSessionId) && headerSessionId.Trim().Length <= 128)
             {
                 return headerSessionId.Trim();
             }
@@ -98,5 +105,7 @@ public class UsageController : ControllerBase
         return Guid.NewGuid().ToString("N");
     }
 
-    public record TrackEventRequest(string EventType, string? EventValue);
+    public record TrackEventRequest(
+        [StringLength(64)] string EventType,
+        [StringLength(256)] string? EventValue);
 }

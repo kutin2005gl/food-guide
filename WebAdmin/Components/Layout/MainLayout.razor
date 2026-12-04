@@ -1,24 +1,64 @@
 ﻿@inherits LayoutComponentBase
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
+@implements IDisposable
+@inject DashboardApiClient Api
+@inject NavigationManager Nav
+@inject WebAdmin.Services.UserSession Session
+
+<div class="page@(Session.IsLoggedIn ? "" : " page--guest")">
+    @* Chưa đăng nhập: không hiện menu, trang đăng nhập chiếm toàn màn hình *@
+    @if (Session.IsLoggedIn)
+    {
+        <div class="sidebar">
+            <NavMenu />
+        </div>
+    }
 
     <main>
-        <div class="top-row px-4">
-            <span class="top-row-title">Bảng điều khiển FoodGuide</span>
-            <span class="top-row-status">WebAdmin</span>
-        </div>
-
-        <article class="content px-4">
+        <article class="content">
+            @if (accessDenied)
+            {
+                <div class="alert alert-warning" role="alert">Bạn không có quyền thực hiện thao tác này.</div>
+            }
             @Body
         </article>
     </main>
 </div>
 
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+<div id="blazor-error-ui" data-nosnippet role="alert">
+    Đã xảy ra lỗi không mong muốn.
+    <a href="." class="reload">Tải lại trang</a>
+    <button type="button" class="dismiss" aria-label="Đóng thông báo">✕</button>
 </div>
+
+@code {
+    private bool accessDenied;
+
+    protected override void OnInitialized()
+    {
+        Api.AccessDenied += ShowAccessDenied;
+        Session.OnChange += RefreshLayout;
+        Nav.LocationChanged += ClearAccessDenied;
+    }
+
+    private void ShowAccessDenied() => _ = InvokeAsync(() =>
+    {
+        accessDenied = true;
+        StateHasChanged();
+    });
+
+    private void ClearAccessDenied(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(() =>
+    {
+        accessDenied = false;
+        StateHasChanged();
+    });
+
+    private void RefreshLayout() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Api.AccessDenied -= ShowAccessDenied;
+        Session.OnChange -= RefreshLayout;
+        Nav.LocationChanged -= ClearAccessDenied;
+    }
+}
