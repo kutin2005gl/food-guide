@@ -45,18 +45,18 @@ Cập nhật: 2026-12-01
 - `main` = commit import `07961d6` (không có DB, `ngrok.exe`). Local chỉ có `main`, `develop` và nhánh task đang làm; remote duy nhất là `foodguide`.
 - Dọn folder 2026-11-30: đã xoá các bản copy cũ và nhánh cũ; bản lưu ở `D:\DoAnTMAT\tham-khao` (xem `DOC-TRUOC.md`).
 
-## Đang làm / bước tiếp theo (cập nhật 2026-12-04 05:30)
+## Đang làm / bước tiếp theo (cập nhật 2026-12-04 07:15)
 
 ### Đêm 04/12 đã xong
-- PR #51 (công tắc GPS), #52 (task 39: không đè bản gốc khi dịch / đồng bộ TTS), #53 (task 40: PRD + độ dài tour 740 m), #54 (task 41: cache Tour offline, danh sách quán hiện cache ngay, bản đồ tour hết kẹt khi mất mạng): ĐÃ MERGE.
-- IPA mới nhất: `D:/DoAnTMAT/ios-ipa/new/develop-20261204b/FoodGuideApp-unsigned-ipa/FoodGuideApp-unsigned.ipa` (develop 253fc20, URL ngrok, đã kiểm có URL trong dll; CHƯA cài thử iPhone). Evidence task 41: `D:/DoAnTMAT/evidence/41/`.
+- PR #51 (công tắc GPS), #52 (task 39: không đè bản gốc khi dịch / đồng bộ TTS), #53 (task 40: PRD + độ dài tour 740 m), #54 (task 41: cache Tour offline), #56 (task 42: Playwright timeout/retry), #57 (task 43: tile tour vẽ lại khi "Thử lại", tab Bản đồ báo lỗi + thử lại, hàng đợi analytics, bỏ ghi OSRM khi lộ trình ước lượng): ĐÃ MERGE.
+- Task 43: Codex gpt-6.2-sol viết; Claude Sonnet 5.5 kiểm emulator (report 43c-43e, evidence `D:/DoAnTMAT/evidence/43/`). Lưu ý Leaflet 1.9.4: `redraw()` xin tile ở zoom lẻ khi `zoomSnap` < 1.
+- IPA mới nhất: `D:/DoAnTMAT/ios-ipa/new/develop-20261204c/FoodGuideApp-unsigned-ipa/FoodGuideApp-unsigned.ipa` (develop a79ea00, URL ngrok; CHƯA cài thử iPhone).
 - API 5200 vẫn chạy code cũ: bản sửa dịch (#52) chỉ có hiệu lực sau khi khởi động lại API.
 
 ### Backlog
-- Bản đồ tour: nếu khởi tạo lúc offline thì nền trắng sau "Thử lại", vào lại trang mới hiện (redraw tile layer).
-- Lộ trình ước lượng vẫn ghi nguồn "OSRM"; tab Bản đồ offline không cache Leaflet thì trống, không báo lỗi.
 - ANR khi mở nguội và thời gian mở tab Quán ăn ~11 s trên emulator Debug: chưa kết luận, đo trên máy thật/Release.
-- Playwright retries/timeout; analytics không retry.
+- Gửi lại analytics có thể trùng nếu mất response (API chưa có idempotency key).
+- Hàng đợi analytics chỉ gửi bù khi có sự kiện mới hoặc mở lại app.
 
 ### Ghi chú cũ (2026-12-03/04)
 - FIGMA (2026-12-04): owner đã thiết kế lại UI app và ưng: https://www.figma.com/design/JsA3jgLipYfWua1EGPqP9J/ (trang `Food Guide – Redesign`: component sheet, S1–S10 + S5b, S8b; trang `V2 Review` chưa xem được). Mở bằng Chrome được. Chờ owner chốt giao dựng XAML.
@@ -145,11 +145,11 @@ undmin`). Không tự tắt khi owner đang xem.
 1. Chạy nền iOS: CÓ. 2. Popup QR Mạnh/Yếu: lead quyết → BỎ. 3. Bán kính Cài đặt: SỬA. 4. MP3 server (Azure): owner ĐỒNG Ý, kèm fallback giọng điện thoại (task 35 server; phần app phát MP3 làm SAU task 34). Owner yêu cầu sửa luôn các lỗi agent tìm thấy (task 37 + backlog: tâm bản đồ mặc định Đà Nẵng, PoiDetailPage không có đường vào → làm sau 34 vì đụng app). 5. Lộ trình Tour: CÓ, lộ trình rõ.
 
 ## Questions for owner
-- [04/12] Test trên iPhone (IPA develop-20261204b): chạy nền/khoá màn hình, nghe MP3, QR camera, lộ trình tour, tắt mạng.
+- [04/12] Test trên iPhone (IPA develop-20261204c): chạy nền/khoá màn hình, nghe MP3, QR camera, lộ trình tour, tắt mạng.
 - [04/12] Cho khởi động lại API 5200 (DB thật) để nhận bản sửa dịch #52? Không đổi schema.
 - [04/12] DB thật còn mô tả tour "1,5 km" và bán kính cũ: cập nhật bằng `tools/update-real-db` (dry-run trước) sau khi test iPhone.
 - [04/12] 4 file ảnh bị xoá chưa commit ở thư mục chính `WebAPI/wwwroot/images/pois/poi_{1,2,3,6}`: không rõ nguồn gốc, giữ xoá hay khôi phục?
-- [04/12] Xoá được không: worktree `wt-codex-a2-emulator` (có evidence A2 chưa commit), nhánh remote `lead/wave2`, các thư mục thừa `wt-agy-readme`, `wt-codex-{app-behavior,app-crash,app-screens,figma,server-audio}`.
+- [04/12] Xoá được không: worktree `wt-codex-a2-emulator` (có evidence A2 chưa commit), nhánh remote `lead/wave2`, các thư mục thừa `wt-agy-readme`, `wt-codex-{app-behavior,app-crash,app-screens,figma,server-audio,e2e,applast}`, `wt-lead-status`.
 - [04/12] Lưu ý: một worker đã gọi Azure Speech thật 1 lần (đọc key từ user-secrets); sau đó các brief dùng key giả.
 - [Chờ duyệt 2026-12-03] Máy lead build Android lỗi `NETSDK1147: wasm-tools-net9` (cả trên develop, SDK 10.0.404; build A2 trước đó vẫn OK). Đề xuất chạy `dotnet workload restore` / `dotnet workload install wasm-tools-net9` (cài workload hệ thống, cần owner đồng ý).
 - [Chờ duyệt] Xoá `D:\DoAnTMAT\run\` (bản build web cũ 5200/5210, đang tắt)?
