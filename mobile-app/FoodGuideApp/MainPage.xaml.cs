@@ -42,6 +42,7 @@ namespace FoodGuideApp
         private readonly TimeSpan nearPoiAlertCooldown = TimeSpan.FromSeconds(20);
         private readonly TimeSpan trackingInterval = TimeSpan.FromSeconds(4);
         private readonly TimeSpan trackingRetryInterval = TimeSpan.FromSeconds(8);
+        private readonly TimeSpan firstLocationPollInterval = TimeSpan.FromSeconds(1);
         private readonly TimeSpan locationTimeout = TimeSpan.FromSeconds(6);
         private readonly TimeSpan locationRetryDelay = TimeSpan.FromMilliseconds(700);
         private readonly TimeSpan analyticsLocationInterval = TimeSpan.FromSeconds(15);
@@ -422,6 +423,8 @@ namespace FoodGuideApp
         private async Task StartTracking(CancellationToken cancellationToken)
         {
             int nullLocationCount = 0;
+            bool waitingForFirstLocation = true;
+            Stopwatch? missingLocationTimer = null;
 
             while (!cancellationToken.IsCancellationRequested)
             {
@@ -429,7 +432,8 @@ namespace FoodGuideApp
 
                 try
                 {
-                    var location = foregroundTrackingService.IsRunning
+                    var isForegroundServiceRunning = foregroundTrackingService.IsRunning;
+                    var location = isForegroundServiceRunning
                         ? foregroundTrackingService.LatestLocation
                         : await GetLocation(cancellationToken);
                     cancellationToken.ThrowIfCancellationRequested();
@@ -438,6 +442,8 @@ namespace FoodGuideApp
                     {
                         var geofenceSettings = GeofenceSettings.Load();
                         nullLocationCount = 0;
+                        waitingForFirstLocation = false;
+                        missingLocationTimer = null;
                         TrackLocationIfNeeded(location);
                         Debug.WriteLine($"[TRACKING] Current: {location.Latitude}, {location.Longitude}");
                         Debug.WriteLine($"[UI CHECK] Lat={location.Latitude:F6}, Lng={location.Longitude:F6}");
@@ -520,10 +526,18 @@ namespace FoodGuideApp
                     else
                     {
                         nullLocationCount++;
+                        missingLocationTimer ??= Stopwatch.StartNew();
+                        var missingLocationDuration = missingLocationTimer.Elapsed;
                         nextDelay = trackingRetryInterval;
+                        if (waitingForFirstLocation && isForegroundServiceRunning && missingLocationDuration < trackingRetryInterval)
+                        {
+                            var remainingPollTime = trackingRetryInterval - missingLocationDuration;
+                            nextDelay = remainingPollTime < firstLocationPollInterval ? remainingPollTime : firstLocationPollInterval;
+                        }
                         Debug.WriteLine($"[TRACKING] location null lần {nullLocationCount}");
 
-                        if (nullLocationCount >= 3)
+                        // Keep the warning at the original two full retry intervals.
+                        if (nullLocationCount >= 3 && missingLocationDuration >= 2 * trackingRetryInterval)
                         {
                             MainThread.BeginInvokeOnMainThread(() =>
                             {

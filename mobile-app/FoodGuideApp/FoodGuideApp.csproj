@@ -39,6 +39,7 @@
 		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#FAF6EE" BaseSize="128,128" />
 		<MauiImage Include="Resources\Splash\splash.svg" BaseSize="225,225" />
 		<MauiImage Include="Resources\Images\*" Exclude="Resources\Images\dotnet_bot.png" />
+		<MauiImage Update="Resources\Images\*_tab.svg" BaseSize="24,24" Condition="'$(TargetFramework)' == 'net9.0-ios'" />
 		<MauiFont Include="Resources\Fonts\OpenSans-Regular.ttf" />
 		<MauiAsset Include="Resources\Raw\**" Exclude="Resources\Raw\AboutAssets.txt" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
