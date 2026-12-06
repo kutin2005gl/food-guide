@@ -15,7 +15,7 @@ else if (Session.IsLoggedIn || RouteData.PageType == typeof(Login))
 
 @code {
     private static readonly HashSet<Type> AdminPages =
-        [typeof(LanguageSettings), typeof(Users), typeof(Analytics), typeof(Monitoring)];
+        [typeof(LanguageSettings), typeof(Users), typeof(Analytics), typeof(Monitoring), typeof(DataReview)];
 
     [Parameter] public RouteData RouteData { get; set; } = default!;
 

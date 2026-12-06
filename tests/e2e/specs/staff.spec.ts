@@ -36,7 +36,7 @@ test('Staff chỉ thấy chức năng được cấp quyền và sửa POI phụ
   await nav.getByRole('link', { name: 'Tổng quan', exact: true }).click();
   await expect(page.getByRole('heading', { name: homeHeading })).toBeVisible();
   await expect(page.locator('main a')).toHaveCount(5);
-  const blockedRoutes = ['languagesetting', 'users', 'analytics', 'monitoring'];
+  const blockedRoutes = ['languagesetting', 'users', 'analytics', 'monitoring', 'duyet-du-lieu'];
   for (const route of blockedRoutes) {
     await expect(page.locator(`a[href="${route}"]`)).toHaveCount(0);
   }

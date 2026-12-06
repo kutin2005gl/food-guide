@@ -1,6 +1,6 @@
 # Playwright cho WebAdmin
 
-Dùng .NET SDK 10 và Node.js 20.3 trở lên. Chạy các lệnh sau từ thư mục gốc của worktree.
+Dùng .NET SDK 10 và Node.js 22.13 trở lên (bài `review.spec.ts` dùng `node:sqlite` để thêm địa điểm chờ duyệt vào SQLite tạm của runner; runner truyền đường dẫn qua `E2E_DB`). Chạy các lệnh sau từ thư mục gốc của worktree.
 
 ```sh
 cd tests/e2e

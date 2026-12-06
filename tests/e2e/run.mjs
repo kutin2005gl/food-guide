@@ -140,6 +140,8 @@ async function run() {
       ...process.env,
       E2E_ADMIN_URL: adminUrl,
       E2E_PROXY_URL: proxyUrl,
+      // Specs that need rows the API cannot create (POIs waiting for review) insert them here.
+      E2E_DB: join(temp, 'FoodGuide.db'),
       E2E_USERNAME: username,
       E2E_PASSWORD: password,
     });
