@@ -63,7 +63,10 @@ test('Staff chỉ thấy chức năng được cấp quyền và sửa POI phụ
   await expect(page.locator('.cb-row-name')).toHaveText([name]);
   await expect(page.locator('#audio-detail-title')).toHaveText(name);
   await navigate(page, 'Mã QR', '/qr');
-  await expect(page.locator('.qr-card h2')).toHaveText([name]);
+  await expect(page.locator('.qr-card h3')).toHaveText([name]);
+  // Staff see only what API gives them: no region bar or nationwide search.
+  await expect(page.getByRole('tablist', { name: 'Miền' })).toHaveCount(0);
+  await expect(page.getByLabel('Tìm khắp cả nước')).toHaveCount(0);
 
   await navigate(page, 'Điểm đến', '/pois');
   await expect(page.locator('.poi-row-name')).toHaveText([name]);

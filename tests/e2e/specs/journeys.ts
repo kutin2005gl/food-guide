@@ -1,5 +1,6 @@
-import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
-import { capture, expect, seededPoi, seededTour } from './fixtures';
+import type { APIRequestContext, Locator, Page, TestInfo } from '@playwright/test';
+import { capture, expect, seededPoi } from './fixtures';
+import { seedPois } from './review-seed';
 
 export async function createAndEditPoi(
   page: Page,
@@ -59,29 +60,54 @@ export async function createAndReorderTour(
     return response.json();
   };
 
-  const form = page.locator('.form-panel');
+  const seed = tourSeed(name);
+  const editor = page.getByRole('region', { name });
+  const newEditor = page.getByRole('region', { name: 'Tạo tour mới' });
   const card = page.locator('.tour-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
-  const order = form.locator('.route-row strong');
-  const description = 'Hai điểm kiểm thử';
+  const description = 'Ba điểm kiểm thử';
+  await expect(page.getByRole('heading', { name: 'Tour', exact: true, level: 1 })).toBeVisible();
+
+  // A tour belongs to one province: pick it first, then create.
+  const tabs = page.getByRole('tablist', { name: 'Miền' });
+  await tabs.getByRole('tab', { name: /^Miền Bắc/ }).click();
+  await page.getByRole('tabpanel').getByRole('button', { name: /^Lạng Sơn/ }).click();
+  await page.getByRole('button', { name: 'Tạo tour', exact: true }).click();
+  await expect(newEditor).toBeVisible();
+  await expect(newEditor.getByText('Miền Bắc › Lạng Sơn')).toBeVisible();
+  await newEditor.getByLabel('Tên tour').fill(name);
+  await newEditor.getByLabel('Mô tả', { exact: true }).fill(description);
+
+  // The picker only offers stops of that province.
+  await expect(newEditor.getByRole('group', { name: 'Chọn điểm để thêm vào tour' })).toContainText('Chỉ hiện điểm ở Lạng Sơn');
+  await expect(newEditor.getByRole('checkbox', { name: seed.otherProvince, exact: true })).toHaveCount(0);
   const stops: { name: string; poiId: number }[] = [];
-  await expect(page.getByRole('heading', { name: seededTour })).toBeVisible();
-  await form.getByLabel('Tên tour').fill(name);
-  await form.getByLabel('Mô tả', { exact: true }).fill(description);
-  for (const stopName of [seededPoi, 'Ốc Đào II']) {
-    const checkbox = form.getByRole('checkbox', { name: stopName, exact: true });
+  for (const stopName of seed.shops) {
+    const checkbox = newEditor.getByRole('checkbox', { name: stopName, exact: true });
     await checkbox.check();
     const id = await checkbox.getAttribute('id');
     expect(id).toMatch(/^tour-poi-[1-9]\d*$/);
     stops.push({ name: stopName, poiId: Number(id!.slice('tour-poi-'.length)) });
   }
 
-  const save = async (method: 'POST' | 'PUT', button: string, confirmation: string, expected: typeof stops) => {
+  const order = (scope: Locator) => scope.locator('.tour-stop-name');
+  await expect(order(newEditor)).toHaveText(seed.shops);
+  // The walking estimate follows the order of the stops (haversine between consecutive stops).
+  await expect(page.getByRole('region', { name: 'Lộ trình trên bản đồ' })).toContainText(/Lạng Sơn · khoảng \d+(,\d)? (m|km) đi bộ/);
+
+  // Keyboard: focus the "up" button of the last stop and press Enter; focus must stay on that stop's controls.
+  const lastUp = newEditor.getByRole('button', { name: `Đưa ${stops[2].name} lên`, exact: true });
+  await lastUp.focus();
+  await page.keyboard.press('Enter');
+  await expect(order(newEditor)).toHaveText([stops[0].name, stops[2].name, stops[1].name]);
+  await expect(lastUp).toBeFocused();
+
+  const save = async (scope: Locator, method: 'POST' | 'PUT', confirmation: string, expected: typeof stops) => {
     const names = expected.map(stop => stop.name);
-    await expect(order).toHaveText(names);
+    await expect(order(scope)).toHaveText(names);
     await show?.();
 
     const before = (await writes()).length;
-    await form.getByRole('button', { name: button, exact: true }).click();
+    await scope.getByRole('button', { name: 'Lưu tour', exact: true }).click();
     await expect.poll(async () => (await writes()).length, { timeout: 30_000 }).toBe(before + 1);
     const write = (await writes())[before];
     expect(write.method).toBe(method);
@@ -91,16 +117,40 @@ export async function createAndReorderTour(
     expect(body.id).toBeGreaterThan(0);
     expect(body.pois).toEqual(expected.map((stop, index) => ({ ...stop, order: index + 1 })));
     await expect(page.getByRole('status').filter({ hasText: confirmation })).toBeVisible();
-    await expect(card.locator('.tour-stop-name')).toHaveText(names);
+    await expect(card.getByText('3 điểm dừng')).toBeVisible();
     return body.id;
   };
 
-  const createdId = await save('POST', 'Tạo tour', 'Đã tạo tour mới.', stops);
-  await card.getByRole('button', { name: 'Sửa', exact: true }).click();
-  await expect(form.getByRole('heading', { name: 'Sửa tour' })).toBeVisible();
-  await form.locator('.route-row').filter({ hasText: stops[1].name }).getByRole('button', { name: 'Đưa lên' }).click();
-  const updatedId = await save('PUT', 'Lưu tour', 'Đã cập nhật tour.', [stops[1], stops[0]]);
+  const createdId = await save(newEditor, 'POST', 'Đã tạo tour mới.', [stops[0], stops[2], stops[1]]);
+  // After saving, the editor stays open on the saved tour, which is now live in the app.
+  await expect(editor).toBeVisible();
+  await expect(editor.getByText('Đang hiện trên app')).toBeVisible();
+  await editor.getByRole('button', { name: `Đưa ${stops[1].name} lên`, exact: true }).click();
+  const updatedId = await save(editor, 'PUT', 'Đã cập nhật tour.', [stops[0], stops[1], stops[2]]);
   expect(updatedId).toBe(createdId);
+}
+
+// Seeds a province-local tour kit straight into the throwaway database: an area, three shops of it, and one
+// stop of another province that must never be offered. Names carry the tour name, so every attempt is unique.
+export function tourSeed(tourName: string) {
+  return {
+    area: `Khu ẩm thực ${tourName}`,
+    shops: ['Quán A', 'Quán B', 'Quán C'].map(shop => `${shop} · ${tourName}`),
+    otherProvince: `Điểm Sơn La · ${tourName}`,
+  };
+}
+
+export function seedTourPois(tourName: string) {
+  const seed = tourSeed(tourName);
+  seedPois([
+    { name: seed.area, province: 'Tỉnh Lạng Sơn', category: 'pho_am_thuc', latitude: 21.8537, longitude: 106.7615, verified: true },
+    ...seed.shops.map((shop, i) => ({
+      name: shop, province: 'Tỉnh Lạng Sơn', latitude: 21.8537 + i * 0.002, longitude: 106.7615 + i * 0.001,
+      verified: true, parent: seed.area,
+    })),
+    { name: seed.otherProvince, province: 'Tỉnh Sơn La', category: 'cho', latitude: 21.3256, longitude: 103.9188, verified: true },
+  ]);
+  return seed;
 }
 
 export async function checkRestoredPoiMap(page: Page, info: TestInfo, evidenceName: string) {

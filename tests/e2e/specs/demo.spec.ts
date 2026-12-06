@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { expect, homeHeading, login, navigate, openMainMenu, seededPoi, stubMapAssets, test } from './fixtures';
-import { checkRestoredPoiMap, createAndEditPoi, createAndReorderTour } from './journeys';
+import { checkRestoredPoiMap, createAndEditPoi, createAndReorderTour, seedTourPois } from './journeys';
 
 test('Video tổng hợp quản trị @demo', async ({ browser, baseURL, viewport, request }, info) => {
   test.setTimeout(120_000);
@@ -14,6 +14,7 @@ test('Video tổng hợp quản trị @demo', async ({ browser, baseURL, viewpor
   const page = await context.newPage();
   const video = page.video()!;
   const pause = () => delay(1000);
+  seedTourPois('Tour demo');
 
   try {
     await stubMapAssets(context);
@@ -28,11 +29,12 @@ test('Video tổng hợp quản trị @demo', async ({ browser, baseURL, viewpor
     await pause();
 
     await navigate(page, 'Tour', '/tours');
-    await expect(page.getByRole('heading', { name: 'Quản lý Tour' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tour', exact: true, level: 1 })).toBeVisible();
     await createAndReorderTour(page, request, 'Tour demo', pause);
     await pause();
 
     await navigate(page, 'Mã QR', '/qr');
+    await page.getByLabel('Tìm khắp cả nước').fill(seededPoi);
     const qr = page.getByRole('img', { name: `QR ${seededPoi}`, exact: true });
     await expect(qr).toBeVisible();
     await expect.poll(() => qr.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
