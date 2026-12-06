@@ -1,0 +1,6 @@
+## Report: 53-nearest-tours
+
+- **Summary** — The API ranks tours by distance to their nearest active stop with usable coordinates. The Tour tab uses one location lookup per load, shows distance groups and card distances in six languages, and keeps cached tours distance-free. Added API tests for ranking, grouping, validation, and backward compatibility.
+- **Files changed** — Tour API controller and response model, Tour tab and its app model and services, and `TourTests.cs`. Full details are in the [task report](D:/DoAnTMAT/feature_update/wt-codex-nearest-tours/.lead/reports/53-nearest-tours.md).
+- **Checks** — `git diff --check` and XAML XML parsing passed. The API and Android builds stopped before compilation, and zero tests ran. Changes are uncommitted.
+- **Cần hỗ trợ** — Sandbox access to the user-level NuGet configuration blocked restore. Build, test, and emulator verification remain pending. `PRODUCT.md` was absent, so the app changes follow `DESIGN.md` and existing MAUI styles. The API accepts `(0, 0)` as a search origin and treats it as unset on POIs, following the existing Tour detail convention.

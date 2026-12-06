@@ -28,6 +28,15 @@ public static class LocalizationHelper
     public static string EndTour => LanguageManager.Get(
         "Kết thúc tour", "End tour", "结束路线", "투어 종료", "ツアーを終了", "Terminer le circuit");
 
+    public static string NearTours => LanguageManager.Get(
+        "Gần bạn", "Near you", "你附近", "내 주변", "近くのツアー", "Près de vous");
+
+    public static string RegionalTours => LanguageManager.Get(
+        "Tỉnh lân cận", "Nearby provinces", "邻近省份", "인근 지역", "近隣の地域", "Provinces voisines");
+
+    public static string OtherTours => LanguageManager.Get(
+        "Nơi khác", "Elsewhere", "其他地区", "기타 지역", "その他の地域", "Ailleurs");
+
     public static string GetCurrentLanguage()
     {
         return Preferences.Get("language", "vi").Trim().ToLower();
