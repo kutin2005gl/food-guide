@@ -1,42 +1,40 @@
 @page "/audio"
 @rendermode InteractiveServer
+@using WebAdmin.Components.Shared
+@using WebAdmin.Services
 @inject DashboardApiClient Api
 @inject UserSession Session
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<PageTitle>Quản lý thuyết minh</PageTitle>
+<PageTitle>Audio thuyết minh</PageTitle>
 
 <div class="cms-page">
-    <header class="page-header">
+    <header class="page-header audio-header">
         <div>
-            <h1>Quản lý nội dung thuyết minh</h1>
-            <p>Nghe thử bản dịch và đồng bộ để ứng dụng di động sử dụng Text-to-Speech.</p>
+            <p class="audio-eyebrow">Quản lý nội dung</p>
+            <h1>Audio thuyết minh</h1>
+            @if (pois != null && pois.Count > 0)
+            {
+                <p class="audio-lede">
+                    Audio được đọc từ bài thuyết minh của từng ngôn ngữ · <span class="fg-mono">@FullCount</span> / <span class="fg-mono">@pois.Count</span> điểm nghe được đủ <span class="fg-mono">@LanguageCodes.Count</span> thứ tiếng
+                </p>
+            }
+            else
+            {
+                <p class="audio-lede">Nghe thử và tạo lại audio từ bài thuyết minh của từng khu và quán.</p>
+            }
         </div>
-        @if (selectedPoiId > 0 && translations != null)
-        {
-            <span class="fg-stamp fg-stamp-ok">
-                <span class="fg-mono">@updatedLanguages.Count / @translations.Count</span> ĐÃ ĐỒNG BỘ
-            </span>
-        }
     </header>
 
-    @if (!string.IsNullOrEmpty(message) && !poisLoadError)
-    {
-        <div class="alert @(isError ? "alert-danger" : "alert-success") d-flex align-items-center justify-content-between gap-3" role="@(isError ? "alert" : "status")">
-            <span><i class="bi @(isError ? "bi-exclamation-triangle" : "bi-check-circle")" aria-hidden="true"></i>@message</span>
-            <button type="button" class="btn-close" aria-label="Đóng thông báo" @onclick="ClearMessage"></button>
-        </div>
-    }
-
-    @if (poisLoadError && pois == null)
+    @if (loadError && pois == null)
     {
         <section class="fg-error" role="alert">
             <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-            <h2>Không tải được danh sách POI</h2>
+            <h2>Không tải được danh sách điểm</h2>
             <p>Kiểm tra WebAPI đang chạy rồi thử lại.</p>
-            <p class="small fg-mono">@message</p>
-            <button type="button" class="fg-btn fg-btn-primary" @onclick="RetryLoadPois">
+            <p class="small fg-mono">@loadMessage</p>
+            <button type="button" class="fg-btn fg-btn-primary" @onclick="RetryLoad">
                 <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
                 Thử lại
             </button>
@@ -44,232 +42,305 @@
     }
     else if (pois == null)
     {
-        <section class="fg-card d-grid gap-3" aria-label="Đang tải danh sách POI">
-            <span class="fg-skeleton fg-skeleton-line" aria-hidden="true"></span>
-            <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
-        </section>
+        <div class="audio-loading" role="status" aria-label="Đang tải danh sách điểm">
+            <section class="fg-card d-grid gap-3">
+                <span class="fg-skeleton fg-skeleton-line" aria-hidden="true"></span>
+                <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
+                <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
+            </section>
+            <section class="fg-card d-grid gap-3">
+                <span class="fg-skeleton fg-skeleton-line" aria-hidden="true"></span>
+                <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
+            </section>
+        </div>
     }
-    else if (!pois.Any())
+    else if (pois.Count == 0)
     {
         <section class="fg-empty">
             <i class="bi bi-mic" aria-hidden="true"></i>
             <h2>Chưa có điểm tham quan</h2>
-            <p>Cần có ít nhất một POI trước khi quản lý thuyết minh.</p>
+            <p>@(Session.IsAdmin ? "Cần có ít nhất một khu hoặc quán trước khi quản lý audio." : "Chưa có POI nào được gán cho tài khoản của bạn. Hãy liên hệ quản trị viên.")</p>
             @if (Session.IsAdmin)
             {
                 <a href="/pois" class="fg-btn fg-btn-primary">
                     <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                    Đi tới Điểm tham quan
+                    Đi tới Điểm đến
                 </a>
             }
         </section>
     }
     else
     {
-        <section class="fg-card" aria-labelledby="audio-poi-label">
-            <div class="row g-3 align-items-end">
-                <div class="col-12 col-md-7 col-lg-6">
-                    <label id="audio-poi-label" class="form-label" for="audio-poi-select">Chọn điểm tham quan</label>
-                    <select id="audio-poi-select" class="form-select form-select-lg" value="@selectedPoiId" @onchange="OnPoiChanged">
-                        <option value="0">-- Chọn địa điểm để quản lý --</option>
-                        @foreach (var poi in pois)
-                        {
-                            <option value="@poi.Id">@poi.Name</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-12 col-md-5 col-lg-6 d-flex flex-wrap gap-2 justify-content-md-end">
-                    @if (selectedPoiId > 0)
-                    {
-                        <span class="fg-stamp">POI <span class="fg-mono">#@selectedPoiId</span></span>
-                        <span class="fg-stamp fg-stamp-ok"><span class="fg-mono">@(translations?.Count ?? 0)</span> BẢN DỊCH</span>
-                    }
-                </div>
-            </div>
-        </section>
-
-        @if (selectedPoiId == 0)
-        {
-            <section class="fg-empty">
-                <i class="bi bi-volume-up" aria-hidden="true"></i>
-                <h2>Chưa chọn địa điểm</h2>
-                <p>Chọn một POI ở trên để nghe thử giọng đọc trình duyệt và đồng bộ TTS lên ứng dụng.</p>
-            </section>
-        }
-        else if (translationsLoadError)
-        {
-            <section class="fg-error" role="alert">
-                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-                <h2>Không tải được bản dịch thuyết minh</h2>
-                <p>Vui lòng kiểm tra kết nối WebAPI rồi thử lại.</p>
-                <button type="button" class="fg-btn fg-btn-primary" @onclick="LoadTranslations">
-                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
-                    Thử lại
-                </button>
-            </section>
-        }
-        else if (translations == null)
-        {
-            <section class="translation-list" aria-label="Đang tải nội dung thuyết minh">
-                @for (var i = 0; i < 3; i++)
+        <ContentBrowser Id="audio"
+                        Pois="pois"
+                        ShowRegions="Session.IsAdmin"
+                        Mien="Mien"
+                        Tinh="Tinh"
+                        Metric="p => ContentApi.MetricOf(p, LanguageCodes)"
+                        Summary="SummarizeProvince"
+                        Chips="Chips"
+                        MatchChip="MatchChip"
+                        SelectedId="selectedPoiId"
+                        SelectedIdChanged="OnSelected">
+            <RowBadge Context="poi">
+                @if (poi.HasVietnamese)
                 {
-                    <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
+                    <span class="cb-badge is-ok">@poi.LanguagesWithText(LanguageCodes) thứ tiếng</span>
                 }
-            </section>
-        }
-        else if (!translations.Any())
-        {
-            <section class="fg-empty">
-                <i class="bi bi-translate" aria-hidden="true"></i>
-                <h2>POI này chưa có bản dịch</h2>
-                <p>Hãy tạo nội dung thuyết minh ở trang Bản dịch trước khi đồng bộ TTS.</p>
-                <a href="/translations" class="fg-btn fg-btn-primary">
-                    <i class="bi bi-translate" aria-hidden="true"></i>
-                    Mở trang Bản dịch
-                </a>
-            </section>
-        }
-        else
-        {
-            <section class="translation-list" aria-label="Danh sách thuyết minh theo ngôn ngữ">
-                @foreach (var t in translations)
+                else
                 {
-                    var isUpdated = updatedLanguages.Contains(t.Language);
-                    var isCurrentGenerating = generatingLang == t.Language;
+                    <span class="cb-badge is-none">Chưa có bài</span>
+                }
+            </RowBadge>
+            <Detail>
+                @if (!string.IsNullOrWhiteSpace(message))
+                {
+                    <div class="alert @(isError ? "alert-danger" : "alert-success") d-flex align-items-center justify-content-between gap-3" role="@(isError ? "alert" : "status")">
+                        <span><i class="bi @(isError ? "bi-exclamation-triangle" : "bi-check-circle")" aria-hidden="true"></i> @message</span>
+                        <button type="button" class="btn-close" aria-label="Đóng thông báo" @onclick="ClearMessage"></button>
+                    </div>
+                }
 
-                    <article class="fg-card translation-card" @key="t.Id">
-                        <div class="translation-card-header">
-                            <div class="d-flex flex-wrap align-items-center gap-2">
-                                <span aria-hidden="true">@GetFlag(t.Language)</span>
-                                <span class="fg-stamp fg-stamp-ok">@t.Language.ToUpperInvariant()</span>
-                                <span class="fg-mono small text-body-secondary">#@t.Id</span>
-                                @if (isUpdated)
+                @{ var poi = SelectedPoi; }
+                @if (poi == null)
+                {
+                    <div class="audio-empty">
+                        <i class="bi bi-volume-up" aria-hidden="true"></i>
+                        <h2 id="audio-detail-title" tabindex="-1">Chọn một điểm để nghe audio</h2>
+                        <p>Chọn khu hoặc quán ở danh sách bên trái để nghe thử và tạo lại audio theo từng ngôn ngữ.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="audio-detail">
+                        <div class="audio-title">
+                            <p class="audio-crumb">@ContentApi.Breadcrumb(poi)</p>
+                            <h2 id="audio-detail-title" tabindex="-1">@poi.Name</h2>
+                        </div>
+
+                        <ul class="audio-tracks" aria-label="Audio theo ngôn ngữ">
+                            @foreach (var lang in Languages)
+                            {
+                                var text = poi.TextOf(lang.Code)?.Text;
+                                var state = StateOf(poi.Id, lang.Code, text);
+                                var confirming = confirmKey == Key(poi.Id, lang.Code);
+                                var working = busyKey == Key(poi.Id, lang.Code);
+                                <li class="audio-track" @key="lang.Code">
+                                    <div class="audio-track-row">
+                                        <button type="button" class="audio-play" disabled="@(text == null)"
+                                                aria-label="Nghe thử @lang.Name"
+                                                @onclick="() => Play(text!, lang.Code)">
+                                            <i class="bi bi-play-fill" aria-hidden="true"></i>
+                                        </button>
+                                        <span class="audio-track-name">
+                                            <strong>@lang.Name</strong>
+                                            <span>@(text == null ? "Chưa có bài thuyết minh" : $"{text.Length} ký tự")</span>
+                                        </span>
+                                        <span class="audio-state @StateClass(state)">
+                                            <i class="bi @StateIcon(state)" aria-hidden="true"></i>
+                                            @StateLabel(state)
+                                        </span>
+                                        @if (CanEdit)
+                                        {
+                                            <button type="button" class="fg-btn audio-regen" disabled="@(text == null || busyKey != null)"
+                                                    aria-label="Tạo lại audio @lang.Name"
+                                                    aria-expanded="@(confirming ? "true" : "false")"
+                                                    @onclick="() => AskRegenerate(poi.Id, lang.Code)">
+                                                @if (working)
+                                                {
+                                                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                                                    <span>Đang tạo…</span>
+                                                }
+                                                else
+                                                {
+                                                    <span>Tạo lại</span>
+                                                }
+                                            </button>
+                                        }
+                                    </div>
+                                    @if (confirming && text != null)
+                                    {
+                                        <div class="audio-confirm" role="group" aria-label="Xác nhận tạo lại audio @lang.Name">
+                                            <p>
+                                                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                                                Tạo lại audio @lang.Name sẽ gọi dịch vụ Azure Text-to-Speech và có thể tốn phí. Chỉ tạo lại khi bài thuyết minh đã đổi.
+                                            </p>
+                                            <div class="audio-confirm-actions">
+                                                <button type="button" class="fg-btn" @onclick="CancelRegenerate">Hủy</button>
+                                                <button type="button" class="fg-btn fg-btn-primary" @onclick="() => Regenerate(poi, lang.Code, text)">
+                                                    Xác nhận tạo lại
+                                                </button>
+                                            </div>
+                                        </div>
+                                    }
+                                </li>
+                            }
+                        </ul>
+
+                        <div class="audio-note">
+                            <i class="bi bi-info-circle" aria-hidden="true"></i>
+                            <p>
+                                Điểm chưa có bài thuyết minh sẽ không có audio.
+                                @if (poi.HasVietnamese)
                                 {
-                                    <span class="fg-stamp fg-stamp-ok">ĐÃ ĐỒNG BỘ</span>
+                                    <span>Cần sửa bài? Vào </span><a href="/translations">Nội dung thuyết minh</a><span>.</span>
                                 }
                                 else
                                 {
-                                    <span class="fg-stamp fg-stamp-warn">CHỜ ĐỒNG BỘ</span>
+                                    <span>Vào </span><a href="/translations">Nội dung thuyết minh</a><span> để soạn bài trước.</span>
                                 }
-                            </div>
-
-                            <div class="action-row">
-                                <button type="button"
-                                        class="fg-btn"
-                                        @onclick="() => PlayPreview(t.Text, t.Language)"
-                                        title="Nghe thử giọng máy trình duyệt">
-                                    <i class="bi bi-volume-up-fill" aria-hidden="true"></i>
-                                    Nghe thử
-                                </button>
-                                <button type="button"
-                                        class="fg-btn @(isUpdated ? "" : "fg-btn-primary")"
-                                        @onclick="() => UpdateDeviceTts(t)"
-                                        disabled="@isGenerating">
-                                    @if (isCurrentGenerating)
-                                    {
-                                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-                                        <span>Đang đồng bộ…</span>
-                                    }
-                                    else
-                                    {
-                                        <i class="bi @(isUpdated ? "bi-check-circle" : "bi-cloud-arrow-up-fill")" aria-hidden="true"></i>
-                                        <span>@(isUpdated ? "Đã cập nhật" : "Cập nhật App")</span>
-                                    }
-                                </button>
-                            </div>
+                            </p>
                         </div>
-
-                        <p>@t.Text</p>
-                    </article>
+                    </div>
                 }
-            </section>
-        }
+            </Detail>
+        </ContentBrowser>
     }
 </div>
 
 @code {
-    private List<PoiDto>? pois;
-    private List<TranslationDto>? translations;
-    private HashSet<string> updatedLanguages = new();
-    private int selectedPoiId = 0;
+    private enum AudioState { Ready, None, Error }
+
+    private List<ContentPoi>? pois;
+    private List<ContentLanguage> languages = [];
+    private int selectedPoiId;
     private string? message;
-    private bool isError = false;
-    private bool poisLoadError = false;
-    private bool translationsLoadError = false;
-    private bool isGenerating = false;
-    private string? generatingLang;
+    private bool isError;
+    private bool loadError;
+    private string? loadMessage;
+    private string? confirmKey;
+    private string? busyKey;
+    private readonly HashSet<string> failed = [];
+
+    [SupplyParameterFromQuery(Name = RegionSelection.RegionQuery)] public string? Mien { get; set; }
+    [SupplyParameterFromQuery(Name = RegionSelection.ProvinceQuery)] public string? Tinh { get; set; }
+
+    private IReadOnlyList<ContentLanguage> Languages => languages.Count > 0 ? languages : [new ContentLanguage { Code = "vi", Name = "Tiếng Việt" }];
+    private IReadOnlyList<string> LanguageCodes => Languages.Select(l => l.Code).ToList();
+    private ContentPoi? SelectedPoi => pois?.FirstOrDefault(p => p.Id == selectedPoiId);
+    private bool CanEdit => Session.IsAdmin || Session.PoiId != null;
+    private int FullCount => pois?.Count(p => p.StateOf(LanguageCodes) == ContentState.Full) ?? 0;
+
+    private IReadOnlyList<(string Value, string Label)> Chips =>
+    [
+        ("all", "Tất cả"),
+        ("ready", "Nghe được"),
+        ("none", "Chưa có bài"),
+    ];
+
+    private bool MatchChip(ContentPoi poi, string chip) => chip switch
+    {
+        "ready" => poi.HasVietnamese,
+        "none" => !poi.HasVietnamese,
+        _ => true
+    };
+
+    private string SummarizeProvince(RegionStats stats)
+    {
+        var parts = new List<string> { $"{stats.First} / {stats.Total} điểm nghe được đủ {LanguageCodes.Count} thứ tiếng" };
+        if (stats.Second > 0)
+        {
+            parts.Add($"{stats.Second} thiếu ngôn ngữ");
+        }
+
+        var none = stats.Total - stats.First - stats.Second;
+        if (none > 0)
+        {
+            parts.Add($"{none} chưa có bài nên chưa có audio");
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    private static string Key(int poiId, string language) => $"{poiId}:{language}";
+
+    // Nghe được = đã có bài thuyết minh ngôn ngữ đó (app tạo/lấy audio từ bài này); Lỗi = lần tạo lại gần nhất bị lỗi.
+    private AudioState StateOf(int poiId, string language, string? text)
+    {
+        if (text == null)
+        {
+            return AudioState.None;
+        }
+
+        return failed.Contains(Key(poiId, language)) ? AudioState.Error : AudioState.Ready;
+    }
+
+    private static string StateLabel(AudioState state) => state switch
+    {
+        AudioState.Ready => "Nghe được",
+        AudioState.Error => "Lỗi",
+        _ => "Chưa có"
+    };
+
+    private static string StateClass(AudioState state) => state switch
+    {
+        AudioState.Ready => "is-ok",
+        AudioState.Error => "is-error",
+        _ => "is-none"
+    };
+
+    private static string StateIcon(AudioState state) => state switch
+    {
+        AudioState.Ready => "bi-check-circle-fill",
+        AudioState.Error => "bi-x-octagon-fill",
+        _ => "bi-dash-circle"
+    };
 
     protected override async Task OnInitializedAsync()
     {
-        if (!Session.IsLoggedIn) { Nav.NavigateTo("/login"); return; }
-        await LoadPois();
+        if (!Session.IsLoggedIn)
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        await LoadAsync();
     }
 
-    private async Task LoadPois()
+    // Công dụng: tải POI (kèm bản dịch) và ngôn ngữ. API đã thu hẹp theo quyền nên không lọc lại theo Session.PoiId.
+    private async Task LoadAsync()
     {
-        poisLoadError = false;
+        loadError = false;
         try
         {
             var http = Api.Client;
-            var allPois = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi") ?? new();
-            pois = Session.IsAdmin ? allPois : allPois.Where(p => p.Id == Session.PoiId).ToList();
+            pois = await ContentApi.LoadPoisAsync(http);
+            languages = await ContentApi.LoadLanguagesAsync(http);
+            if (!pois.Any(p => p.Id == selectedPoiId))
+            {
+                selectedPoiId = 0;
+            }
+
+            if (selectedPoiId == 0 && !Session.IsAdmin && pois.Count > 0)
+            {
+                selectedPoiId = (pois.FirstOrDefault(p => p.Id == Session.PoiId) ?? pois[0]).Id;
+            }
         }
         catch (Exception ex)
         {
-            poisLoadError = true;
-            isError = true;
-            message = $"Không thể kết nối API: {ex.Message}";
+            loadError = true;
+            loadMessage = ex.Message;
+            pois = null;
         }
     }
 
-    private async Task RetryLoadPois()
+    private async Task RetryLoad()
     {
+        loadMessage = null;
+        await LoadAsync();
+    }
+
+    private void OnSelected(int id)
+    {
+        selectedPoiId = id;
+        confirmKey = null;
         ClearMessage();
-        pois = null;
-        await LoadPois();
     }
 
-    private async Task OnPoiChanged(ChangeEventArgs e)
+    // Công dụng: nghe thử bằng giọng máy của trình duyệt (miễn phí, không gọi Azure).
+    private async Task Play(string text, string language)
     {
-        selectedPoiId = int.TryParse(e.Value?.ToString(), out var id) ? id : 0;
-        updatedLanguages.Clear();
-        ClearMessage();
-        translationsLoadError = false;
-
-        if (selectedPoiId > 0)
-        {
-            translations = null;
-            await LoadTranslations();
-        }
-        else
-        {
-            translations = null;
-        }
-    }
-
-    private async Task LoadTranslations()
-    {
-        translationsLoadError = false;
-        translations = null;
-
-        try
-        {
-            var http = Api.Client;
-            translations = await http.GetFromJsonAsync<List<TranslationDto>>($"/api/Translation/{selectedPoiId}") ?? new();
-        }
-        catch (Exception ex)
-        {
-            translationsLoadError = true;
-            translations = new();
-            isError = true;
-            message = $"Lỗi tải bản dịch: {ex.Message}";
-        }
-    }
-
-    // --- HÀM NGHE THỬ ---
-    private async Task PlayPreview(string text, string lang)
-    {
-        string browserLang = lang.ToLower() switch
+        var browserLang = language.ToLowerInvariant() switch
         {
             "vi" => "vi-VN",
             "en" => "en-US",
@@ -277,42 +348,66 @@
             "ja" => "ja-JP",
             "ko" => "ko-KR",
             "zh" => "zh-CN",
-            _ => lang
+            var other => other
         };
-        await JS.InvokeVoidAsync("speakText", text, browserLang);
-    }
-
-    // --- HÀM CẬP NHẬT DATABASE ---
-    private async Task UpdateDeviceTts(TranslationDto t)
-    {
-        isGenerating = true;
-        generatingLang = t.Language;
         try
         {
-            var http = Api.Client;
-            var response = await http.PostAsJsonAsync("/api/Tts/generate", new { PoiId = selectedPoiId, Text = t.Text, Language = t.Language });
+            await JS.InvokeVoidAsync("speakText", text, browserLang);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            SetMessage("Trình duyệt này không hỗ trợ đọc thử bằng giọng máy.", true);
+        }
+    }
+
+    private void AskRegenerate(int poiId, string language)
+    {
+        var key = Key(poiId, language);
+        confirmKey = confirmKey == key ? null : key;
+    }
+
+    private void CancelRegenerate() => confirmKey = null;
+
+    // Công dụng: đưa bài vào hàng đợi tạo audio (Azure TTS, có phí). Chỉ chạy sau khi người dùng bấm xác nhận.
+    private async Task Regenerate(ContentPoi poi, string language, string text)
+    {
+        var key = Key(poi.Id, language);
+        confirmKey = null;
+        busyKey = key;
+        ClearMessage();
+        try
+        {
+            var response = await Api.Client.PostAsJsonAsync("/api/AudioQueue/enqueue",
+                new { PoiId = poi.Id, Text = text, Language = language });
             if (response.IsSuccessStatusCode)
             {
-                updatedLanguages.Add(t.Language);
-                message = "Đã đồng bộ nội dung. App Mobile sẽ đọc bản mới nhất!";
-                isError = false;
+                failed.Remove(key);
+                SetMessage($"Đã tạo lại audio {LanguageNameOf(language)} cho {poi.Name}.", false);
             }
             else
             {
-                isError = true;
-                message = $"Không thể đồng bộ nội dung: {await response.Content.ReadAsStringAsync()}";
+                failed.Add(key);
+                SetMessage($"Không tạo lại được audio {LanguageNameOf(language)}: {await response.Content.ReadAsStringAsync()}", true);
             }
         }
-        catch
+        catch (Exception ex)
         {
-            isError = true;
-            message = "Lỗi kết nối server.";
+            failed.Add(key);
+            SetMessage($"Không thể kết nối API: {ex.Message}", true);
         }
         finally
         {
-            isGenerating = false;
-            generatingLang = null;
+            busyKey = null;
         }
+    }
+
+    private string LanguageNameOf(string code) =>
+        Languages.FirstOrDefault(l => l.Code == code)?.Name ?? code.ToUpperInvariant();
+
+    private void SetMessage(string text, bool error)
+    {
+        message = text;
+        isError = error;
     }
 
     private void ClearMessage()
@@ -320,18 +415,4 @@
         message = null;
         isError = false;
     }
-
-    private string GetFlag(string code) => code.ToLower() switch
-    {
-        "vi" => "🇻🇳",
-        "en" => "🇺🇸",
-        "zh" => "🇨🇳",
-        "ja" => "🇯🇵",
-        "ko" => "🇰🇷",
-        "fr" => "🇫🇷",
-        _ => "🌐"
-    };
-
-    public class PoiDto { public int Id { get; set; } public string Name { get; set; } = ""; }
-    public class TranslationDto { public int Id { get; set; } public string Language { get; set; } = ""; public string Text { get; set; } = ""; }
 }
