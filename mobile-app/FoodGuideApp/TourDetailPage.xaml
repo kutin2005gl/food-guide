@@ -54,6 +54,9 @@
                                     HorizontalOptions="Start">
                                 <Label x:Name="stopCountLabel" Style="{StaticResource StampLabel}" TextColor="{StaticResource Primary}" />
                             </Border>
+                            <Button x:Name="tourSessionButton" Style="{StaticResource SecondaryButton}"
+                                    HorizontalOptions="Start" Clicked="OnTourSessionClicked" />
+                            <Label x:Name="tourSessionStatus" IsVisible="False" Style="{StaticResource SupportingText}" />
                         </VerticalStackLayout>
                     </Border>
                     <Border x:Name="routeErrorCard" IsVisible="False" Style="{StaticResource CardBorder}"

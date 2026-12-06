@@ -39,9 +39,10 @@ internal static class PlaceMap
                   showError();
                 } else {
                   const map = L.map('map', {zoomControl: false, scrollWheelZoom: false});
+                  map.attributionControl.setPrefix(false);
                   const locations = points.map(p => [p.Latitude, p.Longitude]);
                   const tiles = L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
-                    maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+                    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                   }).addTo(map);
                   tiles.once('tileerror', showError);
                   tiles.once('tileload', () => notice.hidden = true);

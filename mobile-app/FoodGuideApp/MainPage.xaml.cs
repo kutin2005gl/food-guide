@@ -13,6 +13,11 @@ namespace FoodGuideApp
         private volatile bool isTracking;
         private CancellationTokenSource? trackingCts;
         private Task? trackingTask;
+        private readonly SemaphoreSlim locationRefresh = new(1);
+        private ApproxLocation? approximateLocation;
+        private Window? locationWindow;
+        internal int? ActiveTourId { get; private set; }
+        internal bool IsTourTracking => isTracking;
 
         // Danh sách POI chính dùng cho marker + geofence + TTS
         private volatile List<Poi> geoPois = new();
@@ -76,7 +81,7 @@ namespace FoodGuideApp
   <style>
     html, body, #map { height: 100%; margin: 0; padding: 0; background: #eee5d0; }
     .leaflet-popup-content-wrapper { border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px #1c1a16; }
-    .leaflet-top.leaflet-right { top: 101px; right: 7px; }
+    .leaflet-top.leaflet-right { top: var(--map-controls-top, 101px); right: 7px; }
     .leaflet-bar { border: 2px solid #1c1a16 !important; border-radius: 6px !important; box-shadow: 3px 3px #1c1a16; }
     .leaflet-bar a { width: 44px !important; height: 44px !important; line-height: 44px !important; color: #1c1a16; }
     .food-marker { display: grid; place-items: center; background: #00704a; color: white; border: 2px solid #1c1a16; border-radius: 50%; box-shadow: 2px 2px #1c1a16; }
@@ -98,9 +103,10 @@ namespace FoodGuideApp
     function initMap() {
       if (map) return;
       map = L.map('map', { zoomControl: false }).setView([10.7596, 106.7045], 17);
+      map.attributionControl.setPrefix(false);
       L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       }).addTo(map);
       L.control.zoom({ position: 'topright' }).addTo(map);
       L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
@@ -125,8 +131,13 @@ namespace FoodGuideApp
       map.setView([lat, lng], zoom ?? 17);
     }
 
-    function centerMap() {
-      if (map) map.setView(userMarker?.getLatLng() ?? [10.7596, 106.7045], 17);
+    function centerMap(lat = 10.7596, lng = 106.7045, zoom = 17) {
+      if (map) map.setView(userMarker?.getLatLng() ?? [lat, lng], userMarker ? 17 : zoom);
+    }
+
+    function clearUserLocation() {
+      userMarker?.remove();
+      userMarker = null;
     }
 
     function setUserLocation(lat, lng) {
@@ -194,6 +205,10 @@ namespace FoodGuideApp
         {
             InitializeComponent();
             this.foregroundTrackingService = foregroundTrackingService;
+            mapWebView.Navigating += MapNavigation.OpenExternalLink;
+            provincePicker.ItemsSource = Provinces.All.Select(province => province.Name).ToList();
+            provincePicker.SelectedItem = Provinces.Selected?.Name;
+            LocationProvider.SettingChanged += OnLocationSettingChanged;
 
             // audio
             audioManager = new AudioQueueManager(narration);
@@ -285,55 +300,101 @@ namespace FoodGuideApp
             return validPois;
         }
 
-        // Công dụng: xử lý nút bắt đầu theo dõi vị trí.
-        private async Task StartTrackingFromUiAsync()
+        private async Task RefreshLocationAsync(bool explain = false, bool retry = false)
         {
-            if (!gpsSwitch.IsEnabled || isTracking) return;
-
-            gpsSwitch.IsEnabled = false;
+            await locationRefresh.WaitAsync();
             try
             {
-                var status = await Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>();
-                if (status is not (PermissionStatus.Granted or PermissionStatus.Limited))
+                if (LocationProvider.IsEnabled)
                 {
-                    if (!Preferences.Get("location_permission_explained", false))
+                    var status = await Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>();
+                    if (retry)
+                    {
+                        LocationProvider.ResetDeviceLocation();
+                        await LocationProvider.RequestPermissionAsync(retry: true);
+                    }
+                    else if (explain && !LocationProvider.IsGranted(status) &&
+                        !Preferences.Get("location_permission_explained", false))
                     {
                         var intro = new LocationPermissionPage();
                         await Navigation.PushModalAsync(intro);
-                        if (!await intro.Choice)
-                            return;
                         Preferences.Set("location_permission_explained", true);
+                        if (await intro.Choice)
+                            await LocationProvider.RequestPermissionAsync(retry: false);
                     }
-
-                    status = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
                 }
-                if (status != PermissionStatus.Granted && status != PermissionStatus.Limited)
+
+                var canTrack = ActiveTourId.HasValue && await LocationProvider.CanUseDeviceLocationAsync();
+                var wasTracking = isTracking;
+                if (wasTracking && !canTrack)
+                    await StopTrackingAsync();
+
+                if (!isTracking && approximateLocation is null && await LocationProvider.CanUseDeviceLocationAsync())
+                    locationLabel.Text = LocalizationHelper.GettingLocation;
+
+                var previous = approximateLocation;
+                approximateLocation = await LocationProvider.GetApproximateLocationAsync();
+                locationFallback.IsVisible = approximateLocation is null or { IsProvince: true };
+                retryLocationButton.IsVisible = LocationProvider.IsEnabled;
+                if (!isTracking)
                 {
-                    await DisplayAlert(
-                        LanguageManager.Get("Quyền vị trí", "Location permission", "位置权限", "위치 권한", "位置情報の許可", "Autorisation de localisation"),
-                        LanguageManager.Get("Bạn chưa cấp quyền vị trí", "Location access was not granted",
-                            "尚未授予位置权限", "위치 권한이 허용되지 않았습니다", "位置情報のアクセスが許可されていません",
-                            "L’accès à la position n’a pas été autorisé"), "OK");
-                    return;
+                    var position = approximateLocation;
+                    locationLabel.Text = position switch
+                    {
+                        { IsProvince: false } => $"Lat: {position.Latitude:F6} · Lng: {position.Longitude:F6}",
+                        { IsProvince: true } => Provinces.Selected?.Name,
+                        _ => LocationProvider.IsEnabled ? LocalizationHelper.LocationUnavailable : ""
+                    };
+                    if (previous != position || (wasTracking && !isTracking))
+                        await ApplyLocationToMapAsync();
                 }
 
-#if ANDROID
-                if (OperatingSystem.IsAndroidVersionAtLeast(33))
-                    await Permissions.RequestAsync<Permissions.PostNotifications>();
-#endif
-
-                foregroundTrackingService.Start();
+                if (!isTracking && ActiveTourId.HasValue && await LocationProvider.CanUseDeviceLocationAsync())
+                    await StartTourTrackingAsync();
             }
             catch (Exception ex)
             {
-                foregroundTrackingService.Stop();
-                Debug.WriteLine($"[TRACKING ERROR] {ex}");
-                await DisplayAlert("Lỗi", "Không thể bắt đầu theo dõi vị trí.", "OK");
-                return;
+                Debug.WriteLine($"[LOCATION] {ex}");
+                if (!isTracking)
+                {
+                    locationLabel.Text = LocalizationHelper.LocationUnavailable;
+                    locationFallback.IsVisible = true;
+                    retryLocationButton.IsVisible = LocationProvider.IsEnabled;
+                }
             }
             finally
             {
-                gpsSwitch.IsEnabled = true;
+                locationRefresh.Release();
+            }
+        }
+
+        internal Task SetActiveTourAsync(int? tourId)
+        {
+            ActiveTourId = tourId;
+            return RefreshLocationAsync();
+        }
+
+        private async Task StartTourTrackingAsync()
+        {
+#if ANDROID
+            if (OperatingSystem.IsAndroidVersionAtLeast(33) &&
+                !Preferences.Get("tracking_notifications_requested", false))
+            {
+                Preferences.Set("tracking_notifications_requested", true);
+                await Permissions.RequestAsync<Permissions.PostNotifications>();
+            }
+#endif
+            if (!ActiveTourId.HasValue || !await LocationProvider.CanUseDeviceLocationAsync())
+                return;
+
+            try
+            {
+                foregroundTrackingService.Start();
+            }
+            catch
+            {
+                foregroundTrackingService.Stop();
+                throw;
             }
 
             resultLabel.Text = LanguageManager.Get(
@@ -373,11 +434,8 @@ namespace FoodGuideApp
             trackingCts = session;
             trackingTask = Task.Run(() => StartTracking(session.Token));
         }
-        // Công dụng: xử lý nút dừng theo dõi vị trí.
-        private async Task StopTrackingFromUiAsync()
+        private async Task StopTrackingAsync()
         {
-            if (!isTracking) return;
-            gpsSwitch.IsEnabled = false;
             isTracking = false;
             trackingCts!.Cancel();
             audioManager.StopAll();
@@ -387,7 +445,6 @@ namespace FoodGuideApp
             trackingCts.Dispose();
             trackingCts = null;
             trackingTask = null;
-            gpsSwitch.IsEnabled = true;
             stablePoiId = null;
             pendingPoiId = null;
             pendingPoiSince = DateTime.MinValue;
@@ -427,7 +484,7 @@ namespace FoodGuideApp
             bool waitingForFirstLocation = true;
             Stopwatch? missingLocationTimer = null;
 
-            while (!cancellationToken.IsCancellationRequested)
+            while (!cancellationToken.IsCancellationRequested && LocationProvider.IsEnabled)
             {
                 var nextDelay = trackingInterval;
 
@@ -452,6 +509,10 @@ namespace FoodGuideApp
 
                         MainThread.BeginInvokeOnMainThread(() =>
                         {
+                            if (cancellationToken.IsCancellationRequested || !LocationProvider.IsEnabled)
+                                return;
+
+                            locationFallback.IsVisible = false;
                             locationLabel.Text =
                              $"Lat: {location.Latitude:F6}\n" +
                              $"Lng: {location.Longitude:F6}" +
@@ -604,6 +665,9 @@ namespace FoodGuideApp
         {
             try
             {
+                if (!await LocationProvider.CanUseDeviceLocationAsync())
+                    return null;
+
                 var request = new GeolocationRequest(
                     GeolocationAccuracy.Best,
                     locationTimeout);
@@ -979,7 +1043,9 @@ namespace FoodGuideApp
 
             if (isMapReady)
             {
+                await PositionMapControlsAsync();
                 await RenderMapDataAsync();
+                await ApplyLocationToMapAsync();
                 if (mapFeatureCount > 0)
                     ShowMapResultText();
             }
@@ -1007,6 +1073,19 @@ namespace FoodGuideApp
         }
 
         private async void OnRetryMapClicked(object? sender, EventArgs e) => await InitializeData();
+
+        private async void OnMapHeaderSizeChanged(object? sender, EventArgs e) => await PositionMapControlsAsync();
+
+        private Task PositionMapControlsAsync()
+        {
+            if (centerMapButton is null)
+                return Task.CompletedTask;
+
+            var top = Math.Max(101, Math.Ceiling(mapHeader.Height + mapHeader.Margin.Top));
+            centerMapButton.Margin = new Thickness(0, top + 103, 16, 0);
+            return EvaluateMapScriptAsync(FormattableString.Invariant(
+                $"document.documentElement.style.setProperty('--map-controls-top', '{top}px');"));
+        }
 
         private void UpdateMapStatus()
         {
@@ -1230,6 +1309,15 @@ namespace FoodGuideApp
         protected override void OnAppearing()
         {
             base.OnAppearing();
+            if (locationWindow != Window)
+            {
+                if (locationWindow is not null)
+                    locationWindow.Activated -= OnLocationWindowActivated;
+                locationWindow = Window;
+                if (locationWindow is not null)
+                    locationWindow.Activated += OnLocationWindowActivated;
+            }
+
             if (!isInitializing)
             {
                 isInitializing = true;
@@ -1237,6 +1325,8 @@ namespace FoodGuideApp
             }
             LoadAppSettings();
             ApplyLanguageToUI();
+            if (locationRefresh.CurrentCount > 0)
+                Dispatcher.Dispatch(() => _ = RefreshLocationAsync(explain: true));
             if (displayedGeofenceSettings != GeofenceSettings.Load())
                 _ = RenderMapDataAsync();
 
@@ -1247,6 +1337,12 @@ namespace FoodGuideApp
                 HighlightPoiById(poiId);
                 Preferences.Remove("highlight_poi_id");
             }
+        }
+
+        private async void OnLocationWindowActivated(object? sender, EventArgs e)
+        {
+            if (locationRefresh.CurrentCount > 0)
+                await RefreshLocationAsync();
         }
         // Công dụng: kiểm tra latitude/longitude có nằm trong khoảng hợp lệ không
         // Công dụng: kiểm tra tọa độ có nằm trong giới hạn hợp lệ hay không.
@@ -1329,21 +1425,42 @@ namespace FoodGuideApp
             });
         }
 
-        private async void OnGpsToggled(object sender, ToggledEventArgs e)
+        private async void OnLocationSettingChanged(object? sender, EventArgs e) =>
+            await RefreshLocationAsync();
+
+        private async void OnRetryLocationClicked(object? sender, EventArgs e)
         {
-            if (!gpsSwitch.IsEnabled || e.Value == isTracking)
-                return;
-
-            if (e.Value)
-                await StartTrackingFromUiAsync();
-            else
-                await StopTrackingFromUiAsync();
-
-            gpsSwitch.IsToggled = isTracking;
+            retryLocationButton.IsEnabled = false;
+            await RefreshLocationAsync(retry: true);
+            retryLocationButton.IsEnabled = true;
         }
 
-        private async void OnCenterMapClicked(object sender, EventArgs e) =>
-            await EvaluateMapScriptAsync("centerMap();");
+        private async void OnProvinceChanged(object? sender, EventArgs e)
+        {
+            if (provincePicker.SelectedIndex < 0)
+                return;
+
+            Provinces.Select(Provinces.All[provincePicker.SelectedIndex]);
+            await RefreshLocationAsync();
+        }
+
+        private async Task ApplyLocationToMapAsync()
+        {
+            if (approximateLocation is { IsProvince: false } position)
+                await ShowUserLocation(position.Latitude, position.Longitude);
+            else
+                await EvaluateMapScriptAsync("clearUserLocation();");
+
+            await CenterOnCurrentLocationAsync();
+        }
+
+        private Task CenterOnCurrentLocationAsync() =>
+            approximateLocation is { } position
+                ? EvaluateMapScriptAsync(FormattableString.Invariant(
+                    $"centerMap({position.Latitude}, {position.Longitude}, {(position.IsProvince ? 10 : 17)});"))
+                : EvaluateMapScriptAsync("centerMap();");
+
+        private async void OnCenterMapClicked(object sender, EventArgs e) => await CenterOnCurrentLocationAsync();
 
         // Công dụng: hiển thị thông tin POI theo ngôn ngữ hiện tại.
         private void ShowPoiDetails(Poi poi)
@@ -1394,13 +1511,10 @@ namespace FoodGuideApp
 
             double? distanceMeters = null;
 
-            var currentLocation = await GetLocation();
+            var currentLocation = await LocationProvider.GetApproximateLocationAsync();
             if (currentLocation != null)
             {
-                distanceMeters = SensorLocation.CalculateDistance(
-                    currentLocation,
-                    new SensorLocation(poi.Latitude, poi.Longitude),
-                    DistanceUnits.Kilometers) * 1000;
+                distanceMeters = currentLocation.DistanceToMeters(poi.Latitude, poi.Longitude);
             }
 
             isManualViewingPoi = true;
@@ -1466,6 +1580,9 @@ namespace FoodGuideApp
         // Công dụng: áp dụng ngôn ngữ đang chọn cho các thành phần UI chính của trang map.
         private void ApplyLanguageToUI()
         {
+            provincePicker.Title = LocalizationHelper.ChooseProvince;
+            SemanticProperties.SetDescription(provincePicker, provincePicker.Title);
+            retryLocationButton.Text = LocalizationHelper.RetryLocation;
             UpdateMapStatus();
             RefreshMapResultTextIfShown();
             tourMapTitleLabel.Text = UiText.TourMap;

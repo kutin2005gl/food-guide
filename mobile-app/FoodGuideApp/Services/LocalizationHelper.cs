@@ -2,6 +2,32 @@
 
 public static class LocalizationHelper
 {
+    public static string ChooseProvince => LanguageManager.Get(
+        "Chọn tỉnh/thành", "Choose a province or city", "选择省或市", "성 또는 시 선택", "省・市を選択", "Choisir une province ou une ville");
+
+    public static string UseMyLocation => LanguageManager.Get(
+        "Dùng vị trí của tôi", "Use my location", "使用我的位置", "내 위치 사용", "現在地を使用", "Utiliser ma position");
+
+    public static string RetryLocation => LanguageManager.Get(
+        "Thử lại vị trí", "Retry location", "重试定位", "위치 다시 시도", "位置情報を再試行", "Réessayer la localisation");
+
+    public static string LocationUnavailable => LanguageManager.Get(
+        "Chưa có vị trí thiết bị.", "Device location is unavailable.", "无法获取设备位置。", "기기 위치를 사용할 수 없습니다.",
+        "端末の位置情報を利用できません。", "La position de l’appareil est indisponible.");
+
+    public static string LocationDisabled => LanguageManager.Get(
+        "Vị trí đang tắt trong Cài đặt.", "Location is off in Settings.", "已在设置中关闭定位。", "설정에서 위치 사용이 꺼져 있습니다.",
+        "設定で位置情報がオフになっています。", "La localisation est désactivée dans les paramètres.");
+
+    public static string GettingLocation => LanguageManager.Get(
+        "Đang lấy vị trí…", "Getting location…", "正在获取位置…", "위치 가져오는 중…", "位置情報を取得中…", "Obtention de la position…");
+
+    public static string StartTour => LanguageManager.Get(
+        "Bắt đầu tour", "Start tour", "开始路线", "투어 시작", "ツアーを開始", "Commencer le circuit");
+
+    public static string EndTour => LanguageManager.Get(
+        "Kết thúc tour", "End tour", "结束路线", "투어 종료", "ツアーを終了", "Terminer le circuit");
+
     public static string GetCurrentLanguage()
     {
         return Preferences.Get("language", "vi").Trim().ToLower();

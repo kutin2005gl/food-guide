@@ -77,10 +77,11 @@
       if (map) return map;
       // zoomSnap nhỏ để fitBounds ôm sát cả tour ngắn (vài trăm mét).
       map = L.map('map', { zoomControl: false, zoomSnap: 0.25 }).setView([10.7600, 106.7045], 16);
+      map.attributionControl.setPrefix(false);
       L.control.zoom({ position: 'bottomright' }).addTo(map);
       tileLayer = L.tileLayer(TILE_URL, {
         maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       }).addTo(map);
       routeLayer = L.layerGroup().addTo(map);
       stopLayer = L.layerGroup().addTo(map);

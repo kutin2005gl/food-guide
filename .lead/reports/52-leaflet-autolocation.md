@@ -1,0 +1,6 @@
+## Report: 52-leaflet-autolocation
+
+- **Summary** — All three maps now send OpenStreetMap links to the device browser. The app requests location on first launch and offers a saved province or city when device location is unavailable. Settings can turn location off. I added Start and End Tour controls to limit continuous narration tracking to an active tour.
+- **Files changed** — Mobile map pages, Settings, the permission screen, and shared map and location helpers. See the [task report](D:/DoAnTMAT/feature_update/wt-codex-leaflet-autolocation/.lead/reports/52-leaflet-autolocation.md). Changes are uncommitted.
+- **Commands and results** — XAML parsing, JavaScript syntax checks, and `git diff --check` passed. The Android build and `dotnet test` stopped before compilation because of SDK and NuGet access errors. The warning comparison remains unverified. [Build log](D:/DoAnTMAT/evidence/52/build-task52.log) · [Test log](D:/DoAnTMAT/evidence/52/dotnet-test.log)
+- **Cần hỗ trợ** — ADB failed to start on both attempts. The emulator scenarios remain unverified, and `TONG-HOP.mp4` was not produced. [ADB log](D:/DoAnTMAT/evidence/52/adb-retry.log)
