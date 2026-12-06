@@ -35,38 +35,62 @@ public sealed class AudioCacheService(
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        language = language.Trim().ToLowerInvariant();
-        var voice = configuration[$"AzureTts:Voices:{language}"]?.Trim();
-        if (string.IsNullOrEmpty(voice))
-        {
-            voice = language switch
-            {
-                "vi" => "vi-VN-HoaiMyNeural",
-                "en" => "en-US-JennyNeural",
-                "zh" => "zh-CN-XiaoxiaoNeural",
-                "ko" => "ko-KR-SunHiNeural",
-                "ja" => "ja-JP-NanamiNeural",
-                "fr" => "fr-FR-DeniseNeural",
-                _ => null
-            };
-        }
-
-        if (!provider.IsConfigured || voice is null || text.Length > MaxNarrationCharacters)
+        if (Plan(text, language) is not var (audio, locale, voice))
             return Task.FromResult<CachedAudio?>(null);
 
-        var localeEnd = voice.LastIndexOf('-');
-        var locale = localeEnd > 0 ? voice[..localeEnd] : language;
-        var key = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new[] { locale, voice, text })));
-        // The default static file provider excludes dot-prefixed files.
-        var audio = new CachedAudio(key, Path.Combine(_cacheDirectory, $".{key}.mp3"));
         if (File.Exists(audio.FilePath))
             return Task.FromResult<CachedAudio?>(audio);
 
-        var request = _pending.GetOrAdd(key,
+        var request = _pending.GetOrAdd(audio.Key,
             _ => new Lazy<Task<CachedAudio?>>(() => GenerateAsync(audio, text, locale, voice)));
 
         // Cancel this wait independently of the shared generation.
         return request.Value.WaitAsync(cancellationToken);
+    }
+
+    public AudioCacheState GetState(string text, string language)
+    {
+        if (!provider.IsConfigured || ResolveVoice(language) is null)
+            return AudioCacheState.NotConfigured;
+        if (text.Length > MaxNarrationCharacters)
+            return AudioCacheState.TooLong;
+
+        return Plan(text, language) is { } plan && File.Exists(plan.Audio.FilePath)
+            ? AudioCacheState.Cached
+            : AudioCacheState.NotCached;
+    }
+
+    private string? ResolveVoice(string language)
+    {
+        language = language.Trim().ToLowerInvariant();
+        var voice = configuration[$"AzureTts:Voices:{language}"]?.Trim();
+        if (!string.IsNullOrEmpty(voice))
+            return voice;
+
+        return language switch
+        {
+            "vi" => "vi-VN-HoaiMyNeural",
+            "en" => "en-US-JennyNeural",
+            "zh" => "zh-CN-XiaoxiaoNeural",
+            "ko" => "ko-KR-SunHiNeural",
+            "ja" => "ja-JP-NanamiNeural",
+            "fr" => "fr-FR-DeniseNeural",
+            _ => null
+        };
+    }
+
+    // Shared by GetOrCreateAsync and GetState so both compute the same cache key. Null = cannot synthesize.
+    private (CachedAudio Audio, string Locale, string Voice)? Plan(string text, string language)
+    {
+        var voice = ResolveVoice(language);
+        if (!provider.IsConfigured || voice is null || text.Length > MaxNarrationCharacters)
+            return null;
+
+        var localeEnd = voice.LastIndexOf('-');
+        var locale = localeEnd > 0 ? voice[..localeEnd] : language.Trim().ToLowerInvariant();
+        var key = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new[] { locale, voice, text })));
+        // The default static file provider excludes dot-prefixed files.
+        return (new CachedAudio(key, Path.Combine(_cacheDirectory, $".{key}.mp3")), locale, voice);
     }
 
     private async Task<CachedAudio?> GenerateAsync(CachedAudio audio, string text, string locale, string voice)

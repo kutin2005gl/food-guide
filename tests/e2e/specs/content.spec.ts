@@ -131,6 +131,9 @@ test('Audio: duyệt khu ▸ quán, trạng thái từng ngôn ngữ và xác nh
   await expect(tracks).toHaveCount(6);
   await expect(tracks.first().locator('.audio-state')).toHaveText('Nghe được');
   await expect(tracks.nth(1).locator('.audio-state')).toHaveText('Chưa có');
+  // Server MP3 state is read-only: nothing was generated, and tracks without text show no MP3 label.
+  await expect(tracks.first().locator('.audio-server')).toHaveText('Chưa tạo MP3');
+  await expect(tracks.nth(1).locator('.audio-server')).toHaveCount(0);
   await expect(tracks.first().getByRole('button', { name: 'Nghe thử Việt' })).toBeEnabled();
   await capture(page, info, 'audio-ready');
 
