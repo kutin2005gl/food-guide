@@ -19,6 +19,113 @@ public sealed class TourTests
     private const int MissingId = int.MaxValue;
 
     [Fact]
+    public async Task PublicToursRankByNearestActiveStopAndGroupDistances()
+    {
+        await using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        await using var db = factory.OpenDatabaseContext();
+        (await db.Tours.SingleAsync()).IsActive = false;
+
+        var far = AddTour("Far", new Poi { Name = "Far stop", Longitude = 2 });
+        var missing = AddTour("No coordinates",
+            new Poi { Name = "Unset coordinates" },
+            new Poi { Name = "Invalid coordinates", Latitude = 91 },
+            new Poi { Name = "Inactive stop", Longitude = 0.001, IsActive = false });
+        var region = AddTour("Region", new Poi { Name = "Regional stop", Longitude = 1 });
+        var near = AddTour("Near", new Poi { Name = "Nearby stop", Longitude = 0.2 });
+        var nearest = AddTour("Nearest",
+            new Poi { Name = "First stop", Longitude = 3 },
+            new Poi { Name = "Nearest inactive stop", Longitude = 0.001, IsActive = false },
+            new Poi { Name = "Nearest active stop", Longitude = 0.00765 });
+        await db.SaveChangesAsync();
+
+        var ordinary = (await client.GetFromJsonAsync<JsonElement[]>(Route))!;
+        Assert.Equal(new[] { far.Id, missing.Id, region.Id, near.Id, nearest.Id },
+            ordinary.Select(tour => tour.GetProperty("id").GetInt32()));
+        Assert.All(ordinary, tour =>
+        {
+            Assert.False(tour.TryGetProperty("distanceMeters", out _));
+            Assert.False(tour.TryGetProperty("distanceGroup", out _));
+        });
+
+        var ranked = (await client.GetFromJsonAsync<JsonElement[]>($"{Route}?lat=0&lng=0"))!;
+        Assert.Equal(new[] { nearest.Id, near.Id, region.Id, far.Id, missing.Id },
+            ranked.Select(tour => tour.GetProperty("id").GetInt32()));
+        Assert.Equal(new[] { "near", "near", "region", "far", "far" },
+            ranked.Select(tour => tour.GetProperty("distanceGroup").GetString()));
+        Assert.InRange(ranked[0].GetProperty("distanceMeters").GetDouble(), 850, 851);
+        Assert.False(ranked[^1].TryGetProperty("distanceMeters", out _));
+        Assert.True(JsonElement.DeepEquals(ordinary[^1].GetProperty("pois"), ranked[0].GetProperty("pois")));
+
+        Tour AddTour(string name, params Poi[] stops)
+        {
+            var tour = new Tour
+            {
+                Name = name,
+                TourPois = stops.Select((poi, index) => new TourPoi { Poi = poi, Order = index + 1 }).ToList()
+            };
+            db.Tours.Add(tour);
+            return tour;
+        }
+    }
+
+    [Fact]
+    public async Task AnonymousTourRankingIgnoresUnverifiedStops()
+    {
+        await using var factory = new ApiFactory();
+        using var visitor = factory.CreateClient();
+        await using var db = factory.OpenDatabaseContext();
+        (await db.Tours.SingleAsync()).IsActive = false;
+
+        var hidden = new Poi { Name = "Unverified nearby stop", Longitude = 0.001, IsVerified = false };
+        var visible = new Poi { Name = "Verified regional stop", Longitude = 1 };
+        var hiddenOnly = new Tour
+        {
+            Name = "Unverified stops only",
+            TourPois = [new TourPoi { Poi = hidden, Order = 1 }]
+        };
+        var mixed = new Tour
+        {
+            Name = "Mixed stops",
+            TourPois = [new TourPoi { Poi = hidden, Order = 1 }, new TourPoi { Poi = visible, Order = 2 }]
+        };
+        db.Tours.AddRange(hiddenOnly, mixed);
+        await db.SaveChangesAsync();
+
+        var ranked = (await visitor.GetFromJsonAsync<JsonElement[]>($"{Route}?lat=0&lng=0"))!;
+        Assert.Equal(new[] { mixed.Id, hiddenOnly.Id }, ranked.Select(tour => tour.GetProperty("id").GetInt32()));
+        Assert.Equal("region", ranked[0].GetProperty("distanceGroup").GetString());
+        Assert.InRange(ranked[0].GetProperty("distanceMeters").GetDouble(), 111_000, 112_000);
+        var stop = Assert.Single(ranked[0].GetProperty("pois").EnumerateArray());
+        Assert.Equal(visible.Id, stop.GetProperty("poiId").GetInt32());
+        Assert.Equal("far", ranked[1].GetProperty("distanceGroup").GetString());
+        Assert.False(ranked[1].TryGetProperty("distanceMeters", out _));
+        Assert.Empty(ranked[1].GetProperty("pois").EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData("lat=10")]
+    [InlineData("lng=106")]
+    [InlineData("lat=&lng=")]
+    [InlineData("lat=-90.01&lng=0")]
+    [InlineData("lat=90.01&lng=0")]
+    [InlineData("lat=0&lng=-180.01")]
+    [InlineData("lat=0&lng=180.01")]
+    [InlineData("lat=NaN&lng=0")]
+    [InlineData("lat=0&lng=Infinity")]
+    [InlineData("lat=abc&lng=106")]
+    public async Task PublicToursRejectInvalidCoordinatesWithVietnameseMessage(string query)
+    {
+        await using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync($"{Route}?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Vui lòng cung cấp cả vĩ độ", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task PublicToursReturnStopsInOrderAndHideDeletedTours()
     {
         await using var factory = new ApiFactory();

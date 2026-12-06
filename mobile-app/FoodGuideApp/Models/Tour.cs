@@ -1,5 +1,6 @@
 ﻿using System.Text.Json.Serialization;
 using FoodGuideApp.Services;
+using System.Globalization;
 
 namespace FoodGuideApp.Models;
 
@@ -11,11 +12,35 @@ public class Tour
     public string? SourceName { get; set; }
     public string? SourceDescription { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? DistanceMeters { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DistanceGroup { get; set; }
+
     public List<TourPoiItem> Pois { get; set; } = new();
     public List<TourTranslation> Translations { get; set; } = new();
 
     [JsonIgnore]
     public string ContentLanguage { get; set; } = "vi";
+
+    [JsonIgnore]
+    public bool HasDistance => DistanceMeters.HasValue;
+
+    [JsonIgnore]
+    public string DisplayDistance
+    {
+        get
+        {
+            var culture = CultureInfo.GetCultureInfo(LanguageManager.Get("vi-VN", "en-US", "zh-CN", "ko-KR", "ja-JP", "fr-FR"));
+            return DistanceMeters switch
+            {
+                >= 1000 => string.Create(culture, $"{DistanceMeters / 1000:0.0} km"),
+                double meters => string.Create(culture, $"{meters:0} m"),
+                _ => ""
+            };
+        }
+    }
 
     [JsonIgnore]
     public string DisplayName
