@@ -1,0 +1,768 @@
+@page "/duyet-du-lieu"
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@using System.Text.Json
+@inject DashboardApiClient Api
+@inject UserSession Session
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>Duyệt dữ liệu</PageTitle>
+
+<div class="cms-page review-page">
+    <header class="page-header">
+        <div>
+            <h1>Duyệt dữ liệu</h1>
+            <p class="review-meta">
+                @if (items == null)
+                {
+                    <span>Địa điểm do công cụ thu thập chỉ hiển thị cho khách sau khi quản trị viên duyệt.</span>
+                }
+                else
+                {
+                    <span><span class="fg-mono">@items.Count</span> địa điểm @(isRejectedView ? "đã loại" : "chờ duyệt") ·
+                        <span class="fg-mono">@ProvinceGroups.Count</span> tỉnh/thành</span>
+                }
+            </p>
+        </div>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(message) && !(isError && items == null))
+    {
+        <div class="alert @(isError ? "alert-danger" : "alert-success") d-flex align-items-center justify-content-between gap-3" role="@(isError ? "alert" : "status")">
+            <span><i class="bi @(isError ? "bi-exclamation-triangle" : "bi-check-circle")" aria-hidden="true"></i> @message</span>
+            <button type="button" class="btn-close" aria-label="Đóng thông báo" @onclick="ClearMessage"></button>
+        </div>
+    }
+
+    <section class="fg-card review-filters" aria-label="Bộ lọc">
+        <div class="review-filter-row">
+            <div>
+                <label class="form-label" for="review-status">Trạng thái</label>
+                <select id="review-status" class="form-select" value="@status" @onchange="OnStatusChanged" disabled="@isBusy">
+                    <option value="pending">Chưa duyệt</option>
+                    <option value="rejected">Đã loại</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="review-category">Loại địa điểm</label>
+                <select id="review-category" class="form-select" value="@categoryFilter" @onchange="OnCategoryChanged">
+                    <option value="">Tất cả loại</option>
+                    @foreach (var category in CategoryOptions)
+                    {
+                        <option value="@category">@CategoryLabel(category)</option>
+                    }
+                </select>
+            </div>
+        </div>
+        @if (items != null && items.Count > 0)
+        {
+            <div class="review-provinces" role="group" aria-label="Lọc theo tỉnh/thành">
+                <button type="button" class="fg-btn review-chip @(provinceFilter == "" ? "is-active" : "")"
+                        aria-pressed="@(provinceFilter == "" ? "true" : "false")" @onclick='() => SetProvince("")'>
+                    Tất cả <span class="fg-mono">(@items.Count)</span>
+                </button>
+                @foreach (var group in ProvinceGroups)
+                {
+                    <button type="button" class="fg-btn review-chip @(provinceFilter == group.Name ? "is-active" : "")"
+                            aria-pressed="@(provinceFilter == group.Name ? "true" : "false")" @onclick="() => SetProvince(group.Name)">
+                        @group.Name <span class="fg-mono">(@group.Count)</span>
+                    </button>
+                }
+            </div>
+        }
+    </section>
+
+    <p class="visually-hidden" role="status">@(items == null && !isError ? "Đang tải danh sách địa điểm…" : "")</p>
+
+    @if (!Session.IsAdmin)
+    {
+        <section class="fg-error" role="alert">
+            <i class="bi bi-shield-lock" aria-hidden="true"></i>
+            <p class="mb-0 fw-semibold">Bạn không có quyền truy cập trang này.</p>
+        </section>
+    }
+    else if (items == null && isError)
+    {
+        <section class="fg-error" role="alert">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <h2>Không tải được danh sách duyệt</h2>
+            <p>Kiểm tra WebAPI đang chạy rồi thử lại.</p>
+            <p class="small fg-mono">@message</p>
+            <button type="button" class="fg-btn fg-btn-primary" @onclick="ReloadAsync">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                Thử lại
+            </button>
+        </section>
+    }
+    else if (items == null)
+    {
+        <section class="review-workspace" aria-label="Đang tải danh sách địa điểm">
+            <div class="fg-card review-skeleton-list">
+                @for (var i = 0; i < 5; i++)
+                {
+                    <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
+                }
+            </div>
+            <div class="fg-card">
+                <span class="fg-skeleton review-skeleton-map" aria-hidden="true"></span>
+            </div>
+        </section>
+    }
+    else if (items.Count == 0)
+    {
+        <section class="fg-empty">
+            <i class="bi @(isRejectedView ? "bi-archive" : "bi-patch-check")" aria-hidden="true"></i>
+            <h2>@(isRejectedView ? "Chưa có địa điểm nào bị loại" : "Không còn địa điểm nào chờ duyệt")</h2>
+            <p>@(isRejectedView ? "Các địa điểm bị loại sẽ nằm ở đây." : "Dữ liệu mới nhập từ công cụ thu thập sẽ xuất hiện ở đây.")</p>
+        </section>
+    }
+    else if (Filtered.Count == 0)
+    {
+        <section class="fg-empty">
+            <i class="bi bi-funnel" aria-hidden="true"></i>
+            <h2>Không có địa điểm khớp bộ lọc</h2>
+            <p>Thử chọn tỉnh/thành hoặc loại địa điểm khác.</p>
+            <button type="button" class="fg-btn" @onclick="ClearFilters">Xóa bộ lọc</button>
+        </section>
+    }
+    else
+    {
+        <div class="review-workspace">
+            <section class="fg-card review-list-card" aria-labelledby="review-list-title">
+                <div class="review-list-head">
+                    <h2 id="review-list-title">Danh sách</h2>
+                    <span class="fg-stamp">@Filtered.Count địa điểm</span>
+                </div>
+                <ul class="review-list">
+                    @foreach (var poi in Filtered)
+                    {
+                        <li @key="poi.Id" onclick="fgReviewMap.reveal()">
+                            <button type="button"
+                                    class="review-item @(poi.Id == selectedId ? "is-selected" : "")"
+                                    aria-current="@(poi.Id == selectedId ? "true" : null)"
+                                    @onclick="() => Select(poi.Id)">
+                                <span class="review-item-name">@poi.Name</span>
+                                <span class="review-item-meta">@(poi.Province ?? NoProvince) · @CategoryLabel(poi.Category)</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </section>
+
+            @if (selected != null)
+            {
+                <article class="fg-card review-detail" id="review-detail" aria-labelledby="review-detail-title">
+                    <div class="review-detail-head">
+                        <h2 id="review-detail-title">@selected.Name</h2>
+                        <div class="review-stamps">
+                            <span class="fg-stamp">@CategoryLabel(selected.Category)</span>
+                            <span class="fg-stamp">@(selected.Province ?? NoProvince)</span>
+                            <span class="fg-stamp @(isRejectedView ? "fg-stamp-warn" : "fg-stamp-ok")">@(isRejectedView ? "Đã loại" : "Chưa duyệt")</span>
+                        </div>
+                    </div>
+
+                    @if (SelectedWarnings.Count > 0)
+                    {
+                        <div class="review-warnings" role="note">
+                            <p><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> <strong>Cảnh báo từ dữ liệu thu thập</strong></p>
+                            <ul>
+                                @foreach (var warning in SelectedWarnings)
+                                {
+                                    <li>@warning</li>
+                                }
+                            </ul>
+                        </div>
+                    }
+
+                    <dl class="review-facts">
+                        <div>
+                            <dt>Địa chỉ</dt>
+                            <dd>@OrDash(selected.Address)</dd>
+                        </div>
+                        <div>
+                            <dt>Giờ mở cửa</dt>
+                            <dd>@OrDash(selected.OpeningHours)</dd>
+                        </div>
+                        <div class="review-facts-wide">
+                            <dt>Mô tả</dt>
+                            <dd class="review-description">@OrDash(selected.Description)</dd>
+                        </div>
+                        <div>
+                            <dt>Nguồn nhập</dt>
+                            <dd>@OrDash(selected.DataSource)</dd>
+                        </div>
+                        <div>
+                            <dt>Tọa độ</dt>
+                            <dd>@(HasPositionChange ? "Đã chỉnh, chưa lưu" : "Chưa kiểm tra, đối chiếu trên bản đồ")</dd>
+                        </div>
+                        <div class="review-facts-wide">
+                            <dt>Nguồn tham khảo</dt>
+                            <dd>
+                                @if (SelectedSources.Count == 0)
+                                {
+                                    <span>Không có</span>
+                                }
+                                else
+                                {
+                                    <ul class="review-sources">
+                                        @foreach (var source in SelectedSources)
+                                        {
+                                            <li>
+                                                @if (source.IsLink)
+                                                {
+                                                    <a href="@source.Url" target="_blank" rel="noopener noreferrer">
+                                                        @source.Label<span class="visually-hidden"> (mở trong tab mới)</span>
+                                                        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                                                    </a>
+                                                }
+                                                else
+                                                {
+                                                    <span>@source.Label</span>
+                                                }
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            </dd>
+                        </div>
+                    </dl>
+
+                    <section class="review-position" aria-labelledby="review-map-title">
+                        <h3 id="review-map-title">Vị trí và bán kính</h3>
+                        <div id="review-map" class="review-map-canvas" role="region" aria-label="Bản đồ chỉnh vị trí địa điểm">
+                            <div class="review-map-fallback">
+                                <i class="bi bi-map" aria-hidden="true"></i>
+                                <span>Đang khởi tạo bản đồ Leaflet…</span>
+                            </div>
+                        </div>
+                        <p class="form-hint">Kéo ghim đỏ hoặc chạm lên bản đồ để chỉnh vị trí. Cũng có thể nhập số bên dưới.</p>
+                        <div class="review-coords">
+                            <div>
+                                <label class="form-label" for="review-lat">Vĩ độ</label>
+                                <input id="review-lat" class="form-control fg-mono" type="number" step="0.000001" min="-90" max="90"
+                                       @bind="editLat" @bind:after="SyncMapAsync" disabled="@(isBusy || isRejectedView)" />
+                            </div>
+                            <div>
+                                <label class="form-label" for="review-lng">Kinh độ</label>
+                                <input id="review-lng" class="form-control fg-mono" type="number" step="0.000001" min="-180" max="180"
+                                       @bind="editLng" @bind:after="SyncMapAsync" disabled="@(isBusy || isRejectedView)" />
+                            </div>
+                            <div>
+                                <label class="form-label" for="review-radius">Bán kính (m)</label>
+                                <input id="review-radius" class="form-control fg-mono" type="number" step="1" min="1"
+                                       @bind="editRadius" @bind:after="SyncMapAsync" disabled="@(isBusy || isRejectedView)" />
+                            </div>
+                        </div>
+                        @if (HasPositionChange)
+                        {
+                            <button type="button" class="fg-btn" @onclick="ResetPositionAsync" disabled="@isBusy">
+                                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                                Khôi phục vị trí gốc
+                            </button>
+                        }
+                    </section>
+
+                    @if (isRejectedView)
+                    {
+                        <p class="review-note" role="note">
+                            <i class="bi bi-info-circle" aria-hidden="true"></i>
+                            Địa điểm này đã bị loại nên chỉ xem được. Khách tham quan không thấy địa điểm này.
+                        </p>
+                    }
+                    else if (confirming == null)
+                    {
+                        <div class="review-actions">
+                            <button type="button" class="fg-btn fg-btn-primary" @onclick='() => AskAsync("verify")' disabled="@isBusy">
+                                <i class="bi bi-check-lg" aria-hidden="true"></i>
+                                Duyệt<span class="visually-hidden"> @selected.Name</span>
+                            </button>
+                            <button type="button" class="fg-btn review-btn-danger" @onclick='() => AskAsync("reject")' disabled="@isBusy">
+                                <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                Loại<span class="visually-hidden"> @selected.Name</span>
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="review-confirm @(confirming == "reject" ? "is-reject" : "")" role="group" aria-labelledby="review-confirm-title">
+                            <p id="review-confirm-title">
+                                <strong>
+                                    @if (confirming == "verify")
+                                    {
+                                        <text>Duyệt “@selected.Name”?</text>
+                                    }
+                                    else
+                                    {
+                                        <text>Loại “@selected.Name”?</text>
+                                    }
+                                </strong>
+                                <br />
+                                @if (confirming == "verify")
+                                {
+                                    <span>Địa điểm sẽ hiển thị cho khách tham quan.@(HasPositionChange ? " Vị trí và bán kính đã chỉnh sẽ được lưu." : "")</span>
+                                }
+                                else
+                                {
+                                    <span>Địa điểm sẽ bị ẩn khỏi khách và chuyển sang mục “Đã loại”.</span>
+                                }
+                            </p>
+                            <div class="review-actions">
+                                <button type="button" @ref="confirmButton"
+                                        class="fg-btn @(confirming == "verify" ? "fg-btn-primary" : "review-btn-danger")"
+                                        @onclick="ConfirmAsync" disabled="@isBusy">
+                                    @if (isBusy)
+                                    {
+                                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                                        <span>Đang xử lý…</span>
+                                    }
+                                    else
+                                    {
+                                        <i class="bi @(confirming == "verify" ? "bi-check-lg" : "bi-x-lg")" aria-hidden="true"></i>
+                                        <span>@(confirming == "verify" ? "Xác nhận duyệt" : "Xác nhận loại")</span>
+                                    }
+                                </button>
+                                <button type="button" class="fg-btn" @onclick="CancelConfirm" disabled="@isBusy">Hủy</button>
+                            </div>
+                        </div>
+                    }
+                </article>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private const string NoProvince = "Chưa rõ tỉnh";
+
+    private static readonly Dictionary<string, string> CategoryLabels = new()
+    {
+        ["pho_am_thuc"] = "Phố ẩm thực",
+        ["khu_am_thuc"] = "Khu ẩm thực",
+        ["cho"] = "Chợ",
+        ["cho_dem"] = "Chợ đêm"
+    };
+
+    private List<ReviewPoi>? items;
+    private string status = "pending";
+    private string provinceFilter = "";
+    private string categoryFilter = "";
+    private int selectedId;
+    private double editLat;
+    private double editLng;
+    private double editRadius;
+    private string? confirming;
+    private bool isBusy;
+    private bool isError;
+    private string message = "";
+    private bool focusConfirm;
+    private ElementReference confirmButton;
+    private DotNetObjectReference<DataReview>? dotNetRef;
+
+    private bool isRejectedView => status == "rejected";
+
+    private ReviewPoi? selected => items?.FirstOrDefault(p => p.Id == selectedId);
+
+    private List<ReviewPoi> Filtered => (items ?? [])
+        .Where(p => provinceFilter == "" || (p.Province ?? NoProvince) == provinceFilter)
+        .Where(p => categoryFilter == "" || p.Category == categoryFilter)
+        .ToList();
+
+    private List<(string Name, int Count)> ProvinceGroups => (items ?? [])
+        .GroupBy(p => p.Province ?? NoProvince)
+        .OrderBy(g => g.Key, StringComparer.CurrentCulture)
+        .Select(g => (g.Key, g.Count()))
+        .ToList();
+
+    private IEnumerable<string> CategoryOptions => (items ?? [])
+        .Select(p => p.Category)
+        .Where(c => !string.IsNullOrWhiteSpace(c))
+        .Select(c => c!)
+        .Distinct()
+        .OrderBy(c => c);
+
+    private bool HasPositionChange => selected != null &&
+        (Math.Abs(editLat - selected.Latitude) > 1e-7 ||
+         Math.Abs(editLng - selected.Longitude) > 1e-7 ||
+         Math.Abs(editRadius - selected.RadiusMeters) > 1e-7);
+
+    private List<string> SelectedWarnings => ParseList(selected?.Warnings);
+
+    private List<SourceLink> SelectedSources => ParseList(selected?.SourceUrls)
+        .Select(SourceLink.From)
+        .ToList();
+
+    // Công dụng: chỉ Admin được vào trang; tải danh sách chưa duyệt khi mở trang.
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.IsLoggedIn)
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        if (!Session.IsAdmin)
+        {
+            return;
+        }
+
+        dotNetRef = DotNetObjectReference.Create(this);
+        await LoadAsync();
+    }
+
+    // Công dụng: vẽ lại bản đồ sau mỗi lần render, và đưa focus vào nút xác nhận khi vừa mở hộp xác nhận.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusConfirm && confirming != null)
+        {
+            focusConfirm = false;
+            try
+            {
+                await confirmButton.FocusAsync();
+            }
+            catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException)
+            {
+                // Hộp xác nhận đã đóng hoặc circuit đã ngắt.
+            }
+        }
+
+        if (selected != null)
+        {
+            await RenderMapAsync();
+        }
+    }
+
+    // Công dụng: lấy danh sách POI chưa duyệt (hoặc đã loại) từ API, chỉ Admin được phép.
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var http = Api.Client;
+            var list = await http.GetFromJsonAsync<List<ReviewPoi>>($"/api/Poi/review?status={status}") ?? [];
+            items = list;
+            isError = false;
+            EnsureSelection();
+        }
+        catch (Exception ex)
+        {
+            items = null;
+            SetMessage($"Không thể tải danh sách duyệt: {ex.Message}", true);
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        ClearMessage();
+        items = null;
+        await LoadAsync();
+    }
+
+    private async Task OnStatusChanged(ChangeEventArgs e)
+    {
+        status = e.Value?.ToString() == "rejected" ? "rejected" : "pending";
+        provinceFilter = "";
+        categoryFilter = "";
+        selectedId = 0;
+        confirming = null;
+        ClearMessage();
+        items = null;
+        await LoadAsync();
+    }
+
+    private void OnCategoryChanged(ChangeEventArgs e)
+    {
+        categoryFilter = e.Value?.ToString() ?? "";
+        EnsureSelection();
+    }
+
+    private void SetProvince(string name)
+    {
+        provinceFilter = name;
+        EnsureSelection();
+    }
+
+    private void ClearFilters()
+    {
+        provinceFilter = "";
+        categoryFilter = "";
+        EnsureSelection();
+    }
+
+    // Công dụng: giữ lựa chọn hợp lệ trong danh sách đang lọc; nếu không còn thì chọn mục đầu.
+    private void EnsureSelection()
+    {
+        var filtered = Filtered;
+        if (filtered.Count == 0)
+        {
+            selectedId = 0;
+            confirming = null;
+            return;
+        }
+
+        if (!filtered.Any(p => p.Id == selectedId))
+        {
+            SelectCore(filtered[0]);
+        }
+    }
+
+    private void Select(int id)
+    {
+        var poi = items?.FirstOrDefault(p => p.Id == id);
+        if (poi == null || poi.Id == selectedId)
+        {
+            return;
+        }
+
+        SelectCore(poi);
+    }
+
+    private void SelectCore(ReviewPoi poi)
+    {
+        selectedId = poi.Id;
+        editLat = poi.Latitude;
+        editLng = poi.Longitude;
+        editRadius = poi.RadiusMeters;
+        confirming = null;
+    }
+
+    // Công dụng: nhận vị trí mới khi người duyệt kéo ghim hoặc chạm lên bản đồ.
+    [JSInvokable]
+    public void OnMapPositionChanged(double lat, double lng)
+    {
+        editLat = Math.Round(lat, 6);
+        editLng = Math.Round(lng, 6);
+        StateHasChanged();
+    }
+
+    private async Task SyncMapAsync() => await RenderMapAsync();
+
+    private async Task ResetPositionAsync()
+    {
+        if (selected == null)
+        {
+            return;
+        }
+
+        editLat = selected.Latitude;
+        editLng = selected.Longitude;
+        editRadius = selected.RadiusMeters;
+        await RenderMapAsync();
+    }
+
+    // Công dụng: đồng bộ marker + vòng bán kính trên Leaflet theo giá trị đang nhập.
+    private async Task RenderMapAsync()
+    {
+        if (selected == null || !IsPositionValid(out _))
+        {
+            return;
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("fgReviewMap.render", "review-map", selectedId, editLat, editLng, editRadius, dotNetRef);
+        }
+        catch (JSDisconnectedException)
+        {
+            // Bỏ qua khi circuit Blazor đã ngắt kết nối.
+        }
+        catch (JSException)
+        {
+            // Giữ trang hoạt động nếu trình duyệt chưa tải được Leaflet.
+        }
+    }
+
+    private bool IsPositionValid(out string error)
+    {
+        if (editLat is < -90 or > 90 || editLng is < -180 or > 180)
+        {
+            error = "Vĩ độ phải từ -90 đến 90, kinh độ từ -180 đến 180.";
+            return false;
+        }
+
+        if (editRadius <= 0)
+        {
+            error = "Bán kính phải lớn hơn 0.";
+            return false;
+        }
+
+        error = "";
+        return true;
+    }
+
+    private Task AskAsync(string action)
+    {
+        if (action == "verify" && !IsPositionValid(out var error))
+        {
+            SetMessage(error, true);
+            return Task.CompletedTask;
+        }
+
+        ClearMessage();
+        confirming = action;
+        focusConfirm = true;
+        return Task.CompletedTask;
+    }
+
+    private void CancelConfirm() => confirming = null;
+
+    // Công dụng: gửi duyệt (kèm vị trí đã chỉnh nếu có) hoặc loại, rồi cập nhật danh sách tại chỗ.
+    private async Task ConfirmAsync()
+    {
+        var poi = selected;
+        if (poi == null || confirming == null || isBusy)
+        {
+            return;
+        }
+
+        var verify = confirming == "verify";
+        isBusy = true;
+        try
+        {
+            var http = Api.Client;
+            HttpResponseMessage response;
+            if (verify)
+            {
+                response = HasPositionChange
+                    ? await http.PostAsJsonAsync($"/api/Poi/{poi.Id}/verify",
+                        new { latitude = editLat, longitude = editLng, radiusMeters = editRadius })
+                    : await http.PostAsync($"/api/Poi/{poi.Id}/verify", null);
+            }
+            else
+            {
+                response = await http.PostAsync($"/api/Poi/{poi.Id}/reject", null);
+            }
+
+            using (response)
+            {
+                if (response.IsSuccessStatusCode)
+                {
+                    RemoveAndSelectNext(poi);
+                    SetMessage(verify
+                        ? $"Đã duyệt “{poi.Name}”. Địa điểm đã hiển thị cho khách tham quan."
+                        : $"Đã loại “{poi.Name}”. Địa điểm không hiển thị cho khách.", false);
+                }
+                else if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                {
+                    SetMessage($"“{poi.Name}” không còn ở trạng thái chờ duyệt (có thể đã được xử lý). Danh sách đã được tải lại.", true);
+                    await LoadAsync();
+                }
+                else if (response.StatusCode != System.Net.HttpStatusCode.Forbidden)
+                {
+                    SetMessage($"Không thể {(verify ? "duyệt" : "loại")} địa điểm: {await ReadErrorAsync(response)}", true);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            SetMessage($"Không thể kết nối API: {ex.Message}", true);
+        }
+        finally
+        {
+            isBusy = false;
+            confirming = null;
+        }
+    }
+
+    private void RemoveAndSelectNext(ReviewPoi done)
+    {
+        var before = Filtered;
+        var index = before.FindIndex(p => p.Id == done.Id);
+        items!.RemoveAll(p => p.Id == done.Id);
+        var after = Filtered;
+        if (after.Count == 0)
+        {
+            selectedId = 0;
+            return;
+        }
+
+        SelectCore(after[Math.Min(Math.Max(index, 0), after.Count - 1)]);
+        // Bộ lọc tỉnh không còn mục nào thì quay về "Tất cả".
+        if (provinceFilter != "" && !items.Any(p => (p.Province ?? NoProvince) == provinceFilter))
+        {
+            provinceFilter = "";
+        }
+    }
+
+    private static async Task<string> ReadErrorAsync(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+        return string.IsNullOrWhiteSpace(body) ? $"HTTP {(int)response.StatusCode}" : body;
+    }
+
+    private static string CategoryLabel(string? category) =>
+        category != null && CategoryLabels.TryGetValue(category, out var label) ? label : "Chưa phân loại";
+
+    private static string OrDash(string? value) => string.IsNullOrWhiteSpace(value) ? "Chưa có" : value.Trim();
+
+    // Công dụng: đọc mảng chuỗi JSON (SourceUrls, Warnings) do công cụ nhập lưu; lỗi định dạng thì bỏ qua.
+    private static List<string> ParseList(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return [];
+        }
+
+        try
+        {
+            return (JsonSerializer.Deserialize<List<string>>(json) ?? [])
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s.Trim())
+                .ToList();
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    private void SetMessage(string text, bool error)
+    {
+        message = text;
+        isError = error;
+    }
+
+    private void ClearMessage()
+    {
+        message = "";
+        isError = false;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        dotNetRef?.Dispose();
+        try
+        {
+            await JS.InvokeVoidAsync("fgReviewMap.dispose");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            // Circuit đã ngắt hoặc trang chưa nạp script bản đồ.
+        }
+    }
+
+    private sealed record SourceLink(string Label, string Url, bool IsLink)
+    {
+        // Chỉ http/https mới thành liên kết; giá trị khác hiển thị dạng chữ để tránh javascript: URL.
+        public static SourceLink From(string raw) =>
+            Uri.TryCreate(raw, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+                ? new SourceLink(uri.Host + (uri.AbsolutePath.Length > 1 ? uri.AbsolutePath : ""), uri.AbsoluteUri, true)
+                : new SourceLink(raw, raw, false);
+    }
+
+    public class ReviewPoi
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = "";
+        public string Description { get; set; } = "";
+        public double Latitude { get; set; }
+        public double Longitude { get; set; }
+        public double RadiusMeters { get; set; }
+        public string? Province { get; set; }
+        public string? Category { get; set; }
+        public string? Address { get; set; }
+        public string? OpeningHours { get; set; }
+        public string? SourceUrls { get; set; }
+        public string? Warnings { get; set; }
+        public string? DataSource { get; set; }
+    }
+}
