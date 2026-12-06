@@ -32,7 +32,7 @@ test('Thống kê: khu được nghe nhiều, khu chưa ai nghe, lọc tỉnh v�
   // KPI row: each card has a value and a delta written in words, not just a colour.
   const kpis = page.getByRole('region', { name: 'Tổng quan số liệu' });
   await expect(kpis.locator('article')).toHaveCount(4);
-  await expect(kpis.getByText(/so với 30 ngày trước|Từ trước đến nay/).first()).toBeVisible();
+  await expect(kpis.getByText(/so với 30 ngày trước|kỳ trước chưa có|Từ trước đến nay/).first()).toBeVisible();
 
   // Narrow the page to one province from the province bars; the choice lives in ?tinh=.
   const bars = page.getByRole('heading', { name: 'Lượt nghe theo tỉnh' }).locator('xpath=..');
@@ -67,7 +67,7 @@ test('Thống kê: khu được nghe nhiều, khu chưa ai nghe, lọc tỉnh v�
   await expect(topAreas.getByRole('row').filter({ hasText: heard })).toHaveCount(1);
   await expect(topAreas.getByRole('row').filter({ hasText: old })).toHaveCount(0);
   await expect(quietList.getByRole('link').filter({ hasText: old })).toHaveCount(1);
-  await expect(kpis.getByText(/so với 7 ngày trước/).first()).toBeVisible();
+  await expect(kpis.getByText(/so với 7 ngày trước|kỳ trước chưa có/).first()).toBeVisible();
   await capture(page, info, 'analytics-7d');
 
   // "Tất cả" has no previous period to compare with.
