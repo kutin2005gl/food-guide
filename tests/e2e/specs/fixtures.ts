@@ -35,6 +35,7 @@ export async function stubMapAssets(context: BrowserContext) {
 
 export { expect };
 export const seededPoi = 'Quán Ốc Vũ';
+export const seededArea = 'Phố ẩm thực Vĩnh Khánh';
 export const seededTour = /Food Tour Vĩnh Khánh/;
 export const homeHeading = 'Tổng quan quản trị thuyết minh ẩm thực';
 export const poiHeading = 'Điểm đến';

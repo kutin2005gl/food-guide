@@ -19,7 +19,7 @@ npm test -- --grep @demo
 npm test -- --grep @readme
 ```
 
-`@readme` chụp lại 12 ảnh trong `docs/images/screenshots/admin-*.png` (10 trang bản laptop, 2 trang thêm bản phone). Chạy riêng, không chạy cùng bài khác, vì bài chỉ chụp khi database còn đúng dữ liệu mẫu (7 POI); nếu không bài tự bỏ qua. Ảnh chụp trang Giám sát nên chạy với `AzureTts__Key=` (rỗng) để trang hiện cảnh báo "Chưa bật" thay vì lỗi HTTP 401 do khóa giả.
+`@readme` chụp lại 12 ảnh trong `docs/images/screenshots/admin-*.png` (10 trang bản laptop, 2 trang thêm bản phone). Chạy riêng, không chạy cùng bài khác, vì bài chỉ chụp khi database còn đúng dữ liệu mẫu (8 POI: khu Vĩnh Khánh và 7 quán); nếu không bài tự bỏ qua. Ảnh chụp trang Giám sát nên chạy với `AzureTts__Key=` (rỗng) để trang hiện cảnh báo "Chưa bật" thay vì lỗi HTTP 401 do khóa giả.
 
 Runner dùng `dotnet run --no-launch-profile` để khởi động WebAPI (5841) và WebAdmin (5842) trên `127.0.0.1`. Proxy nội bộ dùng cổng 5843. Cần để trống cả ba cổng. Runner tạo SQLite riêng trong thư mục tạm của hệ điều hành, truyền mật khẩu quản trị ngẫu nhiên qua `SeedAdmin__Password`, rồi dừng tiến trình đã khởi động và dọn thư mục tạm khi kết thúc.
 

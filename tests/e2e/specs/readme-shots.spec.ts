@@ -1,14 +1,14 @@
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import type { Page, TestInfo } from '@playwright/test';
-import { expect, homeHeading, login, navigate, seededPoi, test } from './fixtures';
+import { expect, homeHeading, login, navigate, seededArea, seededPoi, test } from './fixtures';
 import { seedPois, type SeedPoi } from './review-seed';
 import { seedListens } from './analytics-seed';
 
 // Regenerates the README screenshots: `npm test -- --grep @readme`.
 const folder = new URL('../../../docs/images/screenshots/', import.meta.url);
-// The Vĩnh Khánh food stalls seeded by the WebAPI.
-const seededPoiCount = 7;
+// The Vĩnh Khánh area and its seven food stalls seeded by the WebAPI.
+const seededPoiCount = 8;
 // Shown on the review page as "Nguồn nhập": a real-looking source instead of the seed helper's e2e marker.
 const demoSource = 'osm-overpass';
 
@@ -67,6 +67,18 @@ const mapOf = (page: Page) => page.getByRole('region', { name: 'Bản đồ các
 test('Ảnh README trang Điểm đến @readme', async ({ page }, info) => {
   await openSeeded(page);
   await expect(mapOf(page).locator('.leaflet-overlay-pane path.leaflet-interactive').first()).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Miền' }).getByRole('tab', { name: /^Miền Nam/ })).toBeVisible();
+  // Open the seeded area so the list shows it with its seven shops.
+  await page.getByRole('button', { name: `Mở các quán của ${seededArea}`, exact: true }).click();
+  await expect(page.locator('.poi-row.is-child')).toHaveCount(7);
+  await page.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    window.scrollTo(0, 0);
+  });
+  // On the laptop the list starts below the fold: begin the shot at the region tabs.
+  if (info.project.name === 'laptop') {
+    await page.getByRole('tablist', { name: 'Miền' }).evaluate(tabs => tabs.scrollIntoView({ block: 'start' }));
+  }
   await shoot(page, info, `admin-pois-${info.project.name}`);
 });
 
@@ -101,21 +113,21 @@ for (const route of laptopPages) {
     await openSeeded(page);
     if (route.file === 'review') {
       seedDemoPois([
-        { name: 'Bún mắm Cô Ba', province: 'can-tho', latitude: 10.0452, longitude: 105.7469,
+        { name: 'Bún mắm Cô Ba', province: 'Thành phố Cần Thơ',latitude: 10.0452, longitude: 105.7469,
           address: '12 Hai Bà Trưng, Ninh Kiều, Cần Thơ', openingHours: '06:00 - 21:00',
           description: 'Quán bún mắm lâu năm gần bến Ninh Kiều.' },
-        { name: 'Bánh xèo Ba Hải', province: 'da-nang', latitude: 16.0678, longitude: 108.2208,
+        { name: 'Bánh xèo Ba Hải', province: 'Thành phố Đà Nẵng',latitude: 16.0678, longitude: 108.2208,
           address: '45 Hoàng Diệu, Hải Châu, Đà Nẵng', openingHours: '10:00 - 22:00',
           description: 'Bánh xèo giòn kiểu miền Trung.' },
-        { name: 'Cơm tấm Thuận Kiều', province: 'ho-chi-minh', latitude: 10.7547, longitude: 106.6634,
+        { name: 'Cơm tấm Thuận Kiều', province: 'Thành phố Hồ Chí Minh',latitude: 10.7547, longitude: 106.6634,
           address: '263 Trần Hưng Đạo, Quận 1, TP. Hồ Chí Minh', openingHours: '05:30 - 14:00' },
       ]);
     }
     if (route.file === 'analytics') {
       seedDemoPois([
-        { name: 'Chợ đêm Ninh Kiều', province: 'can-tho', latitude: 10.0341, longitude: 105.7882, verified: true },
-        { name: 'Mì Quảng Bà Mua', province: 'da-nang', latitude: 16.0605, longitude: 108.2230, verified: true },
-        { name: 'Phở Hòa Pasteur', province: 'ho-chi-minh', latitude: 10.7861, longitude: 106.6911, verified: true },
+        { name: 'Chợ đêm Ninh Kiều', province: 'Thành phố Cần Thơ', latitude: 10.0341, longitude: 105.7882, verified: true },
+        { name: 'Mì Quảng Bà Mua', province: 'Thành phố Đà Nẵng', latitude: 16.0605, longitude: 108.2230, verified: true },
+        { name: 'Phở Hòa Pasteur', province: 'Thành phố Hồ Chí Minh', latitude: 10.7861, longitude: 106.6911, verified: true },
       ]);
       seedListens([
         { poi: seededPoi, session: 'khach-a', count: 6, seconds: 95 },
@@ -127,6 +139,18 @@ for (const route of laptopPages) {
     }
     await navigate(page, route.link, route.path === '/' ? '' : route.path);
     await heading(page, route.title);
+    if (route.file === 'translations' || route.file === 'audio') {
+      // Pick a shop so the detail pane next to the list is filled.
+      await page.locator('.cb-row').filter({ hasText: seededArea }).locator('button[aria-expanded]').click();
+      await page.locator('.cb-row-main').filter({ hasText: seededPoi }).click();
+      const detail = route.file === 'translations' ? '#content-detail-title' : '#audio-detail-title';
+      await expect(page.locator(detail)).toHaveText(seededPoi);
+      if (route.file === 'audio') await expect(page.locator('.audio-track')).toHaveCount(6);
+      await page.evaluate(() => {
+        (document.activeElement as HTMLElement | null)?.blur();
+        window.scrollTo(0, 0);
+      });
+    }
     if (route.file === 'qr') {
       await page.getByLabel('Tìm khắp cả nước').fill(seededPoi);
       const qr = page.getByRole('img', { name: `QR ${seededPoi}`, exact: true });

@@ -5,6 +5,25 @@ internal static class VinhKhanhContent
     internal sealed record Stop(string Name, string Address, double Latitude, double Longitude,
         int RadiusMeters, string Description, string[] Narrations);
 
+    internal const string AreaName = "Phố ẩm thực Vĩnh Khánh";
+    internal const string AreaProvince = "Thành phố Hồ Chí Minh";
+    internal const string AreaCategory = "pho_am_thuc";
+    internal const string AreaAddress = "Đường Vĩnh Khánh, Quận 4, TP.HCM";
+    // Same radius as the food-street import uses for a street.
+    internal const int AreaRadiusMeters = 80;
+    internal const string AreaDescription = "Phố ốc và hải sản ở Quận 4, đông khách nhất vào buổi chiều tối.";
+
+    // Narration order is vi, en, zh, ja, ko, fr.
+    internal static readonly string[] AreaNarrations =
+    [
+        "Chào mừng bạn đến phố ẩm thực Vĩnh Khánh ở Quận 4. Con phố nổi tiếng với những quán ốc, hải sản và đồ nướng nằm san sát nhau, đông khách nhất vào buổi chiều tối. Hãy đi bộ dọc phố và dừng lại ở từng quán để nghe giới thiệu.",
+        "Welcome to Vĩnh Khánh food street in District 4. The street is known for its snail, seafood and grill spots standing side by side, and it is busiest in the evening. Walk along it and stop at each place to hear its story.",
+        "欢迎来到第四郡的永庆美食街。这条街以一家挨着一家的螺类、海鲜和烧烤店而闻名，傍晚和晚上最热闹。沿街慢慢走，在每家店前停下来听听介绍吧。",
+        "4区のヴィンカイン・グルメ通りへようこそ。巻き貝、魚介、炭火焼きの店が軒を連ねることで知られ、夕方から夜がいちばんにぎわいます。通りを歩きながら、一軒ごとに立ち止まって案内を聞いてみましょう。",
+        "4군의 빈카인 먹자골목에 오신 것을 환영합니다. 바다달팽이, 해산물, 구이 가게가 나란히 늘어선 거리로 유명하며 저녁 무렵에 가장 붐빕니다. 거리를 따라 걸으며 가게마다 멈춰 소개를 들어 보세요.",
+        "Bienvenue dans la rue gourmande Vĩnh Khánh, dans le 4e arrondissement. Elle est connue pour ses échoppes d’escargots, de fruits de mer et de grillades, serrées les unes contre les autres et très animées en soirée. Remontez la rue et arrêtez-vous à chaque adresse pour écouter sa présentation.",
+    ];
+
     // Walking order and approximate coordinates from the D1 Vĩnh Khánh research.
     // Narration order is vi, en, zh, ja, ko, fr.
     internal static readonly Stop[] Stops =
