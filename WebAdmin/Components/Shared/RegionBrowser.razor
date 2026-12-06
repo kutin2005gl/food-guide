@@ -1,0 +1,141 @@
+@using Microsoft.AspNetCore.Components.Routing
+@using WebAdmin.Services
+@inject NavigationManager Nav
+
+@* Thanh duyệt theo miền → tỉnh dùng chung. Trang quyết định ý nghĩa số liệu (Summary) và xử lý lựa chọn (SelectionChanged). *@
+<section class="region-browser" aria-label="Duyệt theo miền và tỉnh">
+    <div class="region-tabs" role="tablist" aria-label="Miền">
+        @foreach (var tab in Tabs)
+        {
+            var isActive = tab.Region == Selection.Region;
+            <button type="button"
+                    role="tab"
+                    id="@TabId(tab.Region)"
+                    class="region-tab @(isActive ? "is-active" : "")"
+                    aria-selected="@(isActive ? "true" : "false")"
+                    aria-controls="@PanelId"
+                    @onclick="() => SelectRegion(tab.Region)">
+                <span>@tab.Label</span>
+                <span class="region-tab-count fg-mono">@tab.Count</span>
+            </button>
+        }
+    </div>
+
+    <div id="@PanelId" class="region-cards" role="tabpanel" aria-labelledby="@TabId(Selection.Region)">
+        @foreach (var card in Cards)
+        {
+            var isOn = card.Province.Key == Selection.ProvinceKey;
+            <button type="button"
+                    class="region-card @(isOn ? "is-on" : "")"
+                    aria-pressed="@(isOn ? "true" : "false")"
+                    @key="card.Province.Key"
+                    @onclick="() => SelectProvince(card.Province.Key)">
+                <span class="region-card-head">
+                    <span class="region-card-name">@card.Province.Name</span>
+                    <span class="region-card-total fg-mono">@card.Stats.Total</span>
+                </span>
+                <span class="region-bar" aria-hidden="true">
+                    <span class="region-bar-first" style="width: @Percent(card.Stats.First, card.Stats.Total)"></span>
+                    <span class="region-bar-second" style="width: @Percent(card.Stats.Second, card.Stats.Total)"></span>
+                </span>
+                @if (Summary != null)
+                {
+                    <span class="region-card-sub">@Summary(card.Stats)</span>
+                }
+            </button>
+        }
+        @if (Cards.Count == 0)
+        {
+            <p class="region-empty">Chưa có địa điểm nào trong khu vực này.</p>
+        }
+    </div>
+</section>
+
+@code {
+    private sealed record Tab(Region? Region, string Label, int Count);
+    private sealed record Card(ProvinceInfo Province, RegionStats Stats);
+
+    /// <summary>Các mục cần gom nhóm (đã được trang lọc quyền). Tỉnh không có mục nào sẽ không hiện.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<RegionBrowserEntry> Entries { get; set; } = [];
+
+    /// <summary>Lựa chọn hiện tại; trang giữ trạng thái và truyền xuống.</summary>
+    [Parameter] public RegionSelection Selection { get; set; } = RegionSelection.All;
+
+    /// <summary>Gọi khi người dùng đổi miền hoặc tỉnh.</summary>
+    [Parameter] public EventCallback<RegionSelection> SelectionChanged { get; set; }
+
+    /// <summary>Viết dòng tóm tắt dưới mỗi thẻ tỉnh, ví dụ "11 đã duyệt · 1 chờ duyệt".</summary>
+    [Parameter] public Func<RegionStats, string>? Summary { get; set; }
+
+    /// <summary>Ghi lựa chọn vào query string (?mien=nam&amp;tinh=...) để tải lại trang vẫn giữ.</summary>
+    [Parameter] public bool PersistInQuery { get; set; } = true;
+
+    /// <summary>Tiền tố id để nhiều thanh trên cùng trang không trùng id.</summary>
+    [Parameter] public string Id { get; set; } = "region-browser";
+
+    private string PanelId => $"{Id}-panel";
+
+    private string TabId(Region? region) => $"{Id}-tab-{RegionCatalog.RegionSlug(region ?? Region.Unknown) ?? "all"}";
+
+    private IReadOnlyList<Tab> Tabs
+    {
+        get
+        {
+            var counts = Entries.GroupBy(e => RegionCatalog.Resolve(e.Province).Region)
+                .ToDictionary(g => g.Key, g => g.Count());
+            int Count(Region r) => counts.GetValueOrDefault(r);
+            var tabs = new List<Tab>
+            {
+                new(null, "Toàn quốc", Entries.Count),
+                new(Region.North, RegionCatalog.RegionName(Region.North), Count(Region.North)),
+                new(Region.Central, RegionCatalog.RegionName(Region.Central), Count(Region.Central)),
+                new(Region.South, RegionCatalog.RegionName(Region.South), Count(Region.South)),
+            };
+            return tabs;
+        }
+    }
+
+    // Thẻ tỉnh của tab đang chọn, tỉnh nhiều điểm nhất lên trước; "Chưa rõ tỉnh" luôn ở cuối.
+    private IReadOnlyList<Card> Cards => Entries
+        .Select(e => (Province: RegionCatalog.Resolve(e.Province), e.Metric))
+        .Where(x => Selection.Region == null || x.Province.Region == Selection.Region)
+        .GroupBy(x => x.Province.Key)
+        .Select(g => new Card(
+            g.First().Province,
+            new RegionStats(g.Count(), g.Count(x => x.Metric == RegionMetric.First), g.Count(x => x.Metric == RegionMetric.Second))))
+        .OrderBy(c => c.Province.Key == RegionCatalog.UnknownProvinceKey)
+        .ThenByDescending(c => c.Stats.Total)
+        .ThenBy(c => c.Province.Name, StringComparer.CurrentCulture)
+        .ToList();
+
+    private static string Percent(int part, int total) =>
+        total == 0 ? "0%" : $"{part * 100.0 / total:0.#}%".Replace(',', '.');
+
+    private Task SelectRegion(Region? region) => ChangeAsync(new RegionSelection(region, null));
+
+    // Bấm lại thẻ đang chọn thì bỏ chọn tỉnh, quay về cả miền.
+    private Task SelectProvince(string key) =>
+        ChangeAsync(Selection with { ProvinceKey = Selection.ProvinceKey == key ? null : key });
+
+    private async Task ChangeAsync(RegionSelection next)
+    {
+        await SelectionChanged.InvokeAsync(next);
+        if (PersistInQuery)
+        {
+            WriteQuery(next);
+        }
+    }
+
+    private void WriteQuery(RegionSelection selection)
+    {
+        var uri = Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            [RegionSelection.RegionQuery] = selection.Region is { } r ? RegionCatalog.RegionSlug(r) : null,
+            [RegionSelection.ProvinceQuery] = selection.ProvinceKey,
+        });
+        if (uri != Nav.Uri)
+        {
+            Nav.NavigateTo(uri, replace: true);
+        }
+    }
+}

@@ -17,6 +17,7 @@
     <ProjectReference Include="../../WebAPI/WebAPI.csproj" />
     <ProjectReference Include="../../tools/update-real-db/UpdateRealDb.csproj" />
     <ProjectReference Include="../../tools/import-food-streets/ImportFoodStreets.csproj" />
+    <Compile Include="../../WebAdmin/Services/RegionCatalog.cs" Link="Linked/RegionCatalog.cs" />
     <None Update="Fixtures/food-streets/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

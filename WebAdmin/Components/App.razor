@@ -10,8 +10,14 @@
         (function () {
             window.fgFocusWhenReady = function (id) {
                 var tries = 0;
+                var startedFrom = document.activeElement;
                 (function tick() {
                     var el = document.getElementById(id);
+                    var active = document.activeElement;
+                    // Never steal focus once the user has moved to another field while the form was rendering.
+                    if (active && active !== startedFrom && active !== document.body && active.matches('input, textarea, select')) {
+                        return;
+                    }
                     if (el) {
                         el.focus({ preventScroll: true });
                         el.scrollIntoView({ block: 'center' });

@@ -1,0 +1,140 @@
+/* Thanh duyệt miền → tỉnh dùng chung (Điểm đến, Nội dung, Audio, QR, Tour). */
+
+.region-browser {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.region-tabs {
+    border-bottom: var(--fg-border);
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.region-tab {
+    align-items: center;
+    background: transparent;
+    border: 2px solid transparent;
+    border-radius: var(--fg-radius) var(--fg-radius) 0 0;
+    color: var(--fg-muted);
+    cursor: pointer;
+    display: inline-flex;
+    font-size: var(--text-md);
+    font-weight: 700;
+    gap: var(--space-2);
+    margin-bottom: -2px;
+    min-height: 3rem;
+    padding: 0 var(--space-4);
+}
+
+.region-tab:hover {
+    color: var(--fg-ink);
+}
+
+.region-tab.is-active {
+    background: var(--fg-surface);
+    border-color: var(--fg-ink);
+    border-bottom-color: var(--fg-surface);
+    color: var(--fg-ink);
+}
+
+.region-tab-count {
+    font-size: var(--text-sm);
+}
+
+.region-cards {
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+.region-card {
+    align-items: flex-start;
+    background: var(--fg-surface);
+    border: var(--fg-border);
+    border-radius: var(--fg-radius);
+    color: var(--fg-ink);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    font: inherit;
+    gap: var(--space-2);
+    min-height: var(--control);
+    padding: var(--space-3) var(--space-4);
+    text-align: left;
+}
+
+.region-card:hover {
+    background: var(--fg-surface-alt);
+}
+
+.region-card.is-on {
+    background: var(--fg-primary-tint);
+    box-shadow: var(--fg-shadow);
+}
+
+.region-card-head {
+    align-items: baseline;
+    display: flex;
+    gap: var(--space-2);
+    justify-content: space-between;
+    width: 100%;
+}
+
+.region-card-name {
+    font-size: var(--text-lg);
+    font-weight: 800;
+    line-height: 1.25;
+}
+
+.region-card-total {
+    font-size: var(--text-lg);
+    font-weight: 700;
+}
+
+.region-bar {
+    background: var(--fg-line-subtle);
+    border: 1.5px solid var(--fg-ink);
+    border-radius: 4px;
+    display: flex;
+    height: 0.5rem;
+    overflow: hidden;
+    width: 100%;
+}
+
+.region-bar-first {
+    background: var(--fg-primary);
+}
+
+.region-bar-second {
+    background: #e08a5c;
+}
+
+.region-card-sub {
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+}
+
+.region-empty {
+    color: var(--fg-muted);
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+@media (max-width: 575.98px) {
+    .region-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+    }
+
+    .region-tab {
+        flex: none;
+        padding: 0 var(--space-3);
+    }
+
+    .region-cards {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: var(--space-3);
+    }
+}

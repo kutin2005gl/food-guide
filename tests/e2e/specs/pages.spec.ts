@@ -5,7 +5,7 @@ import { capture, expect, homeHeading, login, navigate, openLogin, seededPoi, se
 const pages = [
   { name: 'Đăng nhập', path: '/login', heading: 'Đăng nhập Admin', target: 'form .fg-btn-primary' },
   { name: 'Tổng quan', path: '/', heading: homeHeading, target: 'main .fg-btn-primary' },
-  { name: 'Điểm đến', path: '/pois', heading: 'Điểm tham quan', target: 'main .fg-btn-primary' },
+  { name: 'Điểm đến', path: '/pois', heading: 'Điểm đến', target: 'main .fg-btn-primary' },
   { name: 'Tour', path: '/tours', heading: 'Quản lý Tour', target: 'main .fg-btn-primary' },
   { name: 'Mã QR', path: '/qr', heading: 'Quản lý QR Code & Tọa độ', target: '.qr-actions .fg-btn-primary' },
   { name: 'Thống kê', path: '/analytics', heading: 'Thống kê sử dụng app', target: 'main .fg-btn-primary' },
@@ -18,7 +18,8 @@ const pages = [
 
 const ready: Record<string, (page: Page) => Promise<void>> = {
   '/pois': async page => {
-    await expect(page.getByRole('heading', { name: 'Bản đồ địa điểm' })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Miền' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Bản đồ các điểm tham quan' })).toBeVisible();
     await expect(page.locator('.leaflet-overlay-pane path.leaflet-interactive').first()).toBeVisible();
   },
   '/tours': async page => {

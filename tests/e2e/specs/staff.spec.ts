@@ -63,9 +63,12 @@ test('Staff chỉ thấy chức năng được cấp quyền và sửa POI phụ
   await expect(page.locator('.qr-card h2')).toHaveText([name]);
 
   await navigate(page, 'Điểm đến', '/pois');
-  const expand = page.getByRole('button', { name: 'Mở rộng danh sách' });
-  if (await expand.isVisible()) await expand.click();
-  await expect(page.locator('.poi-card h3')).toHaveText([name]);
+  await expect(page.locator('.poi-row-name')).toHaveText([name]);
+  // Staff keep the simple single-POI view: no region bar, search, filters or "more" menu.
+  await expect(page.getByRole('tablist', { name: 'Miền' })).toHaveCount(0);
+  await expect(page.getByLabel('Tìm khắp cả nước')).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Lọc' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: `Thao tác cho ${name}` })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Thêm POI', includeHidden: true })).toHaveCount(0);
   await expect(page.locator('.poi-btn-danger')).toHaveCount(0);
   await page.getByRole('button', { name: `Sửa ${name}`, exact: true }).click();

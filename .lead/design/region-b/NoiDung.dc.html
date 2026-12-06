@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Nội dung thuyết minh – kiểu B</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#faf6ee}
+a{color:#00704a}a:hover{color:#00573a}
+button,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1c1a16; background: #faf6ee; min-height: 1100px; box-sizing: border-box; padding: 28px 32px 40px">
+<div style="max-width: 1376px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<p style="margin: 0; font-size: 13px; font-weight: 600; color: #5d574c; letter-spacing: .04em; text-transform: uppercase">Quản lý nội dung</p>
+<h1 style="margin: 0; font-size: 32px; font-weight: 800; line-height: 1.15">Nội dung thuyết minh</h1>
+<p style="margin: 0; font-size: 15px; color: #5d574c">7 / 59 điểm đã có bài thuyết minh đủ 6 ngôn ngữ</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="t-search" style="font-size: 13px; font-weight: 700">Tìm khắp cả nước</label>
+<input id="t-search" type="search" placeholder="Tên POI, tỉnh…" style="width: 320px; max-width: 100%; height: 44px; padding: 0 12px; border: 2px solid #1c1a16; border-radius: 6px; font: inherit; font-size: 14px">
+</div>
+</header>
+
+<div role="tablist" aria-label="Miền" style="display: flex; flex-wrap: wrap; border-bottom: 2px solid #1c1a16">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+<button type="button" role="tab" aria-selected="{{t.on}}" style="{{t.style}}">{{t.label}} <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">{{t.n}}</span></button>
+</sc-for>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="2">
+<button type="button" aria-pressed="{{c.on}}" style="{{c.style}}">
+<span style="display: flex; justify-content: space-between; align-items: baseline; width: 100%"><span style="font-size: 18px; font-weight: 800">{{c.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 700">{{c.ratio}}</span></span>
+<span aria-hidden="true" style="display: flex; width: 100%; height: 8px; border-radius: 4px; overflow: hidden; border: 1.5px solid #1c1a16"><span style="width: {{c.w}}; background: #00704a"></span><span style="flex: 1; background: #e6e1d7"></span></span>
+<span style="font-size: 13px; color: #3b3730; text-align: left">{{c.sub}}</span>
+</button>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<section aria-labelledby="poi-list" style="flex: 1 1 380px; min-width: 0; background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16">
+<div style="padding: 16px; border-bottom: 2px solid #1c1a16; display: flex; flex-direction: column; gap: 12px">
+<h2 id="poi-list" style="margin: 0; font-size: 20px; font-weight: 800">TP. Hồ Chí Minh · 18 điểm</h2>
+<div role="group" aria-label="Lọc" style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" aria-pressed="true" style="height: 36px; padding: 0 12px; border-radius: 999px; border: 2px solid #1c1a16; background: #1c1a16; color: #fff; font-size: 13px; font-weight: 600">Tất cả</button>
+<button type="button" aria-pressed="false" style="height: 36px; padding: 0 12px; border-radius: 999px; border: 2px solid #1c1a16; background: #fff; font-size: 13px; font-weight: 600">Chưa có bài</button>
+<button type="button" aria-pressed="false" style="height: 36px; padding: 0 12px; border-radius: 999px; border: 2px solid #1c1a16; background: #fff; font-size: 13px; font-weight: 600">Thiếu bản dịch</button>
+</div>
+</div>
+<sc-for list="{{pois}}" as="p" hint-placeholder-count="7">
+<div style="{{p.style}}">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 15px; font-weight: 700">{{p.name}}</span>
+<span style="display: flex; gap: 4px; flex-wrap: wrap">
+<sc-for list="{{p.langs}}" as="l" hint-placeholder-count="6">
+<span style="{{l.style}}">{{l.code}}</span>
+</sc-for>
+</span>
+</div>
+</div>
+</sc-for>
+</section>
+
+<section aria-labelledby="editor-title" style="flex: 1.4 1 520px; min-width: 0; background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-start">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<p style="margin: 0; font-size: 13px; color: #5d574c">Miền Nam › TP. Hồ Chí Minh › Vĩnh Khánh</p>
+<h2 id="editor-title" style="margin: 0; font-size: 22px; font-weight: 800">Quán Ốc Vũ</h2>
+</div>
+<span style="font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1.5px solid #1c1a16; background: #e0eee7; color: #00573a">Đủ 6 ngôn ngữ</span>
+</div>
+<div role="tablist" aria-label="Ngôn ngữ" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{langTabs}}" as="lt" hint-placeholder-count="6">
+<button type="button" role="tab" aria-selected="{{lt.on}}" style="{{lt.style}}">{{lt.label}}</button>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="src-text" style="font-size: 13px; font-weight: 700">Bài thuyết minh tiếng Việt (bản gốc)</label>
+<textarea id="src-text" rows="8" style="padding: 12px; border: 2px solid #1c1a16; border-radius: 6px; font-size: 15px; line-height: 1.6; resize: vertical">[Nội dung thuyết minh hiện có của Quán Ốc Vũ: giới thiệu quán, món ốc nổi bật, lịch sử phố Vĩnh Khánh…]</textarea>
+<p style="margin: 0; font-size: 13px; color: #5d574c">Sửa bản gốc xong bấm "Dịch lại" để cập nhật 5 ngôn ngữ còn lại.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; border-top: 2px solid #1c1a16; padding-top: 16px">
+<button type="button" style="height: 44px; padding: 0 14px; border: 2px solid #1c1a16; border-radius: 6px; background: #fff; font-size: 14px; font-weight: 600">Nghe thử bằng trình duyệt</button>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<button type="button" style="height: 44px; padding: 0 14px; border: 2px solid #1c1a16; border-radius: 6px; background: #fff; font-size: 14px; font-weight: 600">Dịch lại 5 ngôn ngữ</button>
+<button type="button" style="height: 44px; padding: 0 18px; border: 2px solid #1c1a16; border-radius: 6px; background: #00704a; color: #fff; font-size: 14px; font-weight: 700; box-shadow: 3px 3px 0 #1c1a16">Lưu nội dung</button>
+</div>
+</div>
+</section>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tab = 'height:48px;padding:0 20px;margin-bottom:-2px;font-size:15px;font-weight:700;display:flex;gap:8px;align-items:center;border-radius:6px 6px 0 0;';
+    const tabs = [['Toàn quốc', '7/59', 'false'], ['Miền Bắc', '0/11', 'false'], ['Miền Trung', '0/22', 'false'], ['Miền Nam', '7/26', 'true']]
+      .map(([label, n, on]) => ({ label, n, on, style: tab + (on === 'true' ? 'background:#fff;border:2px solid #1c1a16;border-bottom-color:#fff;color:#1c1a16;' : 'background:transparent;border:2px solid transparent;color:#5d574c;') }));
+    const card = 'display:flex;flex-direction:column;gap:10px;align-items:flex-start;padding:16px;border-radius:6px;border:2px solid #1c1a16;color:#1c1a16;cursor:pointer;';
+    const cards = [
+      { name: 'TP. Hồ Chí Minh', ratio: '7/18', w: '39%', sub: '11 điểm mới chưa có bài thuyết minh', on: 'true', style: card + 'background:#e0eee7;box-shadow:3px 3px 0 #1c1a16;' },
+      { name: 'Cần Thơ', ratio: '0/8', w: '0%', sub: 'Chưa có bài nào – cần soạn hoặc dịch', on: 'false', style: card + 'background:#fff;' }
+    ];
+    const codes = ['vi', 'en', 'zh', 'ko', 'ja', 'fr'];
+    const chip = 'min-width:28px;text-align:center;font-family:JetBrains Mono,monospace;font-size:12px;font-weight:700;padding:2px 6px;border-radius:4px;border:1.5px solid #1c1a16;';
+    const langs = (has) => codes.map(code => ({ code, style: chip + (has ? 'background:#e0eee7;color:#00573a;' : 'background:#fff;color:#6b655a;border-style:dashed;') }));
+    const row = 'display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid #d9d4ca;cursor:pointer;';
+    const pois = [
+      ['Quán Ốc Vũ', true, true], ['Chilli – Lẩu Nướng Tự Chọn', true], ['Ốc Đào II', true], ['Quán Ốc Thảo', true],
+      ['Phố ẩm thực Vĩnh Khánh', false], ['Khu ẩm thực Chợ Bến Thành', false], ['Chợ Hồ Thị Kỷ', false]
+    ].map(([name, has, sel]) => ({ name, langs: langs(has), style: row + (sel ? 'background:#e0eee7;' : 'background:#fff;') }));
+    const lt = 'height:40px;padding:0 12px;border-radius:6px;border:2px solid #1c1a16;font-size:13px;font-weight:600;';
+    const langTabs = ['Tiếng Việt', 'English', '中文', '한국어', '日本語', 'Français']
+      .map((label, i) => ({ label, on: i === 0 ? 'true' : 'false', style: lt + (i === 0 ? 'background:#1c1a16;color:#fff;' : 'background:#fff;color:#1c1a16;') }));
+    return { tabs, cards, pois, langTabs };
+  }
+}
+</script>
+</body>
+</html>

@@ -318,6 +318,11 @@ public class PoiController : ControllerBase
             Priority = DefaultPoiPriority,
             ImagePath = poi.ImagePath,
             ImageUrl = BuildImageUrl(poi.ImagePath, baseUrl),
+            Province = poi.Province,
+            Category = poi.Category,
+            Address = poi.Address,
+            OpeningHours = poi.OpeningHours,
+            IsVerified = poi.IsVerified,
             Translations = poi.Translations.Select(t => new PoiTranslationDto
             {
                 Language = t.Language,
@@ -378,6 +383,11 @@ public class PoiController : ControllerBase
 
         public string? ImagePath { get; set; }
         public string? ImageUrl { get; set; }
+        public string? Province { get; set; }
+        public string? Category { get; set; }
+        public string? Address { get; set; }
+        public string? OpeningHours { get; set; }
+        public bool? IsVerified { get; set; }
         public List<PoiTranslationDto>? Translations { get; set; }
     }
 
