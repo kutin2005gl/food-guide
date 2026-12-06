@@ -1,0 +1,32 @@
+## Report: 68-audio-cache-status
+Worker: Claude Sonnet 5.5
+
+- Summary: /audio now shows the real server MP3 state per language next to the existing state. A new read-only endpoint `GET /api/Audio/status?poiIds=1,2,3` (Admin + Staff) returns `[{ poiId, language, state }]` with state `cached | notCached | notConfigured | tooLong`. It makes one translation query and no TTS or Azure calls. Staff only get POIs in their scope (`p.Id == scope || p.ParentPoiId == scope`); out-of-scope IDs are dropped. The existing "Nghe được" state and filter are unchanged.
+- Backend:
+  - `IAudioCacheService.GetState(text, language)` is new and only checks the cache file.
+  - The voice, locale and key computation moved into private helpers (`ResolveVoice`, `Plan`) that `GetOrCreateAsync` and `GetState` share, so both compute the same key.
+  - The endpoint uses the same rule as the public `Get`: the first translation by Id per POI and language. It accepts at most 500 IDs and returns 400 for bad input.
+- UI (`AudioManagement.razor` and `.css`):
+  - A badge `.audio-server` shows "Đã có MP3", "Chưa tạo MP3", "Chỉ giọng máy" or "Bài quá dài". It only appears when the language has text.
+  - The state loads when a POI is selected and again after "Tạo lại" succeeds. If the lookup fails, the badge is hidden and the page still works.
+  - Colours reuse the existing palette (ok, none, warn tints).
+- Files changed:
+  - `WebAPI/Services/Interfaces/IAudioCacheService.cs`
+  - `WebAPI/Services/AudioCacheService.cs`
+  - `WebAPI/Controllers/AudioController.cs`
+  - `WebAdmin/Components/Pages/AudioManagement.razor`
+  - `WebAdmin/Components/Pages/AudioManagement.razor.css`
+  - `tests/WebAPI.Tests/AudioStatusTests.cs` (new, 5 tests)
+  - `tests/e2e/specs/content.spec.ts` (+3 lines)
+  - `.lead/reports/68-audio-cache-status.md`
+- Commands run + result:
+  - `dotnet build FoodGuide.Tests.slnx`: 0 errors, 0 warnings.
+  - `dotnet test FoodGuide.Tests.slnx`: 208 passed, 0 failed.
+  - `dotnet build WebAdmin/WebAdmin.csproj`: 0 errors. It reports 2 NU1510 warnings about `Microsoft.Extensions.Http`. WebAdmin is not in the Tests solution, and I did not touch that package reference.
+  - e2e from `tests/e2e` with `CI=1 AzureTts__Key=dummy npm test -- --grep-invert @readme`: 59 passed, including axe.
+    - Port 5843 was busy at first, so I retried every 45 s until it was free. I did not kill any process.
+    - The log shows TranslateService 429 warnings from the Google translator. They come from other specs and do not fail anything.
+- Open issues / questions for lead:
+  - Not committed, as instructed. `.lead/tasks/68-audio-cache-status.md` is still untracked.
+  - "Bài quá dài" (text over 5000 characters) is a label I added. The brief only listed three.
+  - The status only loads for the selected POI, not the whole list, to keep it cheap. A per-row MP3 badge in the list would need a batched call.

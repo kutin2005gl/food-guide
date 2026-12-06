@@ -136,9 +136,18 @@
                                             <strong>@lang.Name</strong>
                                             <span>@(text == null ? "Chưa có bài thuyết minh" : $"{text.Length} ký tự")</span>
                                         </span>
-                                        <span class="audio-state @StateClass(state)">
-                                            <i class="bi @StateIcon(state)" aria-hidden="true"></i>
-                                            @StateLabel(state)
+                                        <span class="audio-states">
+                                            <span class="audio-state @StateClass(state)">
+                                                <i class="bi @StateIcon(state)" aria-hidden="true"></i>
+                                                @StateLabel(state)
+                                            </span>
+                                            @if (text != null && serverStates.TryGetValue(Key(poi.Id, lang.Code), out var server))
+                                            {
+                                                <span class="audio-server @ServerClass(server)" title="Trạng thái file MP3 trên máy chủ">
+                                                    <i class="bi @ServerIcon(server)" aria-hidden="true"></i>
+                                                    @ServerLabel(server)
+                                                </span>
+                                            }
                                         </span>
                                         @if (CanEdit)
                                         {
@@ -211,6 +220,7 @@
     private string? confirmKey;
     private string? busyKey;
     private readonly HashSet<string> failed = [];
+    private readonly Dictionary<string, string> serverStates = [];
 
     [SupplyParameterFromQuery(Name = RegionSelection.RegionQuery)] public string? Mien { get; set; }
     [SupplyParameterFromQuery(Name = RegionSelection.ProvinceQuery)] public string? Tinh { get; set; }
@@ -286,6 +296,57 @@
         _ => "bi-dash-circle"
     };
 
+    // Trạng thái file MP3 trên máy chủ (cache Azure TTS), tra cứu chỉ-đọc từ GET /api/Audio/status; thiếu khóa = chưa biết nên không hiện nhãn.
+    private static string ServerLabel(string state) => state switch
+    {
+        "cached" => "Đã có MP3",
+        "notCached" => "Chưa tạo MP3",
+        "tooLong" => "Bài quá dài",
+        _ => "Chỉ giọng máy"
+    };
+
+    private static string ServerClass(string state) => state switch
+    {
+        "cached" => "is-ok",
+        "notCached" => "is-none",
+        _ => "is-warn"
+    };
+
+    private static string ServerIcon(string state) => state switch
+    {
+        "cached" => "bi-file-earmark-music-fill",
+        "notCached" => "bi-file-earmark-music",
+        _ => "bi-robot"
+    };
+
+    private sealed record AudioStatusRow(int PoiId, string Language, string State);
+
+    private async Task LoadServerStatesAsync(int poiId)
+    {
+        if (poiId <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var rows = await Api.Client.GetFromJsonAsync<List<AudioStatusRow>>($"/api/Audio/status?poiIds={poiId}") ?? [];
+            foreach (var key in serverStates.Keys.Where(k => k.StartsWith($"{poiId}:")).ToList())
+            {
+                serverStates.Remove(key);
+            }
+
+            foreach (var row in rows)
+            {
+                serverStates[Key(row.PoiId, row.Language)] = row.State;
+            }
+        }
+        catch (Exception)
+        {
+            // Không tra được thì ẩn nhãn MP3; trang vẫn dùng được.
+        }
+    }
+
     protected override async Task OnInitializedAsync()
     {
         if (!Session.IsLoggedIn)
@@ -315,6 +376,8 @@
             {
                 selectedPoiId = (pois.FirstOrDefault(p => p.Id == Session.PoiId) ?? pois[0]).Id;
             }
+
+            await LoadServerStatesAsync(selectedPoiId);
         }
         catch (Exception ex)
         {
@@ -330,11 +393,12 @@
         await LoadAsync();
     }
 
-    private void OnSelected(int id)
+    private async Task OnSelected(int id)
     {
         selectedPoiId = id;
         confirmKey = null;
         ClearMessage();
+        await LoadServerStatesAsync(id);
     }
 
     // Công dụng: nghe thử bằng giọng máy của trình duyệt (miễn phí, không gọi Azure).
@@ -383,6 +447,7 @@
             {
                 failed.Remove(key);
                 SetMessage($"Đã tạo lại audio {LanguageNameOf(language)} cho {poi.Name}.", false);
+                await LoadServerStatesAsync(poi.Id);
             }
             else
             {
