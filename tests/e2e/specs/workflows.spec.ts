@@ -1,6 +1,6 @@
 import type { Locator, TestInfo } from '@playwright/test';
 import { capture, expect, login, navigate, openLogin, openMainMenu, seededPoi, test, waitForPoiPageAfterLogin } from './fixtures';
-import { checkRestoredPoiMap, createAndEditPoi, createAndReorderTour } from './journeys';
+import { checkRestoredPoiMap, createAndEditPoi, createAndReorderTour, seedTourPois } from './journeys';
 
 test('Đăng nhập bằng bàn phím và đăng xuất @flow', async ({ page }) => {
   await openLogin(page);
@@ -100,8 +100,10 @@ test('Điểm đến: tải, dữ liệu rỗng, lỗi 503 và thử lại @flow
   }
 });
 
-test('Tour: tạo hai điểm dừng và cập nhật thứ tự @flow', async ({ page, request }, info) => {
+test('Tour: tạo tour 3 điểm cùng tỉnh, đổi thứ tự và lưu @flow', async ({ page, request }, info) => {
+  const name = workflowName('Tour kiểm thử', info);
+  seedTourPois(name);
   await login(page);
   await navigate(page, 'Tour', '/tours');
-  await createAndReorderTour(page, request, workflowName('Tour kiểm thử', info));
+  await createAndReorderTour(page, request, name);
 });

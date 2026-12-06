@@ -6,8 +6,8 @@ const pages = [
   { name: 'Đăng nhập', path: '/login', heading: 'Đăng nhập Admin', target: 'form .fg-btn-primary' },
   { name: 'Tổng quan', path: '/', heading: homeHeading, target: 'main .fg-btn-primary' },
   { name: 'Điểm đến', path: '/pois', heading: 'Điểm đến', target: 'main .fg-btn-primary' },
-  { name: 'Tour', path: '/tours', heading: 'Quản lý Tour', target: 'main .fg-btn-primary' },
-  { name: 'Mã QR', path: '/qr', heading: 'Quản lý QR Code & Tọa độ', target: '.qr-actions .fg-btn-primary' },
+  { name: 'Tour', path: '/tours', heading: 'Tour', target: 'main .fg-btn-primary' },
+  { name: 'Mã QR', path: '/qr', heading: 'Mã QR', target: '.qr-actions .fg-btn' },
   { name: 'Thống kê', path: '/analytics', heading: 'Thống kê', target: 'main .range-option' },
   { name: 'Giám sát', path: '/monitoring', heading: 'Giám sát hệ thống', target: 'main .fg-btn-primary' },
   { name: 'Tài khoản', path: '/users', heading: 'Tài khoản', target: 'main .fg-btn-primary' },
@@ -23,15 +23,20 @@ const ready: Record<string, (page: Page) => Promise<void>> = {
     await expect(page.locator('.leaflet-overlay-pane path.leaflet-interactive').first()).toBeVisible();
   },
   '/tours': async page => {
+    await expect(page.getByRole('tablist', { name: 'Miền' })).toBeVisible();
     await expect(page.getByRole('heading', { name: seededTour })).toBeVisible();
   },
   '/qr': async page => {
+    await expect(page.getByRole('tablist', { name: 'Miền' })).toBeVisible();
+    // Region lists are paged, so find the seeded POI by searching the whole country.
+    await page.getByLabel('Tìm khắp cả nước').fill(seededPoi);
     const image = page.getByRole('img', { name: `QR ${seededPoi}`, exact: true });
     await expect(image).toBeVisible();
     await expect.poll(() => image.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     const card = page.locator('.qr-card').filter({ has: image });
-    await expect(card.getByRole('link', { name: 'Mở trang' })).toHaveAttribute('href', /\/p\/\d+$/);
-    await expect(card.getByRole('link', { name: 'Tải QR' })).toHaveAttribute('download', /\.png$/);
+    await expect(card.getByRole('link', { name: 'Mở trang giới thiệu' })).toHaveAttribute('href', /\/p\/\d+$/);
+    await expect(card.getByRole('link', { name: `Tải PNG mã QR ${seededPoi}` })).toHaveAttribute('download', /\.png$/);
+    await expect(card.getByRole('button', { name: `Sao chép link của ${seededPoi}` })).toBeVisible();
   },
   '/analytics': async page => {
     await expect(page.getByRole('region', { name: 'Tổng quan số liệu' })).toBeVisible();

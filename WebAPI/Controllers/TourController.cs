@@ -136,9 +136,10 @@ public class TourController(AppDbContext db, TourTranslationService translationS
             return BadRequest("Danh sách POI không được để trống.");
         }
 
-        if (!await AllPoisExist(dto.PoiIds))
+        var stopError = await ValidateStopsAsync(dto.PoiIds, cancellationToken);
+        if (stopError != null)
         {
-            return BadRequest("Tour chứa POI không tồn tại.");
+            return BadRequest(stopError);
         }
 
         var tour = new Tour
@@ -185,9 +186,10 @@ public class TourController(AppDbContext db, TourTranslationService translationS
         if (tour == null) return NotFound();
 
         var poiIds = dto.PoiIds.Distinct().ToList();
-        if (!await AllPoisExist(poiIds))
+        var stopError = await ValidateStopsAsync(poiIds, cancellationToken);
+        if (stopError != null)
         {
-            return BadRequest("Tour chứa POI không tồn tại.");
+            return BadRequest(stopError);
         }
 
         var name = dto.Name.Trim();
@@ -269,11 +271,47 @@ public class TourController(AppDbContext db, TourTranslationService translationS
         return Ok();
     }
 
-    private async Task<bool> AllPoisExist(IEnumerable<int> poiIds)
+    // Công dụng: kiểm tra các điểm dừng khi lưu tour: tồn tại, đang hoạt động và cùng một tỉnh/thành.
+    // Quán lấy tỉnh của khu chứa nó. Tour cũ đã lưu trước luật này vẫn đọc bình thường; luật chỉ áp khi lưu.
+    private async Task<string?> ValidateStopsAsync(IEnumerable<int> poiIds, CancellationToken cancellationToken)
     {
         var distinctIds = poiIds.Distinct().ToArray();
-        return distinctIds.Length == 0 ||
-            await _db.Pois.CountAsync(poi => distinctIds.Contains(poi.Id)) == distinctIds.Length;
+        if (distinctIds.Length == 0)
+        {
+            return null;
+        }
+
+        var stops = await _db.Pois.AsNoTracking()
+            .Where(poi => distinctIds.Contains(poi.Id))
+            .Select(poi => new
+            {
+                poi.Id,
+                poi.Name,
+                poi.IsActive,
+                poi.Province,
+                ParentProvince = poi.ParentPoi != null ? poi.ParentPoi.Province : null
+            })
+            .ToListAsync(cancellationToken);
+        if (stops.Count != distinctIds.Length)
+        {
+            return "Tour chứa POI không tồn tại.";
+        }
+
+        var inactive = stops.Where(stop => !stop.IsActive).Select(stop => stop.Name).ToList();
+        if (inactive.Count > 0)
+        {
+            return $"Tour chứa điểm đã ngừng hoạt động: {string.Join(", ", inactive)}.";
+        }
+
+        var provinces = distinctIds
+            .Select(id => stops.First(stop => stop.Id == id))
+            .Select(stop => string.IsNullOrWhiteSpace(stop.ParentProvince) ? stop.Province : stop.ParentProvince)
+            .GroupBy(ProvinceName.Key)
+            .Select(group => group.Select(name => name?.Trim()).FirstOrDefault(name => !string.IsNullOrEmpty(name)) ?? "Chưa rõ tỉnh")
+            .ToList();
+        return provinces.Count > 1
+            ? $"Tour chỉ gồm điểm trong cùng một tỉnh/thành. Đang có: {string.Join(", ", provinces)}."
+            : null;
     }
 
     private async Task<string> GetLanguageAsync(string? lang, CancellationToken cancellationToken)
