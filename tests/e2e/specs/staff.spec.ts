@@ -69,7 +69,14 @@ test('Staff chỉ thấy chức năng được cấp quyền và sửa POI phụ
   await expect(page.getByLabel('Tìm khắp cả nước')).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Lọc' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: `Thao tác cho ${name}` })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Thêm POI', includeHidden: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Thêm khu ẩm thực', includeHidden: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Thêm quán', includeHidden: true })).toHaveCount(0);
+  // Staff cannot see or change the parent, province or category.
+  await page.getByRole('button', { name: `Sửa ${name}`, exact: true }).click();
+  await expect(page.getByLabel('Thuộc khu')).toHaveCount(0);
+  await expect(page.getByLabel('Tỉnh/thành')).toHaveCount(0);
+  await expect(page.getByLabel('Loại', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Đóng biểu mẫu' }).click();
   await expect(page.locator('.poi-btn-danger')).toHaveCount(0);
   await page.getByRole('button', { name: `Sửa ${name}`, exact: true }).click();
   await page.getByLabel('Bán kính kích hoạt (m)').fill('55');

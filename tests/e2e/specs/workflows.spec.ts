@@ -45,7 +45,8 @@ async function expectKeyboardFocus(control: Locator) {
 
 function workflowName(prefix: string, info: TestInfo) {
   // A previous attempt may already have written to the shared database.
-  const name = `${prefix} ${info.project.name}`;
+  // --repeat-each runs the same test again on the same database, so the repeat index is part of the name too.
+  const name = info.repeatEachIndex ? `${prefix} ${info.project.name} ${info.repeatEachIndex}` : `${prefix} ${info.project.name}`;
   return info.retry ? `${name} (${info.retry + 1})` : name;
 }
 
