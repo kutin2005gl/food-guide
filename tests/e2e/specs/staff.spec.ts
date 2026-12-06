@@ -56,9 +56,12 @@ test('Staff chỉ thấy chức năng được cấp quyền và sửa POI phụ
   }
 
   await navigate(page, 'Nội dung thuyết minh', '/translations');
-  await expect(page.locator('#translation-poi-select option:not([value="0"])')).toHaveText([name]);
+  await expect(page.locator('.cb-row-name')).toHaveText([name]);
+  await expect(page.locator('#content-detail-title')).toHaveText(name);
+  await expect(page.getByRole('tablist', { name: 'Miền' })).toHaveCount(0);
   await navigate(page, 'Quản lý Audio', '/audio');
-  await expect(page.locator('#audio-poi-select option:not([value="0"])')).toHaveText([name]);
+  await expect(page.locator('.cb-row-name')).toHaveText([name]);
+  await expect(page.locator('#audio-detail-title')).toHaveText(name);
   await navigate(page, 'Mã QR', '/qr');
   await expect(page.locator('.qr-card h3')).toHaveText([name]);
   // Staff see only what API gives them: no region bar or nationwide search.

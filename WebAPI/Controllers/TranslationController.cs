@@ -85,6 +85,10 @@ public class TranslationController : ControllerBase
         var refreshExisting = dto.Language == "vi";
         var (source, existingTranslations) = await SaveSourceAsync(dto);
 
+        // Translate = false: chỉ lưu bản nguồn, để người soạn bấm "Dịch lại" khi sẵn sàng.
+        if (!dto.Translate)
+            return Ok(new { message = "Đã lưu bản gốc. Bấm “Dịch lại” để cập nhật các ngôn ngữ còn lại." });
+
         var supportedLanguages = await _db.SupportedLanguages.Select(l => l.Code).ToListAsync();
         var targetLanguages = supportedLanguages
             .Select(NormalizeLanguage)
@@ -191,4 +195,4 @@ public class TranslationController : ControllerBase
     private static string NormalizeLanguage(string language) => language.Trim().ToLowerInvariant();
 }
 
-public record TranslationDto(int PoiId, string Language, string Text);
+public record TranslationDto(int PoiId, string Language, string Text, bool Translate = true);

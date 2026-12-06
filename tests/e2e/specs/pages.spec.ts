@@ -11,8 +11,8 @@ const pages = [
   { name: 'Thống kê', path: '/analytics', heading: 'Thống kê', target: 'main .range-option' },
   { name: 'Giám sát', path: '/monitoring', heading: 'Giám sát hệ thống', target: 'main .fg-btn-primary' },
   { name: 'Tài khoản', path: '/users', heading: 'Tài khoản', target: 'main .fg-btn-primary' },
-  { name: 'Nội dung thuyết minh', path: '/translations', heading: 'Quản lý bản dịch', target: '#translation-poi-select' },
-  { name: 'Quản lý Audio', path: '/audio', heading: 'Quản lý nội dung thuyết minh', target: '#audio-poi-select' },
+  { name: 'Nội dung thuyết minh', path: '/translations', heading: 'Nội dung thuyết minh', target: '#content-search' },
+  { name: 'Quản lý Audio', path: '/audio', heading: 'Audio thuyết minh', target: '#audio-search' },
   { name: 'Quản lý Ngôn ngữ', path: '/languagesetting', heading: 'Cấu hình ngôn ngữ', target: 'main .fg-btn-primary' },
 ];
 
@@ -78,10 +78,15 @@ const ready: Record<string, (page: Page) => Promise<void>> = {
     await expect(page.getByRole('tablist', { name: 'Miền' })).toBeVisible();
   },
   '/translations': async page => {
-    await expect(page.getByLabel('Điểm tham quan', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Tìm khắp cả nước')).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Miền' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Lọc' }).getByRole('button', { name: 'Thiếu bản dịch' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Dịch tất cả' })).toHaveCount(0);
   },
   '/audio': async page => {
-    await expect(page.getByRole('combobox', { name: 'Chọn điểm tham quan', exact: true })).toBeVisible();
+    await expect(page.getByLabel('Tìm khắp cả nước')).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Miền' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Lọc' }).getByRole('button', { name: 'Nghe được' })).toBeVisible();
   },
   '/languagesetting': async page => {
     await expect(page.getByRole('table')).toBeVisible();

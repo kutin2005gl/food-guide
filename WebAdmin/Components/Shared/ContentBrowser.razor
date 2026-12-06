@@ -1,0 +1,400 @@
+@using WebAdmin.Services
+@inject IJSRuntime JS
+
+@* Khung duyệt dùng chung cho Nội dung thuyết minh và Audio: miền → tỉnh → danh sách khu ▸ quán + vùng chi tiết bên phải.
+   Trang quyết định ý nghĩa bộ lọc (Chips/MatchChip), huy hiệu từng dòng (RowBadge) và nội dung vùng chi tiết (Detail). *@
+<div class="cb">
+    @if (ShowRegions)
+    {
+        <div class="cb-search">
+            <label class="cb-search-label" for="@SearchId">Tìm khắp cả nước</label>
+            <input id="@SearchId" type="search" class="form-control" placeholder="Tên khu, quán, tỉnh…"
+                   autocomplete="off" value="@searchTerm" @oninput="OnSearchInput" />
+        </div>
+
+        <RegionBrowser Id="@($"{Id}-region")"
+                       Entries="entries"
+                       Selection="selection"
+                       SelectionChanged="OnSelectionChanged"
+                       Summary="Summary" />
+    }
+
+    <div class="cb-split">
+        <section class="cb-list-card" aria-labelledby="@($"{Id}-list-title")">
+            <div class="cb-list-head">
+                <div class="cb-list-title-row">
+                    <h2 id="@($"{Id}-list-title")">
+                        <span>@ScopeTitle</span>
+                        <span> · <span class="fg-mono">@shownPoiCount</span> điểm</span>
+                    </h2>
+                    @if (IsSearching)
+                    {
+                        <button type="button" class="cb-link" @onclick="ClearSearch">Xóa tìm kiếm</button>
+                    }
+                    else if (ShowRegions && selection.ProvinceKey != null)
+                    {
+                        <button type="button" class="cb-link" @onclick="ClearProvince">Bỏ chọn tỉnh</button>
+                    }
+                </div>
+                @if (Chips.Count > 1)
+                {
+                    <div class="cb-chips" role="group" aria-label="Lọc">
+                        @foreach (var (value, label) in Chips)
+                        {
+                            <button type="button" class="cb-chip @(chip == value ? "is-on" : "")"
+                                    aria-pressed="@(chip == value ? "true" : "false")"
+                                    @onclick="() => SetChip(value)">@label</button>
+                        }
+                    </div>
+                }
+            </div>
+
+            @if (groups.Count == 0)
+            {
+                <div class="cb-empty" role="status">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <h3>Không tìm thấy điểm phù hợp</h3>
+                    <p>@(IsSearching ? $"Không có khu hay quán nào khớp với “{searchTerm.Trim()}”." : "Không có điểm nào khớp bộ lọc hiện tại.")</p>
+                    @if (IsSearching || chip != Chips[0].Value)
+                    {
+                        <button type="button" class="fg-btn" @onclick="ResetFilters">Đặt lại bộ lọc</button>
+                    }
+                </div>
+            }
+            else
+            {
+                <ul class="cb-list">
+                    @foreach (var group in groups.Take(visibleCount))
+                    {
+                        var open = IsOpen(group);
+                        <li class="cb-group" @key="group.Top.Id">
+                            <div class="cb-row @(group.Top.Id == SelectedId ? "is-selected" : "")">
+                                @if (group.Kids.Count > 0)
+                                {
+                                    <button type="button" class="cb-toggle"
+                                            aria-expanded="@(open ? "true" : "false")"
+                                            aria-label="@(open ? "Thu gọn" : "Mở") các quán của @group.Top.Name"
+                                            @onclick="() => Toggle(group)">
+                                        <i class="bi @(open ? "bi-caret-down-fill" : "bi-caret-right-fill")" aria-hidden="true"></i>
+                                    </button>
+                                }
+                                else
+                                {
+                                    <span class="cb-toggle-gap" aria-hidden="true"></span>
+                                }
+                                <button type="button" class="cb-row-main" id="@RowId(group.Top.Id)"
+                                        aria-pressed="@(group.Top.Id == SelectedId ? "true" : "false")"
+                                        @onclick="() => Select(group.Top.Id)">
+                                    <span class="cb-row-text">
+                                        <span class="cb-row-name">@group.Top.Name</span>
+                                        @if (group.TotalKids > 0)
+                                        {
+                                            <span class="cb-row-sub">@group.TotalKids quán</span>
+                                        }
+                                        else if (IsSearching || !selection.IsScoped)
+                                        {
+                                            <span class="cb-row-sub">@RegionCatalog.Resolve(group.Top.Province).Name</span>
+                                        }
+                                    </span>
+                                    @if (RowBadge != null)
+                                    {
+                                        <span class="cb-row-badge">@RowBadge(group.Top)</span>
+                                    }
+                                </button>
+                            </div>
+                            @if (open && group.Kids.Count > 0)
+                            {
+                                <ul class="cb-kids">
+                                    @foreach (var kid in group.Kids)
+                                    {
+                                        <li @key="kid.Id">
+                                            <div class="cb-row is-child @(kid.Id == SelectedId ? "is-selected" : "")">
+                                                <button type="button" class="cb-row-main" id="@RowId(kid.Id)"
+                                                        aria-pressed="@(kid.Id == SelectedId ? "true" : "false")"
+                                                        @onclick="() => Select(kid.Id)">
+                                                    <span class="cb-row-text">
+                                                        <span class="cb-row-name">@kid.Name</span>
+                                                    </span>
+                                                    @if (RowBadge != null)
+                                                    {
+                                                        <span class="cb-row-badge">@RowBadge(kid)</span>
+                                                    }
+                                                </button>
+                                            </div>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </li>
+                    }
+                </ul>
+                @if (groups.Count > visibleCount)
+                {
+                    <div class="cb-more">
+                        <span>Hiện <span class="fg-mono">@visibleCount</span> / <span class="fg-mono">@groups.Count</span> nhóm</span>
+                        <button type="button" class="fg-btn" @onclick="ShowMore">Hiện thêm</button>
+                    </div>
+                }
+            }
+        </section>
+
+        <section class="cb-detail" id="@($"{Id}-detail")">
+            @Detail
+        </section>
+    </div>
+</div>
+
+@code {
+    private sealed record Group(ContentPoi Top, List<ContentPoi> Kids, int TotalKids);
+
+    private const int PageSize = 30;
+
+    /// <summary>Tiền tố id để hai trang không trùng id; vùng chi tiết nên có tiêu đề id="{Id}-detail-title" để nhận focus.</summary>
+    [Parameter] public string Id { get; set; } = "content";
+
+    /// <summary>Các POI trang được xem (API đã lọc theo quyền).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ContentPoi> Pois { get; set; } = [];
+
+    /// <summary>Admin: có thanh miền/tỉnh và ô tìm khắp cả nước. Staff: chỉ danh sách khu ▸ quán được giao.</summary>
+    [Parameter] public bool ShowRegions { get; set; } = true;
+
+    [Parameter] public string? Mien { get; set; }
+    [Parameter] public string? Tinh { get; set; }
+
+    /// <summary>Phân loại một điểm cho thanh tiến độ của thẻ tỉnh.</summary>
+    [Parameter, EditorRequired] public Func<ContentPoi, RegionMetric> Metric { get; set; } = _ => RegionMetric.Other;
+
+    /// <summary>Dòng tóm tắt dưới mỗi thẻ tỉnh.</summary>
+    [Parameter] public Func<RegionStats, string>? Summary { get; set; }
+
+    /// <summary>Các chip lọc (giá trị, nhãn); chip đầu tiên là "Tất cả".</summary>
+    [Parameter] public IReadOnlyList<(string Value, string Label)> Chips { get; set; } = [("all", "Tất cả")];
+
+    /// <summary>Điểm có khớp chip đang chọn không.</summary>
+    [Parameter] public Func<ContentPoi, string, bool> MatchChip { get; set; } = (_, _) => true;
+
+    /// <summary>Huy hiệu bên phải mỗi dòng (trạng thái nội dung hoặc audio).</summary>
+    [Parameter] public RenderFragment<ContentPoi>? RowBadge { get; set; }
+
+    [Parameter] public int SelectedId { get; set; }
+    [Parameter] public EventCallback<int> SelectedIdChanged { get; set; }
+
+    /// <summary>Vùng chi tiết bên phải (trình soạn nội dung hoặc bảng audio).</summary>
+    [Parameter] public RenderFragment? Detail { get; set; }
+
+    private RegionSelection selection = RegionSelection.All;
+    private List<RegionBrowserEntry> entries = [];
+    private List<Group> groups = [];
+    private readonly HashSet<int> opened = [];
+    private readonly HashSet<int> closed = [];
+    private string searchTerm = "";
+    private string chip = "all";
+    private int visibleCount = PageSize;
+    private int shownPoiCount;
+    private bool focusDetail;
+
+    private string SearchId => $"{Id}-search";
+
+    private bool IsSearching => ShowRegions && !string.IsNullOrWhiteSpace(searchTerm);
+
+    private string ScopeTitle
+    {
+        get
+        {
+            if (!ShowRegions)
+            {
+                return "Điểm được giao";
+            }
+
+            if (IsSearching)
+            {
+                return $"Kết quả cho “{searchTerm.Trim()}”";
+            }
+
+            if (RegionCatalog.FindByKey(selection.ProvinceKey) is { } province)
+            {
+                return province.Name;
+            }
+
+            return selection.Region is { } region ? RegionCatalog.RegionName(region) : "Toàn quốc";
+        }
+    }
+
+    private static string RowId(int id) => $"cb-row-{id}";
+
+    protected override void OnParametersSet()
+    {
+        if (Chips.Count > 0 && Chips.All(c => c.Value != chip))
+        {
+            chip = Chips[0].Value;
+        }
+
+        var next = ShowRegions ? RegionSelection.FromQuery(Mien, Tinh) : RegionSelection.All;
+        if (next != selection)
+        {
+            selection = next;
+            visibleCount = PageSize;
+        }
+
+        entries = Pois.Select(p => new RegionBrowserEntry(p.Province, Metric(p))).ToList();
+        Refilter();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusDetail)
+        {
+            return;
+        }
+
+        focusDetail = false;
+        try
+        {
+            // Điện thoại: vùng chi tiết nằm dưới danh sách nên cuộn tới đó; mọi màn hình: đưa focus vào tiêu đề để bàn phím/trình đọc màn hình thấy.
+            await JS.InvokeVoidAsync("eval",
+                $"(() => {{ const el = document.getElementById('{Id}-detail-title'); if (!el) return; " +
+                "if (window.matchMedia('(max-width: 991px)').matches) el.scrollIntoView({ block: 'start' }); " +
+                "el.focus({ preventScroll: true }); })()");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException)
+        {
+            // Chỉ là tiện ích cuộn/focus.
+        }
+    }
+
+    // Công dụng: gom POI thành nhóm khu ▸ quán theo miền/tỉnh, tìm kiếm và chip đang chọn.
+    private void Refilter()
+    {
+        var byParent = Pois.Where(p => p.ParentPoiId != null)
+            .GroupBy(p => p.ParentPoiId!.Value)
+            .ToDictionary(g => g.Key, g => g.OrderBy(p => p.Name, StringComparer.CurrentCulture).ToList());
+        var ids = Pois.Select(p => p.Id).ToHashSet();
+        // Quán mà khu của nó không nằm trong danh sách (Staff chỉ giữ một quán) vẫn là một dòng riêng.
+        var tops = Pois.Where(p => p.ParentPoiId == null || !ids.Contains(p.ParentPoiId.Value)).ToList();
+        var needle = IsSearching ? RegionCatalog.Fold(searchTerm) : null;
+
+        bool SearchOk(ContentPoi p) => needle == null ||
+            RegionCatalog.Fold($"{p.Name} {p.Address} {p.Province} {RegionCatalog.Resolve(p.Province).Name} {p.ParentName}").Contains(needle);
+        bool InScope(ContentPoi p)
+        {
+            if (needle != null || !ShowRegions)
+            {
+                return true;
+            }
+
+            var province = RegionCatalog.Resolve(p.Province);
+            return (selection.Region == null || province.Region == selection.Region) &&
+                   (selection.ProvinceKey == null || province.Key == selection.ProvinceKey);
+        }
+
+        var result = new List<Group>();
+        foreach (var top in tops.Where(InScope))
+        {
+            var kids = byParent.GetValueOrDefault(top.Id) ?? [];
+            var topMatches = SearchOk(top);
+            var shownKids = kids.Where(k => MatchChip(k, chip) && (topMatches || SearchOk(k))).ToList();
+            if ((topMatches && MatchChip(top, chip)) || shownKids.Count > 0)
+            {
+                result.Add(new Group(top, shownKids, kids.Count));
+            }
+        }
+
+        groups = result
+            .OrderBy(g => RegionCatalog.Resolve(g.Top.Province).Key == RegionCatalog.UnknownProvinceKey)
+            .ThenBy(g => g.Top.Name, StringComparer.CurrentCulture)
+            .ToList();
+        shownPoiCount = groups.Sum(g => 1 + g.Kids.Count);
+    }
+
+    // Mở sẵn khi đang tìm, đang lọc, đã chọn tỉnh hoặc là Staff; người dùng bấm ▸/▾ thì theo lựa chọn của họ.
+    private bool IsOpen(Group group)
+    {
+        if (opened.Contains(group.Top.Id))
+        {
+            return true;
+        }
+
+        if (closed.Contains(group.Top.Id))
+        {
+            return false;
+        }
+
+        return IsSearching || chip != Chips[0].Value || selection.ProvinceKey != null || !ShowRegions;
+    }
+
+    private void Toggle(Group group)
+    {
+        if (IsOpen(group))
+        {
+            opened.Remove(group.Top.Id);
+            closed.Add(group.Top.Id);
+        }
+        else
+        {
+            closed.Remove(group.Top.Id);
+            opened.Add(group.Top.Id);
+        }
+    }
+
+    private async Task Select(int id)
+    {
+        focusDetail = true;
+        await SelectedIdChanged.InvokeAsync(id);
+    }
+
+    private void OnSelectionChanged(RegionSelection next)
+    {
+        selection = next;
+        visibleCount = PageSize;
+        Refilter();
+    }
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        searchTerm = e.Value?.ToString() ?? "";
+        visibleCount = PageSize;
+        Refilter();
+    }
+
+    private void ClearSearch()
+    {
+        searchTerm = "";
+        visibleCount = PageSize;
+        Refilter();
+    }
+
+    private void ClearProvince()
+    {
+        selection = new RegionSelection(selection.Region, null);
+        visibleCount = PageSize;
+        Refilter();
+        var uri = Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            [RegionSelection.RegionQuery] = selection.Region is { } r ? RegionCatalog.RegionSlug(r) : null,
+            [RegionSelection.ProvinceQuery] = null,
+        });
+        if (uri != Nav.Uri)
+        {
+            Nav.NavigateTo(uri, replace: true);
+        }
+    }
+
+    private void SetChip(string value)
+    {
+        chip = value;
+        visibleCount = PageSize;
+        Refilter();
+    }
+
+    private void ResetFilters()
+    {
+        searchTerm = "";
+        chip = Chips[0].Value;
+        visibleCount = PageSize;
+        Refilter();
+    }
+
+    private void ShowMore() => visibleCount += PageSize;
+
+    [Inject] private NavigationManager Nav { get; set; } = default!;
+}
