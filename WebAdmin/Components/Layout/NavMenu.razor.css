@@ -18,6 +18,37 @@
     white-space: nowrap;
 }
 
+.brand {
+    align-items: center;
+    display: flex;
+    gap: var(--space-2);
+}
+
+.brand-logo {
+    flex: none;
+    height: 2rem;
+    width: 2rem;
+}
+
+.brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+    min-width: 0;
+}
+
+.brand-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.brand-sub {
+    color: var(--fg-muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
 .navbar-toggler {
     appearance: none;
     background: var(--fg-surface) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='%231c1a16' stroke-linecap='round' stroke-width='2' d='M5 8h20M5 15h20M5 22h20'/%3e%3c/svg%3e") no-repeat center / 1.5rem;
