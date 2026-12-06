@@ -98,6 +98,37 @@ public sealed class TranslationTests
     }
 
     [Fact]
+    public async Task SavingWithTranslateFalseOnlyStoresTheSourceText()
+    {
+        const string sourceText = "Chỉ lưu bản gốc, chưa dịch.";
+        var calls = 0;
+        await using var factory = new ApiFactory();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<TranslateService>(new StubTranslator((_, _, _) =>
+            {
+                calls++;
+                return Task.FromResult(("Dịch tự động", true));
+            }))));
+        using var admin = host.CreateClient();
+        await factory.AuthenticateAsAdminAsync(admin);
+        await using var database = factory.OpenDatabaseContext();
+        var english = (await database.Translations.AsNoTracking()
+            .SingleAsync(t => t.PoiId == 1 && t.Language == "en")).Text;
+
+        using var save = await admin.PostAsJsonAsync("/api/translation",
+            new { poiId = 1, language = "vi", text = sourceText, translate = false });
+        Assert.Equal(HttpStatusCode.OK, save.StatusCode);
+        var result = await save.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Contains("Dịch lại", result.GetProperty("message").GetString());
+
+        var translations = await database.Translations.AsNoTracking().Where(t => t.PoiId == 1)
+            .ToDictionaryAsync(t => t.Language, t => t.Text);
+        Assert.Equal(sourceText, translations["vi"]);
+        Assert.Equal(english, translations["en"]);
+        Assert.Equal(0, calls);
+    }
+
+    [Fact]
     public async Task TranslationFailureDoesNotReplaceAnExistingTranslationWithSourceText()
     {
         const string sourceText = "Nội dung nguồn mới.";

@@ -1,41 +1,40 @@
 @page "/translations"
 @rendermode InteractiveServer
+@using WebAdmin.Components.Shared
+@using WebAdmin.Services
 @inject DashboardApiClient Api
 @inject UserSession Session
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
-<PageTitle>Quản lý bản dịch</PageTitle>
+<PageTitle>Nội dung thuyết minh</PageTitle>
 
 <div class="cms-page">
-    <header class="page-header">
+    <header class="page-header content-header">
         <div>
-            <h1>Quản lý bản dịch</h1>
-            <p>Soạn nội dung thuyết minh cho từng POI, lưu bản nguồn và tự động dịch sang các ngôn ngữ đang được cấu hình.</p>
+            <p class="content-eyebrow">Quản lý nội dung</p>
+            <h1>Nội dung thuyết minh</h1>
+            @if (pois != null && pois.Count > 0)
+            {
+                <p class="content-lede">
+                    <span class="fg-mono">@FullCount</span> / <span class="fg-mono">@pois.Count</span> điểm đã có bài thuyết minh đủ <span class="fg-mono">@LanguageCodes.Count</span> ngôn ngữ
+                </p>
+            }
+            else
+            {
+                <p class="content-lede">Soạn bài thuyết minh tiếng Việt cho từng khu và quán, rồi dịch sang các ngôn ngữ khác.</p>
+            }
         </div>
-        @if (pois != null)
-        {
-            <span class="fg-stamp fg-stamp-ok">
-                <span class="fg-mono">@AvailableLanguageOptions.Count()</span> NGÔN NGỮ
-            </span>
-        }
     </header>
 
-    @if (!string.IsNullOrWhiteSpace(message) && !baseLoadError)
-    {
-        <div class="alert @(isError ? "alert-danger" : "alert-info") d-flex align-items-center justify-content-between gap-3" role="@(isError ? "alert" : "status")">
-            <span><i class="bi @(isError ? "bi-exclamation-triangle" : "bi-info-circle")" aria-hidden="true"></i>@message</span>
-            <button type="button" class="btn-close" aria-label="Đóng thông báo" @onclick="ClearMessage"></button>
-        </div>
-    }
-
-    @if (baseLoadError && pois == null)
+    @if (loadError && pois == null)
     {
         <section class="fg-error" role="alert">
             <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-            <h2>Không tải được dữ liệu bản dịch</h2>
+            <h2>Không tải được dữ liệu thuyết minh</h2>
             <p>Kiểm tra WebAPI đang chạy rồi thử lại.</p>
-            <p class="small fg-mono">@message</p>
-            <button type="button" class="fg-btn fg-btn-primary" @onclick="RetryBaseData">
+            <p class="small fg-mono">@loadMessage</p>
+            <button type="button" class="fg-btn fg-btn-primary" @onclick="RetryLoad">
                 <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
                 Thử lại
             </button>
@@ -43,7 +42,7 @@
     }
     else if (pois == null)
     {
-        <div class="cms-split" aria-label="Đang tải dữ liệu bản dịch">
+        <div class="content-loading" role="status" aria-label="Đang tải dữ liệu thuyết minh">
             <section class="fg-card d-grid gap-3">
                 <span class="fg-skeleton fg-skeleton-line" aria-hidden="true"></span>
                 <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
@@ -51,219 +50,260 @@
             </section>
             <section class="fg-card d-grid gap-3">
                 <span class="fg-skeleton fg-skeleton-line" aria-hidden="true"></span>
-                <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
                 <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
             </section>
         </div>
     }
-    else if (!pois.Any())
+    else if (pois.Count == 0)
     {
         <section class="fg-empty">
             <i class="bi bi-geo-alt" aria-hidden="true"></i>
             <h2>Chưa có điểm tham quan</h2>
-            <p>Cần có ít nhất một POI trước khi quản lý bản dịch.</p>
+            <p>@(Session.IsAdmin ? "Cần có ít nhất một khu hoặc quán trước khi soạn thuyết minh." : "Chưa có POI nào được gán cho tài khoản của bạn. Hãy liên hệ quản trị viên.")</p>
             @if (Session.IsAdmin)
             {
                 <a href="/pois" class="fg-btn fg-btn-primary">
                     <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                    Đi tới Điểm tham quan
+                    Đi tới Điểm đến
                 </a>
             }
         </section>
     }
     else
     {
-        <div class="cms-split">
-            <section class="fg-card sticky-panel" aria-labelledby="translation-form-title">
-                <div class="panel-heading">
-                    <div>
-                        <h2 id="translation-form-title">Soạn nội dung</h2>
-                        <p>Chọn POI, chọn ngôn ngữ nguồn rồi lưu để hệ thống cập nhật bản dịch.</p>
-                    </div>
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label" for="translation-poi-select">Điểm tham quan</label>
-                    <select id="translation-poi-select" class="form-select form-select-lg" value="@selectedPoiId" @onchange="OnPoiChanged">
-                        <option value="0">Chọn POI cần quản lý</option>
-                        @foreach (var poi in pois)
-                        {
-                            <option value="@poi.Id">@poi.Name</option>
-                        }
-                    </select>
-                </div>
-
-                @if (selectedPoiId > 0)
-                {
-                    @if (CanEditSelectedPoi)
+        <ContentBrowser Id="content"
+                        Pois="pois"
+                        ShowRegions="Session.IsAdmin"
+                        Mien="Mien"
+                        Tinh="Tinh"
+                        Metric="p => ContentApi.MetricOf(p, LanguageCodes)"
+                        Summary="SummarizeProvince"
+                        Chips="Chips"
+                        MatchChip="MatchChip"
+                        SelectedId="selectedPoiId"
+                        SelectedIdChanged="OnSelected">
+            <RowBadge Context="poi">
+                <span class="cb-langs">
+                    @foreach (var code in LanguageCodes)
                     {
-                        <div class="mb-3">
-                            <label class="form-label" for="translation-lang-select">Ngôn ngữ nguồn</label>
-                            <select id="translation-lang-select" class="form-select" @bind="form.Language">
-                                @foreach (var lang in AvailableLanguageOptions)
-                                {
-                                    <option value="@lang.Code">@lang.Name (@lang.Code.ToUpperInvariant())</option>
-                                }
-                            </select>
+                        var has = poi.TextOf(code) != null;
+                        <span class="cb-lang @(has ? "is-on" : "")">@(code)<span class="visually-hidden"> @(has ? "đã có" : "chưa có")</span></span>
+                    }
+                </span>
+            </RowBadge>
+            <Detail>
+                @if (!string.IsNullOrWhiteSpace(message))
+                {
+                    <div class="alert @(isError ? "alert-danger" : "alert-success") d-flex align-items-center justify-content-between gap-3" role="@(isError ? "alert" : "status")">
+                        <span><i class="bi @(isError ? "bi-exclamation-triangle" : "bi-check-circle")" aria-hidden="true"></i> @message</span>
+                        <button type="button" class="btn-close" aria-label="Đóng thông báo" @onclick="ClearMessage"></button>
+                    </div>
+                }
+
+                @{ var poi = SelectedPoi; }
+                @if (poi == null)
+                {
+                    <div class="editor-empty">
+                        <i class="bi bi-chat-left-text" aria-hidden="true"></i>
+                        <h2 id="content-detail-title" tabindex="-1">Chọn một điểm để soạn bài</h2>
+                        <p>Chọn khu hoặc quán ở danh sách bên trái để xem và chỉnh bài thuyết minh.</p>
+                    </div>
+                }
+                else
+                {
+                    var state = poi.StateOf(LanguageCodes);
+                    var activeCode = ActiveLanguage;
+                    var isSource = activeCode == "vi";
+                    var activeName = LanguageName(activeCode);
+                    <div class="editor">
+                        <div class="editor-head">
+                            <div class="editor-title">
+                                <p class="editor-crumb">@ContentApi.Breadcrumb(poi)</p>
+                                <h2 id="content-detail-title" tabindex="-1">@poi.Name</h2>
+                            </div>
+                            <span class="editor-state @StateClass(state)">
+                                <i class="bi @StateIcon(state)" aria-hidden="true"></i>
+                                @StateLabel(state)
+                            </span>
                         </div>
 
-                        <div class="mb-3">
-                            <label class="form-label" for="translation-text">Nội dung thuyết minh</label>
-                            <textarea id="translation-text"
-                                      class="form-control"
-                                      rows="9"
-                                      @bind="form.Text"
-                                      placeholder="Nhập nội dung giới thiệu món ăn, câu chuyện, nguồn gốc hoặc hướng dẫn tham quan..."></textarea>
+                        <div class="editor-langs" role="group" aria-label="Ngôn ngữ">
+                            @foreach (var lang in Languages)
+                            {
+                                var has = poi.TextOf(lang.Code) != null;
+                                <button type="button" class="editor-lang @(lang.Code == activeCode ? "is-on" : "")"
+                                        aria-pressed="@(lang.Code == activeCode ? "true" : "false")"
+                                        @onclick="() => SelectLanguage(lang.Code)">
+                                    <span>@lang.Name</span>
+                                    <span class="editor-lang-state @(has ? "is-ok" : "is-missing")">@(has ? "Có bài" : "Thiếu")</span>
+                                </button>
+                            }
                         </div>
 
-                        <div class="form-actions">
-                            <button type="button" class="fg-btn" @onclick="ResetForm">Làm mới</button>
-                            <button type="button" class="fg-btn fg-btn-primary" @onclick="SaveTranslation" disabled="@isSaving">
-                                @if (isSaving)
+                        <div class="editor-field">
+                            @if (isSource)
+                            {
+                                <label for="content-source-text">Bài thuyết minh tiếng Việt (bản gốc)</label>
+                                <textarea id="content-source-text" class="form-control" rows="9" @bind="draft" @bind:event="oninput"
+                                          readonly="@(!CanEdit)"
+                                          placeholder="Nhập bài giới thiệu: món nổi bật, câu chuyện, nguồn gốc, hướng dẫn tham quan…"></textarea>
+                                <p class="editor-hint">Sửa bản gốc xong bấm “Lưu nội dung”; muốn cập nhật các ngôn ngữ còn lại thì bấm “Dịch lại”.</p>
+                            }
+                            else
+                            {
+                                var translated = poi.TextOf(activeCode)?.Text;
+                                <label for="content-translated-text">Bản dịch @activeName (tự động dịch từ bản gốc)</label>
+                                @if (translated == null)
                                 {
-                                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-                                    <span>Đang lưu…</span>
+                                    <p class="editor-missing" id="content-translated-text">
+                                        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                                        Chưa có bản dịch @activeName. @(poi.HasVietnamese ? "Bấm “Dịch lại” để tạo." : "Hãy soạn bài tiếng Việt trước.")
+                                    </p>
                                 }
                                 else
                                 {
-                                    <i class="bi bi-translate" aria-hidden="true"></i>
-                                    <span>Lưu và dịch</span>
+                                    <textarea id="content-translated-text" class="form-control" rows="9" readonly>@translated</textarea>
                                 }
-                            </button>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="permission-note">
-                            <i class="bi bi-lock" aria-hidden="true"></i>
-                            <span>Tài khoản này không có quyền chỉnh sửa nội dung của POI đã chọn.</span>
-                        </div>
-                    }
-                }
-                else
-                {
-                    <div class="permission-note muted">
-                        <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
-                        <span>Chọn một POI để bắt đầu soạn nội dung.</span>
-                    </div>
-                }
-            </section>
-
-            <section class="fg-card" aria-labelledby="translation-list-title">
-                <div class="panel-heading toolbar-heading">
-                    <div>
-                        <h2 id="translation-list-title">Bản dịch hiện có</h2>
-                        <p>
-                            @SelectedPoiName
-                            @if (selectedPoiId > 0)
-                            {
-                                <span class="fg-mono"> (#@selectedPoiId)</span>
                             }
-                        </p>
-                    </div>
-                    <span class="fg-stamp fg-stamp-ok">
-                        <span class="fg-mono">@(translations?.Count ?? 0)</span> BẢN DỊCH
-                    </span>
-                </div>
+                        </div>
 
-                @if (selectedPoiId == 0)
-                {
-                    <div class="fg-empty">
-                        <i class="bi bi-chat-left-text" aria-hidden="true"></i>
-                        <h3>Chưa chọn POI</h3>
-                        <p>Danh sách bản dịch sẽ hiển thị sau khi chọn điểm tham quan.</p>
-                    </div>
-                }
-                else if (translationsLoadError)
-                {
-                    <div class="fg-error" role="alert">
-                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-                        <h3>Không tải được bản dịch</h3>
-                        <p>Vui lòng kiểm tra kết nối WebAPI rồi thử lại.</p>
-                        <button type="button" class="fg-btn fg-btn-primary" @onclick="LoadTranslations">
-                            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
-                            Thử lại
-                        </button>
-                    </div>
-                }
-                else if (translations == null)
-                {
-                    <div class="d-grid gap-3" aria-label="Đang tải bản dịch">
-                        @for (var i = 0; i < 3; i++)
-                        {
-                            <span class="fg-skeleton fg-skeleton-card" aria-hidden="true"></span>
-                        }
-                    </div>
-                }
-                else if (!translations.Any())
-                {
-                    <div class="fg-empty">
-                        <i class="bi bi-translate" aria-hidden="true"></i>
-                        <h3>Chưa có bản dịch</h3>
-                        <p>Hãy nhập nội dung nguồn ở khung bên cạnh để tạo bản dịch đầu tiên.</p>
-                    </div>
-                }
-                else
-                {
-                    <div class="translation-list">
-                        @foreach (var translation in translations.OrderBy(t => t.Language))
-                        {
-                            <article class="fg-card translation-card" @key="translation.Id">
-                                <div class="translation-card-header">
-                                    <div class="d-flex flex-wrap align-items-center gap-2">
-                                        <span class="fg-stamp fg-stamp-ok">@translation.Language.ToUpperInvariant()</span>
-                                        <strong>@GetLanguageName(translation.Language)</strong>
-                                        <span class="fg-mono small text-body-secondary">#@translation.Id</span>
-                                    </div>
-                                    @if (CanEditSelectedPoi)
+                        <div class="editor-actions">
+                            <button type="button" class="fg-btn" @onclick="Listen" disabled="@(CurrentText(poi, activeCode) == null)">
+                                <i class="bi bi-volume-up-fill" aria-hidden="true"></i>
+                                Nghe thử bằng trình duyệt
+                            </button>
+                            @if (CanEdit)
+                            {
+                                <div class="editor-actions-right">
+                                    @if (LanguageCodes.Count > 1)
                                     {
-                                        <div class="action-row">
-                                            <button type="button" class="fg-btn" @onclick="() => EditTranslation(translation)">
-                                                <i class="bi bi-pencil" aria-hidden="true"></i>
-                                                Sửa
-                                            </button>
-                                            <button type="button" class="fg-btn" style="border-color: var(--fg-accent); color: var(--fg-accent);" @onclick="() => DeleteTranslation(translation.Id)">
-                                                <i class="bi bi-trash" aria-hidden="true"></i>
-                                                Xóa
-                                            </button>
-                                        </div>
+                                        <button type="button" class="fg-btn" @onclick="() => SaveAsync(translate: true)" disabled="@busy">
+                                            @if (busy && busyAction == "translate")
+                                            {
+                                                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                                                <span>Đang dịch…</span>
+                                            }
+                                            else
+                                            {
+                                                <i class="bi bi-translate" aria-hidden="true"></i>
+                                                <span>Dịch lại @(LanguageCodes.Count - 1) ngôn ngữ</span>
+                                            }
+                                        </button>
                                     }
+                                    <button type="button" class="fg-btn fg-btn-primary" @onclick="() => SaveAsync(translate: false)" disabled="@busy">
+                                        @if (busy && busyAction == "save")
+                                        {
+                                            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                                            <span>Đang lưu…</span>
+                                        }
+                                        else
+                                        {
+                                            <i class="bi bi-check2" aria-hidden="true"></i>
+                                            <span>Lưu nội dung</span>
+                                        }
+                                    </button>
                                 </div>
-                                <p>@translation.Text</p>
-                            </article>
-                        }
+                            }
+                        </div>
                     </div>
                 }
-            </section>
-        </div>
+            </Detail>
+        </ContentBrowser>
     }
 </div>
 
 @code {
-    private List<PoiDto>? pois;
-    private List<TranslationDto>? translations;
-    private List<SupportedLanguageDto> availableLanguages = new();
-    private TranslationForm form = new();
+    private List<ContentPoi>? pois;
+    private List<ContentLanguage> languages = [];
     private int selectedPoiId;
+    private string activeLanguage = "vi";
+    private string draft = "";
     private string? message;
     private bool isError;
-    private bool baseLoadError;
-    private bool translationsLoadError;
-    private bool isSaving;
+    private bool loadError;
+    private string? loadMessage;
+    private bool busy;
+    private string? busyAction;
 
-    private IEnumerable<SupportedLanguageDto> AvailableLanguageOptions =>
-        availableLanguages.Any()
-            ? availableLanguages
-            : new[] { new SupportedLanguageDto { Code = "vi", Name = "Tiếng Việt" } };
+    [SupplyParameterFromQuery(Name = RegionSelection.RegionQuery)] public string? Mien { get; set; }
+    [SupplyParameterFromQuery(Name = RegionSelection.ProvinceQuery)] public string? Tinh { get; set; }
 
-    private bool CanEditSelectedPoi => selectedPoiId > 0 && (Session.IsAdmin || Session.PoiId == selectedPoiId);
+    private IReadOnlyList<ContentLanguage> Languages => languages.Count > 0 ? languages : [new ContentLanguage { Code = "vi", Name = "Tiếng Việt" }];
+    private IReadOnlyList<string> LanguageCodes => Languages.Select(l => l.Code).ToList();
 
-    private string SelectedPoiName =>
-        selectedPoiId == 0
-            ? "Chọn POI để xem nội dung thuyết minh."
-            : pois?.FirstOrDefault(p => p.Id == selectedPoiId)?.Name ?? $"POI #{selectedPoiId}";
+    private ContentPoi? SelectedPoi => pois?.FirstOrDefault(p => p.Id == selectedPoiId);
 
-    // Công dụng: kiểm tra phiên đăng nhập và tải POI, ngôn ngữ cho trang bản dịch.
+    // API đã trả đúng phạm vi của tài khoản (Staff: khu được giao + các quán, hoặc một quán), nên mọi điểm trong danh sách đều sửa được.
+    private bool CanEdit => Session.IsAdmin || Session.PoiId != null;
+
+    private string ActiveLanguage => Languages.Any(l => l.Code == activeLanguage) ? activeLanguage : "vi";
+
+    private int FullCount => pois?.Count(p => p.StateOf(LanguageCodes) == ContentState.Full) ?? 0;
+
+    private IReadOnlyList<(string Value, string Label)> Chips =>
+    [
+        ("all", "Tất cả"),
+        ("missing", "Thiếu bản dịch"),
+        ("none", "Chưa có bài"),
+        ("full", $"Đủ {LanguageCodes.Count} ngôn ngữ"),
+    ];
+
+    private bool MatchChip(ContentPoi poi, string chip) => chip switch
+    {
+        "missing" => poi.StateOf(LanguageCodes) == ContentState.Partial,
+        "none" => poi.StateOf(LanguageCodes) == ContentState.NoText,
+        "full" => poi.StateOf(LanguageCodes) == ContentState.Full,
+        _ => true
+    };
+
+    private string SummarizeProvince(RegionStats stats)
+    {
+        var parts = new List<string> { $"{stats.First} / {stats.Total} điểm đủ {LanguageCodes.Count} ngôn ngữ" };
+        if (stats.Second > 0)
+        {
+            parts.Add($"{stats.Second} thiếu bản dịch");
+        }
+
+        var none = stats.Total - stats.First - stats.Second;
+        if (none > 0)
+        {
+            parts.Add($"{none} chưa có bài");
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    private static string StateLabel(ContentState state) => state switch
+    {
+        ContentState.Full => "Đủ ngôn ngữ",
+        ContentState.Partial => "Thiếu bản dịch",
+        _ => "Chưa có bài"
+    };
+
+    private static string StateClass(ContentState state) => state switch
+    {
+        ContentState.Full => "is-ok",
+        ContentState.Partial => "is-warn",
+        _ => "is-none"
+    };
+
+    private static string StateIcon(ContentState state) => state switch
+    {
+        ContentState.Full => "bi-check-circle-fill",
+        ContentState.Partial => "bi-exclamation-triangle-fill",
+        _ => "bi-dash-circle"
+    };
+
+    private string LanguageName(string code) =>
+        Languages.FirstOrDefault(l => l.Code == code)?.Name ?? code.ToUpperInvariant();
+
+    // Văn bản đang hiển thị ở ngôn ngữ đang chọn (bản gốc lấy từ ô đang gõ).
+    private string? CurrentText(ContentPoi poi, string code)
+    {
+        var text = code == "vi" ? draft : poi.TextOf(code)?.Text;
+        return string.IsNullOrWhiteSpace(text) ? null : text;
+    }
+
     protected override async Task OnInitializedAsync()
     {
         if (!Session.IsLoggedIn)
@@ -272,112 +312,126 @@
             return;
         }
 
-        await LoadBaseData();
+        await LoadAsync();
     }
 
-    // Công dụng: tải danh sách POI và ngôn ngữ đang hỗ trợ từ API.
-    private async Task LoadBaseData()
+    // Công dụng: tải POI (kèm các bản dịch) và ngôn ngữ đang hỗ trợ.
+    private async Task LoadAsync()
     {
-        baseLoadError = false;
+        loadError = false;
         try
         {
             var http = Api.Client;
-            var allPois = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi") ?? new();
-            pois = Session.IsAdmin ? allPois : allPois.Where(p => p.Id == Session.PoiId).ToList();
-            availableLanguages = await http.GetFromJsonAsync<List<SupportedLanguageDto>>("/api/Language") ?? new();
-            form.Language = AvailableLanguageOptions.First().Code;
-        }
-        catch (Exception ex)
-        {
-            baseLoadError = true;
-            SetMessage($"Không thể tải dữ liệu nền: {ex.Message}", true);
-        }
-    }
-
-    // Công dụng: thử tải lại dữ liệu nền khi gặp lỗi kết nối.
-    private async Task RetryBaseData()
-    {
-        ClearMessage();
-        pois = null;
-        await LoadBaseData();
-    }
-
-    // Công dụng: xử lý khi người dùng chọn POI khác và tải bản dịch tương ứng.
-    private async Task OnPoiChanged(ChangeEventArgs e)
-    {
-        selectedPoiId = int.TryParse(e.Value?.ToString(), out var id) ? id : 0;
-        ResetForm();
-        ClearMessage();
-        translationsLoadError = false;
-
-        if (selectedPoiId > 0)
-        {
-            translations = null;
-            await LoadTranslations();
-        }
-        else
-        {
-            translations = null;
-        }
-    }
-
-    // Công dụng: tải toàn bộ bản dịch của POI đang chọn.
-    private async Task LoadTranslations()
-    {
-        translationsLoadError = false;
-        translations = null;
-
-        try
-        {
-            var http = Api.Client;
-            translations = await http.GetFromJsonAsync<List<TranslationDto>>($"/api/Translation/{selectedPoiId}") ?? new();
-        }
-        catch (Exception ex)
-        {
-            translationsLoadError = true;
-            translations = new();
-            SetMessage($"Không thể tải bản dịch: {ex.Message}", true);
-        }
-    }
-
-    // Công dụng: lưu bản dịch nguồn và yêu cầu API tự dịch sang các ngôn ngữ còn lại.
-    private async Task SaveTranslation()
-    {
-        if (selectedPoiId <= 0)
-        {
-            SetMessage("Vui lòng chọn POI trước khi lưu.", true);
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(form.Text))
-        {
-            SetMessage("Vui lòng nhập nội dung thuyết minh.", true);
-            return;
-        }
-
-        isSaving = true;
-        SetMessage("Đang lưu nội dung và cập nhật bản dịch tự động...", false);
-
-        try
-        {
-            var http = Api.Client;
-            var response = await http.PostAsJsonAsync("/api/Translation", new
+            // API đã thu hẹp theo quyền, không lọc lại theo Session.PoiId ở client.
+            pois = await ContentApi.LoadPoisAsync(http);
+            languages = await ContentApi.LoadLanguagesAsync(http);
+            if (!pois.Any(p => p.Id == selectedPoiId))
             {
-                PoiId = selectedPoiId,
-                form.Language,
-                form.Text
+                selectedPoiId = 0;
+            }
+
+            if (selectedPoiId == 0 && !Session.IsAdmin && pois.Count > 0)
+            {
+                // Staff: mở sẵn đúng điểm được giao (khu hoặc quán).
+                selectedPoiId = (pois.FirstOrDefault(p => p.Id == Session.PoiId) ?? pois[0]).Id;
+            }
+
+            LoadDraft();
+        }
+        catch (Exception ex)
+        {
+            loadError = true;
+            loadMessage = ex.Message;
+            pois = null;
+        }
+    }
+
+    private async Task RetryLoad()
+    {
+        loadMessage = null;
+        await LoadAsync();
+    }
+
+    private void OnSelected(int id)
+    {
+        selectedPoiId = id;
+        activeLanguage = "vi";
+        ClearMessage();
+        LoadDraft();
+    }
+
+    private void LoadDraft() => draft = SelectedPoi?.TextOf("vi")?.Text ?? "";
+
+    private void SelectLanguage(string code) => activeLanguage = code;
+
+    // Công dụng: đọc thử bằng giọng của trình duyệt (speechSynthesis), không gọi Azure.
+    private async Task Listen()
+    {
+        if (SelectedPoi is not { } poi || CurrentText(poi, ActiveLanguage) is not { } text)
+        {
+            return;
+        }
+
+        var browserLang = ActiveLanguage.ToLowerInvariant() switch
+        {
+            "vi" => "vi-VN",
+            "en" => "en-US",
+            "fr" => "fr-FR",
+            "ja" => "ja-JP",
+            "ko" => "ko-KR",
+            "zh" => "zh-CN",
+            var other => other
+        };
+        try
+        {
+            await JS.InvokeVoidAsync("speakText", text, browserLang);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            SetMessage("Trình duyệt này không hỗ trợ đọc thử bằng giọng máy.", true);
+        }
+    }
+
+    // Công dụng: lưu bản gốc tiếng Việt; translate = true thì dịch lại cả các ngôn ngữ còn lại (GTranslate, miễn phí).
+    private async Task SaveAsync(bool translate)
+    {
+        if (SelectedPoi is not { } poi)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(draft))
+        {
+            SetMessage("Vui lòng nhập bài thuyết minh tiếng Việt trước khi lưu.", true);
+            return;
+        }
+
+        busy = true;
+        busyAction = translate ? "translate" : "save";
+        SetMessage(translate ? "Đang lưu và dịch sang các ngôn ngữ còn lại…" : "Đang lưu nội dung…", false);
+        try
+        {
+            var response = await Api.Client.PostAsJsonAsync("/api/Translation", new
+            {
+                PoiId = poi.Id,
+                Language = "vi",
+                Text = draft,
+                Translate = translate
             });
 
             if (response.IsSuccessStatusCode)
             {
                 var result = await response.Content.ReadFromJsonAsync<SaveResult>();
-                SetMessage(result?.Message ?? "Đã lưu bản dịch.", false);
-                ResetForm();
-                await LoadTranslations();
+                var keep = selectedPoiId;
+                var text = draft;
+                await ReloadPoisAsync();
+                selectedPoiId = keep;
+                draft = text;
+                SetMessage(result?.Message ?? "Đã lưu bài thuyết minh.", false);
             }
             else
             {
-                SetMessage($"Không thể lưu bản dịch: {await response.Content.ReadAsStringAsync()}", true);
+                SetMessage($"Không thể lưu: {await response.Content.ReadAsStringAsync()}", true);
             }
         }
         catch (Exception ex)
@@ -386,99 +440,38 @@
         }
         finally
         {
-            isSaving = false;
+            busy = false;
+            busyAction = null;
         }
     }
 
-    // Công dụng: đưa bản dịch đang chọn vào form để chỉnh sửa lại nội dung.
-    private void EditTranslation(TranslationDto translation)
-    {
-        form = new TranslationForm
-        {
-            Language = translation.Language,
-            Text = translation.Text
-        };
-        ClearMessage();
-    }
-
-    // Công dụng: xóa một bản dịch khỏi POI đang chọn.
-    private async Task DeleteTranslation(int id)
+    // Làm mới danh sách mà không đổi lựa chọn hiện tại.
+    private async Task ReloadPoisAsync()
     {
         try
         {
-            var http = Api.Client;
-            var response = await http.DeleteAsync($"/api/Translation/{id}");
-
-            if (response.IsSuccessStatusCode)
-            {
-                SetMessage("Đã xóa bản dịch.", false);
-                await LoadTranslations();
-            }
-            else
-            {
-                SetMessage($"Không thể xóa bản dịch: {await response.Content.ReadAsStringAsync()}", true);
-            }
+            pois = await ContentApi.LoadPoisAsync(Api.Client);
         }
         catch (Exception ex)
         {
-            SetMessage($"Không thể kết nối API: {ex.Message}", true);
+            SetMessage($"Đã lưu nhưng không làm mới được danh sách: {ex.Message}", true);
         }
     }
 
-    // Công dụng: đặt lại form soạn thảo về trạng thái nhập mới.
-    private void ResetForm()
-    {
-        form = new TranslationForm { Language = AvailableLanguageOptions.First().Code };
-    }
-
-    // Công dụng: trả về tên hiển thị thân thiện cho mã ngôn ngữ.
-    private string GetLanguageName(string code)
-        => availableLanguages.FirstOrDefault(l => l.Code.Equals(code, StringComparison.OrdinalIgnoreCase))?.Name
-           ?? code.ToUpperInvariant();
-
-    // Công dụng: hiển thị thông báo lỗi hoặc thông tin trên giao diện.
     private void SetMessage(string text, bool error)
     {
         message = text;
         isError = error;
     }
 
-    // Công dụng: xóa thông báo đang hiển thị.
     private void ClearMessage()
     {
         message = null;
         isError = false;
     }
 
-    public class PoiDto
-    {
-        public int Id { get; set; }
-        public string Name { get; set; } = "";
-    }
-
-    public class TranslationDto
-    {
-        public int Id { get; set; }
-        public int PoiId { get; set; }
-        public string Language { get; set; } = "";
-        public string Text { get; set; } = "";
-    }
-
-    public class TranslationForm
-    {
-        public string Language { get; set; } = "vi";
-        public string Text { get; set; } = "";
-    }
-
-    public class SaveResult
+    private sealed class SaveResult
     {
         public string? Message { get; set; }
-    }
-
-    public class SupportedLanguageDto
-    {
-        public int Id { get; set; }
-        public string Code { get; set; } = "";
-        public string Name { get; set; } = "";
     }
 }
