@@ -38,8 +38,28 @@ const ready: Record<string, (page: Page) => Promise<void>> = {
     await expect(page.getByRole('heading', { name: 'Lịch sử sự kiện gần đây' })).toBeVisible();
   },
   '/monitoring': async page => {
-    await expect(page.getByRole('heading', { name: 'Thống kê tuần này' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Chi tiết theo ngày' })).toBeVisible();
+    await expect(page.getByRole('status', { name: 'Tổng trạng thái' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Dịch vụ', exact: true })).toBeVisible();
+    const cards = page.locator('.service-card');
+    await expect(cards).toHaveCount(6);
+    // Every card says its state in words, not only in colour.
+    await expect(cards.locator('.state-label')).toHaveText(Array(6).fill(/^\s*(ỔN|CẢNH BÁO|LỖI|CHƯA BẬT)\s*$/));
+    await expect(page.getByRole('heading', { name: 'Hiệu năng API · 60 phút qua' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Bảo mật đăng nhập · 24 giờ' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Máy chủ', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Lỗi & cảnh báo gần đây' })).toBeVisible();
+
+    // The test API runs with a dummy Azure key: Speech must not look healthy.
+    await expect(cards.filter({ hasText: 'Azure Speech' }).locator('.state-label')).toHaveText(/LỖI|CHƯA BẬT/);
+
+    const errors = page.getByRole('group', { name: 'Mức độ' });
+    await expect(errors.getByRole('button', { name: 'Tất cả' })).toHaveAttribute('aria-pressed', 'true');
+    await errors.getByRole('button', { name: 'Lỗi', exact: true }).click();
+    await expect(errors.getByRole('button', { name: 'Lỗi', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await errors.getByRole('button', { name: 'Tất cả' }).click();
+
+    await page.getByRole('button', { name: 'Kiểm tra lại ngay' }).click();
+    await expect(page.getByRole('button', { name: 'Kiểm tra lại ngay' })).toBeEnabled();
   },
   '/users': async page => {
     await expect(page.getByRole('row').filter({ hasText: process.env.E2E_USERNAME! })).toBeVisible();

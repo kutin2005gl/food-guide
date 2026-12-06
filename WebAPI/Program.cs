@@ -7,6 +7,7 @@ using Microsoft.OpenApi.Models;
 using WebAPI.Authentication;
 using WebAPI.Controllers;
 using WebAPI.Data;
+using WebAPI.Monitoring;
 using WebAPI.Services;
 using WebAPI.Services.Interfaces;
 
@@ -40,6 +41,15 @@ builder.Services.AddSingleton<ITtsProvider>(services => new AzureSpeechProvider(
     services.GetRequiredService<IConfiguration>()["AzureTts:Key"],
     services.GetRequiredService<ILogger<AzureSpeechProvider>>()));
 builder.Services.AddSingleton<IAudioCacheService, AudioCacheService>();
+
+// Technical monitoring: everything lives in memory and resets when the API restarts.
+builder.Services.AddSingleton<RequestMetricsStore>();
+builder.Services.AddSingleton<ErrorLogStore>();
+builder.Services.AddSingleton<LoginSecurityStore>();
+builder.Services.AddSingleton<HealthChecker>();
+builder.Services.AddSingleton<ServerInfoProvider>();
+builder.Services.AddHttpClient(HealthChecker.ProbeClientName).RedactLoggedHeaders(_ => true);
+builder.Services.AddSingleton<ILoggerProvider>(services => new ErrorLogProvider(services.GetRequiredService<ErrorLogStore>()));
 
 // Dùng SQLite cho dev
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -83,6 +93,7 @@ using (var scope = app.Services.CreateScope())
     await SeedAdmin.ApplyAsync(db, app.Configuration, app.Logger);
 }
 
+app.UseMiddleware<RequestMetricsMiddleware>();
 app.UseSwagger();
 app.UseSwaggerUI();
 app.Use(async (context, next) =>
