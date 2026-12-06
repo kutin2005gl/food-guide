@@ -17,7 +17,7 @@ public class AudioController(AppDbContext db, IAudioCacheService audioCache) : C
     {
         var normalizedLanguage = language.Trim().ToLowerInvariant();
         var text = await db.Translations
-            .Where(t => t.PoiId == poiId && t.Language == normalizedLanguage && t.Poi!.IsActive)
+            .Where(t => t.PoiId == poiId && t.Language == normalizedLanguage && t.Poi!.IsActive && t.Poi.IsVerified)
             .OrderBy(t => t.Id)
             .Select(t => t.Text)
             .FirstOrDefaultAsync(cancellationToken);

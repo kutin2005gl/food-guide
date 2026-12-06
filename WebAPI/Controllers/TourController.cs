@@ -16,13 +16,14 @@ public class TourController(AppDbContext db, TourTranslationService translationS
 {
     private readonly AppDbContext _db = db;
 
-    private static IQueryable<TourResponseDto> ProjectTours(IQueryable<Tour> tours, string language) =>
+    private static IQueryable<TourResponseDto> ProjectTours(IQueryable<Tour> tours, string language, bool canViewUnverified) =>
         tours.Select(t => new TourResponseDto(
             t.Id,
             t.Translations.Where(x => x.Language == language && x.Name != "").Select(x => x.Name).FirstOrDefault() ?? t.Name,
             t.Translations.Where(x => x.Language == language && x.Description != "").Select(x => x.Description).FirstOrDefault() ?? t.Description,
             t.IsActive,
             t.TourPois
+                .Where(tp => tp.Poi!.IsVerified || canViewUnverified)
                 .OrderBy(tp => tp.Order)
                 .Select(tp => new TourStopResponseDto(tp.Order, tp.PoiId, tp.Poi!.Name))
                 .ToList())
@@ -58,7 +59,7 @@ public class TourController(AppDbContext db, TourTranslationService translationS
             }
         }
 
-        return Ok(await ProjectTours(activeTours, language).ToListAsync(cancellationToken));
+        return Ok(await ProjectTours(activeTours, language, User.CanViewUnverifiedPois()).ToListAsync(cancellationToken));
     }
 
     // Công dụng: tạo tour mới và lưu danh sách POI theo thứ tự người quản trị chọn.
@@ -233,7 +234,8 @@ public class TourController(AppDbContext db, TourTranslationService translationS
 
         var requested = TourTranslationService.NormalizeLanguage(lang);
         var language = targets.Contains(requested) ? requested : "vi";
-        return Ok(await ProjectTours(_db.Tours.Where(t => t.Id == tour.Id), language).SingleAsync(cancellationToken));
+        return Ok(await ProjectTours(_db.Tours.Where(t => t.Id == tour.Id), language, canViewUnverified: true)
+            .SingleAsync(cancellationToken));
     }
 }
 

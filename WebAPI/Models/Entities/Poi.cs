@@ -10,6 +10,17 @@ public class Poi
     public double Longitude { get; set; }
     public double RadiusMeters { get; set; } = 30;
     public bool IsActive { get; set; } = true;
+    public bool IsVerified { get; set; } = true;
+    public string? Province { get; set; }
+    public string? Category { get; set; }
+    public string? Address { get; set; }
+    public string? OpeningHours { get; set; }
+    public string? SourceUrls { get; set; }
+    public string? Warnings { get; set; }
+    public string? DataSource { get; set; }
+    public string? ExternalKey { get; set; }
+    public DateTime? VerifiedAt { get; set; }
+    public string? VerifiedBy { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 
     public ICollection<Translation> Translations { get; set; } = new List<Translation>();

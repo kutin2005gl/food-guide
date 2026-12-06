@@ -107,7 +107,7 @@ public class PublicPoiController : ControllerBase
 
         var poi = await _db.Pois
             .Include(p => p.Translations)
-            .FirstOrDefaultAsync(p => p.Id == poiId && p.IsActive);
+            .FirstOrDefaultAsync(p => p.Id == poiId && p.IsActive && p.IsVerified);
 
         if (poi == null)
         {

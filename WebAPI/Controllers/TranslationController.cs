@@ -27,8 +27,9 @@ public class TranslationController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> GetByPoi(int poiId)
     {
+        var canViewUnverified = User.CanViewUnverifiedPois();
         var translations = await _db.Translations
-            .Where(t => t.PoiId == poiId)
+            .Where(t => t.PoiId == poiId && (t.Poi!.IsVerified || canViewUnverified))
             .ToListAsync();
 
         // Kiểm tra file thực tế trên server để trả về trạng thái HasAudio chính xác

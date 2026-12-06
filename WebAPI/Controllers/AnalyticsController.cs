@@ -42,6 +42,9 @@ public class AnalyticsController : ControllerBase
             return BadRequest("eventType is not supported.");
         }
 
+        if (dto.PoiId is int poiId && await _db.IsUnverifiedPoiAsync(poiId))
+            return Ok(new { skipped = true, reason = "poi_unavailable", eventType });
+
         var sessionId = ResolveGuestSessionId(dto);
         var now = DateTime.UtcNow;
         var latitude = dto.Latitude;

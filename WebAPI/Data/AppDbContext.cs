@@ -18,6 +18,16 @@ public class AppDbContext : DbContext
     public DbSet<AnalyticsEvent> AnalyticsEvents => Set<AnalyticsEvent>();
     public DbSet<AppUsageEvent> AppUsageEvents => Set<AppUsageEvent>();
 
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        var pois = modelBuilder.Entity<Poi>();
+        pois.Property(p => p.IsVerified).HasDefaultValue(true);
+        pois.HasIndex(p => p.ExternalKey).IsUnique().HasFilter("\"ExternalKey\" IS NOT NULL");
+    }
+
+    internal Task<bool> IsUnverifiedPoiAsync(int id, CancellationToken cancellationToken = default) =>
+        Pois.AnyAsync(p => p.Id == id && !p.IsVerified, cancellationToken);
+
     // Check and insert in one SQLite statement so a concurrent edit keeps its text.
     internal Task<int> InsertTranslationIfMissingAsync(int poiId, string language, string text) =>
         Database.ExecuteSqlInterpolatedAsync($"""
