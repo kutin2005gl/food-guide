@@ -1,5 +1,6 @@
 @page "/monitoring"
 @rendermode InteractiveServer
+@implements IDisposable
 @inject DashboardApiClient Api
 
 <PageTitle>Giám sát hệ thống</PageTitle>
@@ -7,295 +8,339 @@
 <div class="cms-page monitoring-page">
     <section class="cms-hero">
         <div class="monitoring-title-group">
-            <div class="title-with-stamp">
-                <h1>Giám sát hệ thống</h1>
-                <span class="fg-stamp fg-stamp-live">
-                    <i class="bi bi-broadcast" aria-hidden="true"></i>
-                    LIVE
-                </span>
-            </div>
-            <p>Theo dõi thiết bị, lượt mở app, quét QR và lượt nghe thuyết minh POI theo thời gian gần nhất.</p>
+            <p class="eyebrow">Vận hành</p>
+            <h1>Giám sát hệ thống</h1>
+            <p>
+                Tự kiểm tra mỗi 30 giây
+                @if (lastChecked is not null)
+                {
+                    <span> · lần cuối <time class="fg-mono">@lastChecked.Value.ToString("HH:mm:ss")</time></span>
+                }
+            </p>
         </div>
         <div class="header-actions">
-            @if (summary != null)
-            {
-                <span class="generated-time fg-mono">Cập nhật: @summary.GeneratedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
-            }
-            <button class="fg-btn fg-btn-primary" @onclick="LoadAsync" disabled="@isLoading">
+            <button type="button" class="fg-btn fg-btn-primary" @onclick="() => LoadAsync(refresh: true)" disabled="@isLoading">
                 <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
-                @(isLoading ? "Đang tải..." : "Làm mới")
+                @(isLoading ? "Đang kiểm tra..." : "Kiểm tra lại ngay")
             </button>
         </div>
     </section>
 
-    @if (!string.IsNullOrWhiteSpace(error))
+    @if (failedSections.Count > 0)
     {
         <div class="fg-error" role="alert">
             <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-            <p class="mb-0 fw-semibold">@error</p>
-            <button type="button" class="fg-btn" @onclick="LoadAsync" disabled="@isLoading">
+            <p class="mb-0 fw-semibold">Không tải được: @string.Join(", ", failedSections). Số liệu cũ (nếu có) vẫn được giữ lại.</p>
+            <button type="button" class="fg-btn" @onclick="() => LoadAsync(refresh: true)" disabled="@isLoading">
                 <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
                 Thử lại
             </button>
         </div>
     }
 
-    @if (isLoading && (summary == null || weekly == null))
+    @if (health is null && isLoading)
     {
-        <section class="monitoring-metric-grid" aria-label="Đang tải số liệu giám sát">
+        <section class="service-grid" aria-label="Đang tải trạng thái hệ thống" aria-busy="true">
             @for (var i = 0; i < 6; i++)
             {
                 <div class="fg-card">
                     <span class="fg-skeleton fg-skeleton-line mb-2" style="width: 60%;"></span>
-                    <span class="fg-skeleton fg-skeleton-card" style="min-height: 2.5rem;"></span>
-                    <span class="fg-skeleton fg-skeleton-line mt-2" style="width: 80%;"></span>
+                    <span class="fg-skeleton fg-skeleton-line" style="width: 80%;"></span>
                 </div>
             }
         </section>
-
         <section class="fg-card">
-            <span class="fg-skeleton fg-skeleton-line mb-3" style="width: 35%;"></span>
             <span class="fg-skeleton fg-skeleton-card" style="min-height: 220px;"></span>
         </section>
     }
-    else if (summary == null || weekly == null)
+    else if (health is null)
     {
-        if (string.IsNullOrWhiteSpace(error))
+        if (failedSections.Count == 0)
         {
             <div class="fg-empty">
                 <i class="bi bi-activity" aria-hidden="true"></i>
                 <p class="mb-0">Chưa có dữ liệu giám sát.</p>
-                <button type="button" class="fg-btn" @onclick="LoadAsync" disabled="@isLoading">
-                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
-                    Thử lại
-                </button>
             </div>
         }
     }
     else
     {
-        <section class="monitoring-metric-grid" aria-label="Tổng quan hiện tại">
-            @foreach (var metric in GetMetrics())
-            {
-                <article class="fg-card monitoring-metric-card accent-@metric.Accent">
-                    <div class="metric-head">
-                        <span class="metric-title">@metric.Title</span>
-                        <span class="metric-icon" aria-hidden="true"><i class="bi @metric.Icon"></i></span>
-                    </div>
-                    <strong class="metric-value fg-mono">@metric.Value.ToString("N0")</strong>
-                    <p class="metric-caption">@metric.Caption</p>
-                </article>
-            }
+        var overall = Describe(health.Overall);
+        <section class="status-banner banner-@overall.Css" aria-label="Tổng trạng thái" role="status">
+            <span class="banner-title"><i class="bi @overall.Icon" aria-hidden="true"></i> @BannerTitle()</span>
+            <span class="banner-detail">@BannerDetail()</span>
         </section>
 
-        <section class="fg-card">
-            <div class="panel-heading">
-                <div>
-                    <h2>Thống kê tuần này</h2>
-                    <p class="fg-mono">@weekly.WeekStart.ToString("dd/MM/yyyy") - @weekly.WeekEnd.ToString("dd/MM/yyyy")</p>
-                </div>
+        <section aria-labelledby="services-heading">
+            <h2 id="services-heading" class="section-title">Dịch vụ</h2>
+            <div class="service-grid">
+                @foreach (var check in health.Checks)
+                {
+                    var info = Describe(check.State);
+                    <article class="service-card state-@info.Css">
+                        <div class="service-head">
+                            <h3>@check.Name</h3>
+                            <span class="state-label state-@info.Css"><i class="bi @info.Icon" aria-hidden="true"></i> @info.Word</span>
+                        </div>
+                        <p class="service-metric fg-mono">@(check.Id == "api" ? ApiMetric(check.Metric) : check.Metric)</p>
+                        <p class="service-note">@check.Note</p>
+                    </article>
+                }
             </div>
-
-            @if (!weekly.Days.Any())
-            {
-                <div class="fg-empty">
-                    <i class="bi bi-bar-chart" aria-hidden="true"></i>
-                    <p class="mb-0">Chưa có dữ liệu thống kê trong tuần này.</p>
-                </div>
-            }
-            else
-            {
-                <div class="chart-layout">
-                    <div class="chart-card">
-                        <div class="chart-heading">
-                            <h3>Thiết bị theo ngày</h3>
-                            <span>Cột càng cao nghĩa là càng nhiều thiết bị sử dụng app.</span>
-                        </div>
-                        <div class="device-bars">
-                            @foreach (var day in weekly.Days)
-                            {
-                                var height = GetBarHeight(day.UniqueDevices, MaxDevices);
-                                <div class="bar-item">
-                                    <div class="bar-track">
-                                        <div class="bar-fill" style="height:@height%"></div>
-                                        <span class="fg-mono">@day.UniqueDevices</span>
-                                    </div>
-                                    <strong>@day.Label</strong>
-                                </div>
-                            }
-                        </div>
-                    </div>
-
-                    <div class="chart-card">
-                        <div class="chart-heading">
-                            <h3>Mở app / QR / Nghe POI</h3>
-                            <span>So sánh các hành động chính trong tuần.</span>
-                        </div>
-                        <div class="multi-bars">
-                            @foreach (var day in weekly.Days)
-                            {
-                                <div class="multi-row">
-                                    <div class="multi-label">@day.Label</div>
-                                    <div class="multi-series">
-                                        <div class="series-line">
-                                            <span>Mở app</span>
-                                            <div class="series-track"><div class="series-fill app-open" style="width:@GetBarHeight(day.AppOpens, MaxInteractions)%"></div></div>
-                                            <strong class="fg-mono">@day.AppOpens</strong>
-                                        </div>
-                                        <div class="series-line">
-                                            <span>Quét QR</span>
-                                            <div class="series-track"><div class="series-fill qr-scan" style="width:@GetBarHeight(day.QrScans, MaxInteractions)%"></div></div>
-                                            <strong class="fg-mono">@day.QrScans</strong>
-                                        </div>
-                                        <div class="series-line">
-                                            <span>Nghe POI</span>
-                                            <div class="series-track"><div class="series-fill poi-listen" style="width:@GetBarHeight(day.PoiListens, MaxInteractions)%"></div></div>
-                                            <strong class="fg-mono">@day.PoiListens</strong>
-                                        </div>
-                                    </div>
-                                </div>
-                            }
-                        </div>
-                    </div>
-                </div>
-            }
         </section>
 
-        <section class="fg-card">
-            <div class="panel-heading">
-                <div>
-                    <h2>Heatmap sử dụng app</h2>
-                    <p>Màu càng đậm nghĩa là càng nhiều thiết bị hoạt động trong ngày đó.</p>
+        <div class="monitoring-columns">
+            <section class="fg-card panel" aria-labelledby="perf-heading">
+                <div class="panel-title-row">
+                    <h2 id="perf-heading">Hiệu năng API · 60 phút qua</h2>
+                    <span class="panel-hint">mỗi cột = 2 phút · từ lần khởi động</span>
                 </div>
-            </div>
 
-            @if (!weekly.Days.Any())
-            {
-                <div class="fg-empty">
-                    <i class="bi bi-grid-3x3" aria-hidden="true"></i>
-                    <p class="mb-0">Chưa có dữ liệu heatmap.</p>
-                </div>
-            }
-            else
-            {
-                <div class="heatmap-grid">
-                    @foreach (var day in weekly.Days)
+                @if (performance is null)
+                {
+                    <p class="panel-empty">Không tải được số liệu hiệu năng.</p>
+                }
+                else
+                {
+                    <div class="kpi-grid">
+                        <div class="kpi"><span class="kpi-value fg-mono">@performance.Count.ToString("N0")</span><span class="kpi-label">Request</span></div>
+                        <div class="kpi"><span class="kpi-value fg-mono">@performance.MedianMs ms</span><span class="kpi-label">Trung vị</span></div>
+                        <div class="kpi"><span class="kpi-value fg-mono @(performance.P95Ms > performance.ThresholdMs ? "is-warn" : "")">@performance.P95Ms ms</span><span class="kpi-label">P95</span></div>
+                        <div class="kpi @(performance.ServerErrorPercent > 0 ? "kpi-warn" : "")">
+                            <span class="kpi-value fg-mono @(performance.ServerErrorPercent > 0 ? "is-warn" : "")">@performance.ServerErrorPercent.ToString("0.#") %</span>
+                            <span class="kpi-label">Lỗi 5xx</span>
+                        </div>
+                    </div>
+
+                    @if (performance.Count == 0)
                     {
-                        var intensity = GetHeatmapIntensity(day.UniqueDevices, MaxDevices);
-                        <div class="heatmap-cell heat-@intensity">
-                            <span>@day.Label</span>
-                            <strong class="fg-mono">@day.UniqueDevices</strong>
-                            <small class="fg-mono">@day.TotalEvents lượt sử dụng</small>
+                        <p class="panel-empty">Chưa có request nào từ lần khởi động.</p>
+                    }
+                    else
+                    {
+                        <div class="chart-block">
+                            <span class="chart-title">P95 thời gian phản hồi (ms) · đường vàng = ngưỡng @performance.ThresholdMs ms</span>
+                            <div class="latency-chart" role="img" aria-label="@ChartSummary()">
+                                <div class="threshold-line" style="bottom: @(ThresholdHeight)%"></div>
+                                @foreach (var bucket in performance.Buckets)
+                                {
+                                    <span class="latency-bar @(bucket.P95Ms > performance.ThresholdMs ? "is-slow" : "")"
+                                          style="height: @BarHeight(bucket)%"
+                                          title="@bucket.StartUtc.ToLocalTime().ToString("HH:mm") · @bucket.Count request · P95 @bucket.P95Ms ms"></span>
+                                }
+                            </div>
+                            <div class="chart-axis fg-mono" aria-hidden="true">
+                                <span>@performance.Buckets[0].StartUtc.ToLocalTime().ToString("HH:mm")</span>
+                                <span>@performance.Buckets[performance.Buckets.Count / 2].StartUtc.ToLocalTime().ToString("HH:mm")</span>
+                                <span>@performance.Buckets[^1].StartUtc.ToLocalTime().ToString("HH:mm")</span>
+                            </div>
+                            <table class="visually-hidden">
+                                <caption>P95 thời gian phản hồi theo từng 2 phút</caption>
+                                <thead><tr><th scope="col">Thời điểm</th><th scope="col">Request</th><th scope="col">P95 (ms)</th></tr></thead>
+                                <tbody>
+                                    @foreach (var bucket in performance.Buckets.Where(b => b.Count > 0))
+                                    {
+                                        <tr><td>@bucket.StartUtc.ToLocalTime().ToString("HH:mm")</td><td>@bucket.Count</td><td>@bucket.P95Ms</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="chart-block">
+                            <span class="chart-title">Endpoint chậm nhất (trung bình)</span>
+                            <div class="table-responsive" tabindex="0" role="region" aria-label="Endpoint chậm nhất">
+                                <table class="slow-table fg-mono">
+                                    <thead class="visually-hidden"><tr><th scope="col">Phương thức</th><th scope="col">Đường dẫn</th><th scope="col">Số lần</th><th scope="col">Trung bình</th></tr></thead>
+                                    <tbody>
+                                        @foreach (var endpoint in performance.Slowest)
+                                        {
+                                            var slow = endpoint.AverageMs > performance.ThresholdMs;
+                                            <tr>
+                                                <td><strong>@endpoint.Method</strong></td>
+                                                <td class="route">@endpoint.Route</td>
+                                                <td class="num">@endpoint.Count.ToString("N0") lần</td>
+                                                <td class="num @(slow ? "is-warn" : "")">
+                                                    @if (slow)
+                                                    {
+                                                        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><span class="visually-hidden">Chậm: </span>
+                                                    }
+                                                    @endpoint.AverageMs.ToString("N0") ms
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     }
-                </div>
-            }
-        </section>
+                }
+            </section>
 
-        <section class="fg-card">
-            <div class="panel-heading toolbar-heading">
+            <div class="side-column">
+                <section class="fg-card panel" aria-labelledby="login-heading">
+                    <h2 id="login-heading">Bảo mật đăng nhập · 24 giờ</h2>
+                    @if (logins is null)
+                    {
+                        <p class="panel-empty">Không tải được dữ liệu đăng nhập.</p>
+                    }
+                    else
+                    {
+                        <div class="login-stats">
+                            <div class="kpi"><span class="kpi-value fg-mono">@logins.Successes24h</span><span class="kpi-label">Đăng nhập thành công</span></div>
+                            <div class="kpi @(logins.Failures24h > 0 ? "kpi-warn" : "")"><span class="kpi-value fg-mono @(logins.Failures24h > 0 ? "is-warn" : "")">@logins.Failures24h</span><span class="kpi-label">Sai mật khẩu</span></div>
+                            <div class="kpi @(logins.Locked24h > 0 ? "kpi-warn" : "")"><span class="kpi-value fg-mono @(logins.Locked24h > 0 ? "is-warn" : "")">@logins.Locked24h</span><span class="kpi-label">Bị khóa tạm</span></div>
+                        </div>
+                        @if (logins.Recent.Count == 0)
+                        {
+                            <p class="panel-empty">Chưa có lượt đăng nhập nào từ lần khởi động.</p>
+                        }
+                        else
+                        {
+                            <ul class="login-list">
+                                @foreach (var attempt in logins.Recent)
+                                {
+                                    var result = LoginResult(attempt.Result);
+                                    <li>
+                                        <time class="fg-mono muted">@attempt.TimeUtc.ToLocalTime().ToString("HH:mm")</time>
+                                        <span class="login-who"><strong>@attempt.Username</strong> · @(attempt.Ip ?? "không rõ IP")</span>
+                                        <span class="login-result state-@result.Css"><i class="bi @result.Icon" aria-hidden="true"></i> @result.Word</span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        <p class="panel-hint">Khóa tạm @logins.LockMinutes phút sau @logins.MaxFailures lần sai liên tiếp.</p>
+                    }
+                </section>
+
+                <section class="fg-card panel" aria-labelledby="server-heading">
+                    <h2 id="server-heading">Máy chủ</h2>
+                    @if (server is null)
+                    {
+                        <p class="panel-empty">Không tải được thông tin máy chủ.</p>
+                    }
+                    else
+                    {
+                        <dl class="server-list">
+                            <div><dt>Phiên bản</dt><dd class="fg-mono">@server.Version</dd></div>
+                            <div><dt>Môi trường</dt><dd class="fg-mono">@server.Environment</dd></div>
+                            <div><dt>Chạy từ</dt><dd class="fg-mono">@server.StartedAtUtc.ToLocalTime().ToString("dd/MM HH:mm") (@FormatUptime(server.UptimeSeconds))</dd></div>
+                            <div><dt>RAM</dt><dd class="fg-mono">@FormatBytes(server.WorkingSetBytes)</dd></div>
+                            <div><dt>Ổ đĩa (ảnh + audio)</dt><dd class="fg-mono">@FormatBytes(server.StorageBytes)</dd></div>
+                            <div><dt>Backup DB gần nhất</dt><dd class="fg-mono">@(server.LastBackupUtc is { } backup ? backup.ToLocalTime().ToString("dd/MM HH:mm") : "Chưa có")</dd></div>
+                        </dl>
+                    }
+                </section>
+            </div>
+        </div>
+
+        <section class="fg-card errors-card" aria-labelledby="errors-heading">
+            <div class="errors-head">
                 <div>
-                    <h2 id="monitoring-daily-heading">Chi tiết theo ngày</h2>
-                    <p>Dữ liệu được lấy từ API monitoring hiện có.</p>
+                    <h2 id="errors-heading">Lỗi &amp; cảnh báo gần đây</h2>
+                    <span class="panel-hint">từ lần khởi động · gộp các thông báo giống nhau</span>
                 </div>
-                <div class="detail-date-filter">
-                    <label>
-                        <span>Chọn ngày</span>
-                        <select class="form-select" @bind="SelectedDetailDateKey">
-                            @foreach (var day in DetailDateOptions)
-                            {
-                                <option value="@GetDateKey(day.Date)">@day.Label - @day.Date.ToString("dd/MM/yyyy")</option>
-                            }
-                        </select>
-                    </label>
+                <div role="group" aria-label="Mức độ" class="chips">
+                    @foreach (var (value, label) in Filters)
+                    {
+                        <button type="button" class="chip" aria-pressed="@(level == value ? "true" : "false")" @onclick="() => level = value">@label</button>
+                    }
                 </div>
             </div>
 
-            @if (!FilteredDetailDays.Any())
+            @if (errors is null)
+            {
+                <p class="panel-empty">Không tải được danh sách lỗi.</p>
+            }
+            else if (!VisibleErrors.Any())
             {
                 <div class="fg-empty">
-                    <i class="bi bi-calendar-x" aria-hidden="true"></i>
-                    <p class="mb-0">Không có dữ liệu cho ngày đã chọn.</p>
+                    <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                    <p class="mb-0">@(errors.Count == 0 ? "Chưa có lỗi nào từ lần khởi động" : "Không có mục nào ở mức độ này")</p>
                 </div>
             }
             else
             {
-                <div class="table-responsive" tabindex="0" role="region" aria-labelledby="monitoring-daily-heading">
-                    <table class="table cms-table monitoring-table">
-                        <thead>
-                            <tr>
-                                <th>Ngày</th>
-                                <th class="text-end">Thiết bị</th>
-                                <th class="text-end">Lượt mở app</th>
-                                <th class="text-end">Lượt quét QR</th>
-                                <th class="text-end">Lượt nghe POI</th>
-                                <th class="text-end">Tổng lượt</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var day in FilteredDetailDays)
-                            {
-                                <tr>
-                                    <td>
-                                        <div class="item-title">@day.Label</div>
-                                        <small class="fg-mono text-muted-fg">@day.Date.ToString("dd/MM/yyyy")</small>
-                                    </td>
-                                    <td class="text-end fg-mono">@day.UniqueDevices.ToString("N0")</td>
-                                    <td class="text-end fg-mono">@day.AppOpens.ToString("N0")</td>
-                                    <td class="text-end fg-mono">@day.QrScans.ToString("N0")</td>
-                                    <td class="text-end fg-mono">@day.PoiListens.ToString("N0")</td>
-                                    <td class="text-end fg-mono fw-bold">@day.TotalEvents.ToString("N0")</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+                <ul class="error-list">
+                    @foreach (var item in VisibleErrors)
+                    {
+                        var isError = item.Level == "error";
+                        <li>
+                            <time class="fg-mono muted">@item.LastSeenUtc.ToLocalTime().ToString("HH:mm:ss")</time>
+                            <span class="level-badge @(isError ? "level-error" : "level-warning")">
+                                <i class="bi @(isError ? "bi-x-octagon-fill" : "bi-exclamation-triangle-fill")" aria-hidden="true"></i> @(isError ? "Lỗi" : "Cảnh báo")
+                            </span>
+                            <span class="error-source fg-mono">@item.Source</span>
+                            <span class="error-message">@item.Message</span>
+                            <span class="error-count fg-mono muted"><span class="visually-hidden">Số lần: </span>×@item.Count</span>
+                        </li>
+                    }
+                </ul>
             }
         </section>
     }
 </div>
 
 @code {
-    private MonitoringSummary? summary;
-    private MonitoringWeekly? weekly;
-    private string? error;
+    private static readonly (string Value, string Label)[] Filters =
+        [("all", "Tất cả"), ("error", "Lỗi"), ("warning", "Cảnh báo")];
+
+    private readonly CancellationTokenSource disposed = new();
+    private readonly List<string> failedSections = [];
+    private HealthReport? health;
+    private PerformanceReport? performance;
+    private LoginReport? logins;
+    private ServerReport? server;
+    private List<ErrorGroup>? errors;
+    private DateTime? lastChecked;
     private bool isLoading;
-    private string selectedDetailDateKey = string.Empty;
+    private string level = "all";
 
-    private int MaxDevices => Math.Max(weekly?.Days.Count > 0 ? weekly.Days.Max(d => d.UniqueDevices) : 0, 1);
-    private int MaxInteractions => Math.Max(weekly?.Days.Count > 0 ? weekly.Days.Max(d => Math.Max(d.AppOpens, Math.Max(d.QrScans, d.PoiListens))) : 0, 1);
-    private IEnumerable<MonitoringWeeklyDay> DetailDateOptions => BuildDetailMonthDays();
-    private IEnumerable<MonitoringWeeklyDay> FilteredDetailDays => DetailDateOptions.Where(day => GetDateKey(day.Date) == SelectedDetailDateKey);
+    private double ThresholdHeight => 75;
+    private IEnumerable<ErrorGroup> VisibleErrors => (errors ?? []).Where(e => level == "all" || e.Level == level);
 
-    private string SelectedDetailDateKey
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    protected override void OnAfterRender(bool firstRender)
     {
-        get => selectedDetailDateKey;
-        set => selectedDetailDateKey = value;
+        if (firstRender) _ = RefreshEvery(TimeSpan.FromSeconds(30));
     }
 
-    protected override async Task OnInitializedAsync()
+    private async Task RefreshEvery(TimeSpan period)
     {
-        await LoadAsync();
+        using var timer = new PeriodicTimer(period);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(disposed.Token))
+                await InvokeAsync(() => LoadAsync(silent: true));
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            // The page was closed.
+        }
     }
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(bool refresh = false, bool silent = false)
     {
+        if (isLoading) return;
         isLoading = true;
-        error = null;
+        if (!silent) StateHasChanged();
 
         try
         {
-            var http = Api.Client;
-            var summaryTask = http.GetFromJsonAsync<MonitoringSummary>("/api/monitoring/summary");
-            var weeklyTask = http.GetFromJsonAsync<MonitoringWeekly>("/api/monitoring/weekly");
+            var healthTask = FetchAsync<HealthReport>(refresh ? "/api/monitoring/health?refresh=true" : "/api/monitoring/health");
+            var performanceTask = FetchAsync<PerformanceReport>("/api/monitoring/performance");
+            var loginsTask = FetchAsync<LoginReport>("/api/monitoring/logins");
+            var serverTask = FetchAsync<ServerReport>("/api/monitoring/server");
+            var errorsTask = FetchAsync<List<ErrorGroup>>("/api/monitoring/errors");
+            await Task.WhenAll(healthTask, performanceTask, loginsTask, serverTask, errorsTask);
 
-            summary = await summaryTask;
-            weekly = await weeklyTask;
-            EnsureSelectedDetailDate();
-        }
-        catch (Exception ex)
-        {
-            error = $"Không tải được dữ liệu giám sát: {ex.Message}";
+            failedSections.Clear();
+            health = Keep(health, healthTask.Result, "trạng thái dịch vụ");
+            performance = Keep(performance, performanceTask.Result, "hiệu năng API");
+            logins = Keep(logins, loginsTask.Result, "đăng nhập");
+            server = Keep(server, serverTask.Result, "máy chủ");
+            errors = Keep(errors, errorsTask.Result, "lỗi gần đây");
+            if (failedSections.Count < 5) lastChecked = DateTime.Now;
         }
         finally
         {
@@ -303,143 +348,180 @@
         }
     }
 
-    private static int GetBarHeight(int value, int max)
+    // Keeps the previous value when a request fails, and remembers which section failed.
+    private T? Keep<T>(T? previous, T? fresh, string section) where T : class
     {
-        if (value <= 0)
-        {
-            return 0;
-        }
-
-        return Math.Clamp((int)Math.Round(value * 100m / Math.Max(max, 1)), 8, 100);
+        if (fresh is null) failedSections.Add(section);
+        return fresh ?? previous;
     }
 
-    private static int GetHeatmapIntensity(int value, int max)
+    private async Task<T?> FetchAsync<T>(string url) where T : class
     {
-        if (value <= 0)
+        try
         {
-            return 0;
+            return await Api.Client.GetFromJsonAsync<T>(url, disposed.Token);
         }
-
-        var ratio = value / (decimal)Math.Max(max, 1);
-        return ratio switch
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
         {
-            <= 0.25m => 1,
-            <= 0.5m => 2,
-            <= 0.75m => 3,
-            _ => 4
+            return null;
+        }
+    }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    private static StateInfo Describe(string state) => state switch
+    {
+        "ok" => new("bi-check-circle-fill", "ỔN", "ok"),
+        "warning" => new("bi-exclamation-triangle-fill", "CẢNH BÁO", "warn"),
+        "error" => new("bi-x-octagon-fill", "LỖI", "bad"),
+        _ => new("bi-dash-circle", "CHƯA BẬT", "off")
+    };
+
+    private static StateInfo LoginResult(string result) => result switch
+    {
+        "success" => new("bi-check-circle-fill", "Thành công", "ok"),
+        "locked" => new("bi-lock-fill", "Bị khóa tạm", "bad"),
+        _ => new("bi-x-circle-fill", "Sai mật khẩu", "bad")
+    };
+
+    private IEnumerable<HealthCheck> Counted => health!.Checks.Where(c => c.AffectsOverall);
+
+    private string BannerTitle()
+    {
+        var warnings = Counted.Count(c => c.State is "warning" or "not_configured");
+        var failures = Counted.Count(c => c.State == "error");
+        return health!.Overall switch
+        {
+            "error" => $"Có sự cố ở {failures} dịch vụ",
+            "warning" => $"Hoạt động, có {warnings} cảnh báo",
+            _ => "Hoạt động bình thường"
         };
     }
 
-    private static string GetDateKey(DateTime date) => date.ToString("yyyy-MM-dd");
-
-    private List<MonitoringWeeklyDay> BuildDetailMonthDays()
+    private string BannerDetail()
     {
-        if (weekly == null)
-        {
-            return [];
-        }
-
-        var month = weekly.Days.FirstOrDefault(day => GetDateKey(day.Date) == selectedDetailDateKey)?.Date
-            ?? DateTime.Now.Date;
-        var sourceDays = weekly.Days
-            .GroupBy(day => day.Date.Date)
-            .ToDictionary(group => group.Key, group => group.First());
-
-        return Enumerable.Range(1, DateTime.DaysInMonth(month.Year, month.Month))
-            .Select(dayNumber =>
-            {
-                var date = new DateTime(month.Year, month.Month, dayNumber);
-                sourceDays.TryGetValue(date.Date, out var source);
-
-                return source ?? new MonitoringWeeklyDay
-                {
-                    Date = date,
-                    DayOfWeek = (int)date.DayOfWeek,
-                    Label = GetWeekdayLabel(date.DayOfWeek)
-                };
-            })
-            .ToList();
+        var problems = Counted.Where(c => c.State != "ok").OrderByDescending(c => c.State == "error").ToList();
+        return problems.Count == 0
+            ? "Tất cả dịch vụ đang phản hồi."
+            : string.Join(" · ", problems.Take(2).Select(c => $"{c.Name}: {c.Note}"));
     }
 
-    private void EnsureSelectedDetailDate()
+    private string ApiMetric(string metric) => performance is { Count: > 0 }
+        ? $"{metric} · {(100 - performance.ServerErrorPercent):0.#} % thành công"
+        : metric;
+
+    private double BarHeight(LatencyBucket bucket) => bucket.Count == 0
+        ? 0
+        : Math.Clamp(Math.Round(bucket.P95Ms / (double)(performance!.ThresholdMs / 0.75) * 100), 4, 100);
+
+    private string ChartSummary()
     {
-        if (weekly?.Days.Count > 0 != true)
-        {
-            selectedDetailDateKey = string.Empty;
-            return;
-        }
-
-        if (weekly.Days.Any(day => GetDateKey(day.Date) == selectedDetailDateKey))
-        {
-            return;
-        }
-
-        var todayKey = GetDateKey(DateTime.Now.Date);
-        selectedDetailDateKey = weekly.Days.Any(day => GetDateKey(day.Date) == todayKey)
-            ? todayKey
-            : GetDateKey(weekly.Days[0].Date);
+        var busy = performance!.Buckets.Where(b => b.Count > 0).ToList();
+        if (busy.Count == 0) return "Biểu đồ P95 thời gian phản hồi: chưa có dữ liệu.";
+        var peak = busy.MaxBy(b => b.P95Ms)!;
+        return $"Biểu đồ P95 thời gian phản hồi theo từng 2 phút. Cao nhất {peak.P95Ms} ms lúc {peak.StartUtc.ToLocalTime():HH:mm}, ngưỡng {performance.ThresholdMs} ms.";
     }
 
-    private static string GetWeekdayLabel(DayOfWeek dayOfWeek)
-        => dayOfWeek switch
-        {
-            DayOfWeek.Monday => "Thứ 2",
-            DayOfWeek.Tuesday => "Thứ 3",
-            DayOfWeek.Wednesday => "Thứ 4",
-            DayOfWeek.Thursday => "Thứ 5",
-            DayOfWeek.Friday => "Thứ 6",
-            DayOfWeek.Saturday => "Thứ 7",
-            _ => "Chủ nhật"
-        };
-
-    private IEnumerable<MetricItem> GetMetrics()
+    private static string FormatBytes(long bytes) => bytes switch
     {
-        if (summary == null)
-        {
-            return [];
-        }
+        < 1024 * 1024 => $"{bytes / 1024.0:0.#} KB",
+        < 1024L * 1024 * 1024 => $"{bytes / 1024.0 / 1024:0.#} MB",
+        _ => $"{bytes / 1024.0 / 1024 / 1024:0.##} GB"
+    };
 
-        return
-        [
-            new("Tổng thiết bị", summary.TotalDevices, "Tất cả guest session đã ghi nhận", "primary", "bi-hdd-network"),
-            new("Đang dùng", summary.ActiveDevicesNow, "Thiết bị hoạt động 10 giây gần nhất", "accent", "bi-broadcast-pin"),
-            new("Thiết bị hôm nay", summary.ActiveDevicesToday, "Guest session có hoạt động hôm nay", "primary", "bi-phone"),
-            new("Lượt mở app", summary.TotalAppOpens, "Tổng số lần mở ứng dụng", "ink", "bi-box-arrow-in-right"),
-            new("Quét QR", summary.TotalQrScans, "Tổng lượt quét mã QR", "accent", "bi-qr-code-scan"),
-            new("Nghe POI", summary.TotalPoiListens, "Tổng lượt nghe thuyết minh", "primary", "bi-volume-up")
-        ];
+    private static string FormatUptime(long seconds)
+    {
+        var span = TimeSpan.FromSeconds(seconds);
+        return span.TotalMinutes < 1 ? $"{(int)span.TotalSeconds} giây"
+            : span.TotalHours < 1 ? $"{(int)span.TotalMinutes} phút"
+            : span.TotalDays < 1 ? $"{(int)span.TotalHours} giờ {span.Minutes} phút"
+            : $"{(int)span.TotalDays} ngày {span.Hours} giờ";
     }
 
-    public class MonitoringSummary
+    private sealed record StateInfo(string Icon, string Word, string Css);
+
+    public sealed class HealthReport
     {
-        public int TotalDevices { get; set; }
-        public int ActiveDevicesNow { get; set; }
-        public int ActiveDevicesToday { get; set; }
-        public int TotalAppOpens { get; set; }
-        public int TotalQrScans { get; set; }
-        public int TotalPoiListens { get; set; }
-        public int TotalEvents { get; set; }
-        public DateTime GeneratedAtUtc { get; set; }
+        public string Overall { get; set; } = "ok";
+        public DateTime CheckedAtUtc { get; set; }
+        public List<HealthCheck> Checks { get; set; } = [];
     }
 
-    public class MonitoringWeekly
+    public sealed class HealthCheck
     {
-        public DateTime WeekStart { get; set; }
-        public DateTime WeekEnd { get; set; }
-        public List<MonitoringWeeklyDay> Days { get; set; } = new();
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string State { get; set; } = "ok";
+        public string Metric { get; set; } = "";
+        public string Note { get; set; } = "";
+        public bool AffectsOverall { get; set; } = true;
     }
 
-    public class MonitoringWeeklyDay
+    public sealed class PerformanceReport
     {
-        public DateTime Date { get; set; }
-        public int DayOfWeek { get; set; }
-        public string Label { get; set; } = string.Empty;
-        public int UniqueDevices { get; set; }
-        public int AppOpens { get; set; }
-        public int QrScans { get; set; }
-        public int PoiListens { get; set; }
-        public int TotalEvents { get; set; }
+        public int Count { get; set; }
+        public int MedianMs { get; set; }
+        public int P95Ms { get; set; }
+        public double ServerErrorPercent { get; set; }
+        public int ThresholdMs { get; set; } = 500;
+        public List<LatencyBucket> Buckets { get; set; } = [];
+        public List<EndpointStat> Slowest { get; set; } = [];
     }
 
-    private sealed record MetricItem(string Title, int Value, string Caption, string Accent, string Icon);
+    public sealed class LatencyBucket
+    {
+        public DateTime StartUtc { get; set; }
+        public int Count { get; set; }
+        public int P95Ms { get; set; }
+    }
+
+    public sealed class EndpointStat
+    {
+        public string Method { get; set; } = "";
+        public string Route { get; set; } = "";
+        public int Count { get; set; }
+        public double AverageMs { get; set; }
+    }
+
+    public sealed class LoginReport
+    {
+        public int Successes24h { get; set; }
+        public int Failures24h { get; set; }
+        public int Locked24h { get; set; }
+        public int MaxFailures { get; set; }
+        public int LockMinutes { get; set; }
+        public List<LoginAttempt> Recent { get; set; } = [];
+    }
+
+    public sealed class LoginAttempt
+    {
+        public DateTime TimeUtc { get; set; }
+        public string Username { get; set; } = "";
+        public string? Ip { get; set; }
+        public string Result { get; set; } = "";
+    }
+
+    public sealed class ServerReport
+    {
+        public string Version { get; set; } = "";
+        public string Environment { get; set; } = "";
+        public DateTime StartedAtUtc { get; set; }
+        public long UptimeSeconds { get; set; }
+        public long WorkingSetBytes { get; set; }
+        public long StorageBytes { get; set; }
+        public DateTime? LastBackupUtc { get; set; }
+    }
+
+    public sealed class ErrorGroup
+    {
+        public DateTime LastSeenUtc { get; set; }
+        public string Level { get; set; } = "";
+        public string Source { get; set; } = "";
+        public string Message { get; set; } = "";
+        public int Count { get; set; }
+    }
 }

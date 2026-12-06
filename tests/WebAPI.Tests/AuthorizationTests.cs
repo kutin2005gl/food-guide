@@ -110,6 +110,9 @@ public sealed class AuthorizationTests : IAsyncLifetime
             (HttpMethod.Get, "/api/Analytics/heatmap"), (HttpMethod.Get, "/api/Analytics/routes"),
             (HttpMethod.Get, "/api/Analytics/trend"), (HttpMethod.Get, "/api/Analytics/events"),
             (HttpMethod.Get, "/api/Monitoring/summary"), (HttpMethod.Get, "/api/Monitoring/weekly"),
+            (HttpMethod.Get, "/api/Monitoring/performance"), (HttpMethod.Get, "/api/Monitoring/health"),
+            (HttpMethod.Get, "/api/Monitoring/logins"), (HttpMethod.Get, "/api/Monitoring/errors"),
+            (HttpMethod.Get, "/api/Monitoring/server"),
             (HttpMethod.Get, "/api/Usage/summary"), (HttpMethod.Get, "/api/Translation/stats"),
             (HttpMethod.Get, "/api/AudioQueue/status")
         ];

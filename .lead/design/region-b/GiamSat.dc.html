@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Giám sát kỹ thuật – kiểu B</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#faf6ee}
+a{color:#00704a}a:hover{color:#00573a}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1c1a16; background: #faf6ee; min-height: 1260px; box-sizing: border-box; padding: 28px 32px 40px">
+<div style="max-width: 1376px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<p style="margin: 0; font-size: 13px; font-weight: 600; color: #5d574c; letter-spacing: .04em; text-transform: uppercase">Vận hành</p>
+<h1 style="margin: 0; font-size: 32px; font-weight: 800; line-height: 1.15">Giám sát hệ thống</h1>
+<p style="margin: 0; font-size: 15px; color: #5d574c">Tự kiểm tra mỗi 30 giây · lần cuối 21:14:05</p>
+</div>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<button type="button" style="height: 44px; padding: 0 16px; border: 2px solid #1c1a16; border-radius: 6px; background: #fff; font-size: 14px; font-weight: 700">Kiểm tra lại ngay</button>
+</div>
+</header>
+
+<section aria-label="Tổng trạng thái" style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 16px 20px; background: #fff4ec; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16">
+<span style="font-size: 22px; font-weight: 800">▲ Hoạt động, có 1 cảnh báo</span>
+<span style="font-size: 14px; color: #3b3730">Đường link công khai chưa bật: khách ngoài mạng nhà chưa quét được QR.</span>
+</section>
+
+<section aria-labelledby="svc">
+<h2 id="svc" style="margin: 0 0 12px; font-size: 20px; font-weight: 800">Dịch vụ</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px">
+<sc-for list="{{svcs}}" as="s" hint-placeholder-count="6">
+<div style="background: #fff; border: 2px solid #1c1a16; border-left: 8px solid {{s.c}}; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+<span style="display: flex; justify-content: space-between; gap: 8px; align-items: baseline"><strong style="font-size: 15px">{{s.name}}</strong><span style="font-size: 12px; font-weight: 800; color: {{s.c}}">{{s.state}}</span></span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">{{s.metric}}</span>
+<span style="font-size: 12px; color: #5d574c">{{s.note}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<section aria-labelledby="perf" style="flex: 2 1 640px; min-width: 0; background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; align-items: baseline">
+<h2 id="perf" style="margin: 0; font-size: 20px; font-weight: 800">Hiệu năng API · 60 phút qua</h2>
+<span style="font-size: 13px; color: #5d574c">mỗi cột = 2 phút</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+<div style="border: 2px solid #1c1a16; border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 700; color: {{k.c}}">{{k.n}}</span><span style="font-size: 12px; font-weight: 600; color: #3b3730">{{k.label}}</span></div>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 700">Thời gian phản hồi (ms) · đường vàng = ngưỡng 500 ms</span>
+<div aria-hidden="true" style="position: relative; display: flex; align-items: flex-end; gap: 3px; height: 150px; border-bottom: 2px solid #1c1a16">
+<div style="position: absolute; left: 0; right: 0; bottom: 75%; border-top: 2px dashed #d9a400"></div>
+<sc-for list="{{lat}}" as="l" hint-placeholder-count="30">
+<span style="flex: 1; height: {{l.h}}; background: {{l.c}}; border-radius: 2px 2px 0 0"></span>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #5d574c; font-family: 'JetBrains Mono', monospace"><span>20:14</span><span>20:44</span><span>21:14</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 700">Endpoint chậm nhất</span>
+<sc-for list="{{slow}}" as="e" hint-placeholder-count="4">
+<div style="display: grid; grid-template-columns: 60px 1fr 80px 80px; gap: 10px; font-size: 13px; padding: 6px 0; border-bottom: 1px solid #e6e1d7; font-family: 'JetBrains Mono', monospace">
+<strong>{{e.m}}</strong><span>{{e.p}}</span><span style="text-align: right">{{e.n}} lần</span><span style="text-align: right; font-weight: 700; color: {{e.c}}">{{e.ms}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<section aria-labelledby="sec" style="background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<h2 id="sec" style="margin: 0; font-size: 20px; font-weight: 800">Bảo mật đăng nhập · 24 giờ</h2>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+<div style="border: 2px solid #1c1a16; border-radius: 6px; padding: 10px"><span style="display: block; font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 700">5</span><span style="font-size: 12px; font-weight: 600">Đăng nhập thành công</span></div>
+<div style="border: 2px solid #1c1a16; border-radius: 6px; padding: 10px; background: #fff4ec"><span style="display: block; font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 700; color: #b4541f">7</span><span style="font-size: 12px; font-weight: 600">Sai mật khẩu</span></div>
+</div>
+<sc-for list="{{logins}}" as="l" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: 64px 1fr auto; gap: 8px; font-size: 13px; padding: 6px 0; border-bottom: 1px solid #e6e1d7"><span style="font-family: 'JetBrains Mono', monospace; color: #5d574c">{{l.t}}</span><span><strong>{{l.u}}</strong> · {{l.ip}}</span><span style="font-weight: 700; color: {{l.c}}">{{l.r}}</span></div>
+</sc-for>
+<p style="margin: 0; font-size: 12px; color: #5d574c">Khóa tạm 15 phút sau 5 lần sai liên tiếp.</p>
+</section>
+
+<section aria-labelledby="srv" style="background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<h2 id="srv" style="margin: 0; font-size: 20px; font-weight: 800">Máy chủ</h2>
+<sc-for list="{{srv}}" as="s" hint-placeholder-count="6">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 13px; padding-bottom: 6px; border-bottom: 1px solid #e6e1d7"><span style="color: #5d574c">{{s.k}}</span><span style="font-family: 'JetBrains Mono', monospace; font-weight: 700; text-align: right">{{s.v}}</span></div>
+</sc-for>
+</section>
+</div>
+
+</div>
+
+<section aria-labelledby="errs" style="background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16">
+<div style="padding: 16px; border-bottom: 2px solid #1c1a16; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center">
+<h2 id="errs" style="margin: 0; font-size: 20px; font-weight: 800">Lỗi &amp; cảnh báo gần đây</h2>
+<div role="group" aria-label="Mức độ" style="display: flex; gap: 8px">
+<sc-for list="{{lv}}" as="c" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{c.on}}" style="{{c.style}}">{{c.label}}</button>
+</sc-for>
+</div>
+</div>
+<sc-for list="{{errors}}" as="e" hint-placeholder-count="5">
+<div style="display: grid; grid-template-columns: 80px 90px 220px 1fr 70px; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #e6e1d7; font-size: 13px">
+<span style="font-family: 'JetBrains Mono', monospace; color: #5d574c">{{e.t}}</span>
+<span style="{{e.badge}}">{{e.lv}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-weight: 700">{{e.src}}</span>
+<span>{{e.msg}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; text-align: right; color: #5d574c">×{{e.n}}</span>
+</div>
+</sc-for>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1260}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ok = '#00704a', warn = '#b4541f', off = '#9a3416';
+    const svcs = [
+      { name: 'Web API', state: 'ỔN', c: ok, metric: '42 ms · 99,9% thành công', note: 'GET /health mỗi 30 giây' },
+      { name: 'Cơ sở dữ liệu', state: 'ỔN', c: ok, metric: 'SQLite · 3 ms · 4,8 MB', note: 'Migration mới nhất: AddPoiVerification' },
+      { name: 'Azure Speech', state: 'ỔN', c: ok, metric: 'Gọi thử 210 ms', note: 'Đọc thuyết minh và tạo MP3' },
+      { name: 'Azure Translator', state: 'ỔN', c: ok, metric: 'Gọi thử 180 ms', note: 'Dịch nội dung thuyết minh' },
+      { name: 'Link công khai (QR)', state: 'CHƯA BẬT', c: warn, metric: 'PublicBaseUrl trống', note: 'Bật ngrok để khách ngoài quét QR' },
+      { name: 'Bản đồ (OSM tiles)', state: 'ỔN', c: ok, metric: 'Tải ô bản đồ 95 ms', note: 'Kiểm tra từ máy chủ' }
+    ];
+    const kpis = [
+      { n: '1.932', label: 'Request', c: '#1c1a16' }, { n: '48 ms', label: 'Trung vị', c: '#1c1a16' },
+      { n: '310 ms', label: 'P95', c: '#1c1a16' }, { n: '0,4%', label: 'Lỗi 5xx', c: warn }
+    ];
+    const lv = [40, 42, 38, 45, 50, 41, 39, 44, 60, 48, 46, 52, 43, 40, 38, 41, 47, 120, 380, 95, 52, 48, 45, 44, 42, 46, 49, 43, 41, 44];
+    const lat = lv.map(v => ({ h: Math.min(100, Math.round(v / 500 * 75)) + '%', c: v > 300 ? warn : '#a9c7b7' }));
+    const slow = [
+      { m: 'POST', p: '/api/Audio/generate', n: 3, ms: '2.410 ms', c: warn },
+      { m: 'POST', p: '/api/Translation/translate', n: 6, ms: '890 ms', c: warn },
+      { m: 'GET', p: '/api/Poi', n: 412, ms: '61 ms', c: '#1c1a16' },
+      { m: 'GET', p: '/api/Tour/3', n: 88, ms: '34 ms', c: '#1c1a16' }
+    ];
+    const logins = [
+      { t: '21:02', u: 'quantri', ip: '127.0.0.1', r: 'Thành công', c: ok },
+      { t: '20:41', u: 'admin', ip: '192.168.1.24', r: 'Sai mật khẩu ×5', c: off },
+      { t: '19:15', u: 'ocvu', ip: '192.168.1.31', r: 'Thành công', c: ok }
+    ];
+    const srv = [
+      { k: 'Phiên bản', v: 'develop · dfbad0d' }, { k: 'Môi trường', v: 'Development' },
+      { k: 'Chạy từ', v: '06/12 21:05 (9 phút)' }, { k: 'RAM', v: '182 MB' },
+      { k: 'Ổ đĩa (uploads + audio)', v: '36 MB' }, { k: 'Backup DB gần nhất', v: '06/12 21:04' }
+    ];
+    const chip = 'height:34px;padding:0 12px;border-radius:999px;border:2px solid #1c1a16;font-size:13px;font-weight:600;';
+    const lvChips = ['Tất cả', 'Lỗi', 'Cảnh báo'].map((label, i) => ({ label, on: i === 0 ? 'true' : 'false', style: chip + (i === 0 ? 'background:#1c1a16;color:#fff;' : 'background:#fff;color:#1c1a16;') }));
+    const b = (bg, fg) => `justify-self:start;padding:3px 10px;border-radius:999px;border:1.5px solid #1c1a16;font-size:12px;font-weight:700;background:${bg};color:${fg};`;
+    const errors = [
+      ['21:13:58', 'Lỗi', '#fde3da', off, 'POST /api/Audio/generate', 'Azure Speech trả 429 (quá nhiều request), đã thử lại thành công', 2],
+      ['20:52:10', 'Cảnh báo', '#fdf0c4', '#6b5200', 'GET /api/Poi/77/image', 'Không tìm thấy file ảnh trên ổ đĩa', 1],
+      ['20:41:03', 'Cảnh báo', '#fdf0c4', '#6b5200', 'POST /api/Auth/login', 'Tài khoản "admin" bị khóa tạm 15 phút sau 5 lần sai', 1],
+      ['20:33:47', 'Lỗi', '#fde3da', off, 'POST /api/Translation', 'Timeout 30 s khi gọi Azure Translator', 1],
+      ['19:08:12', 'Cảnh báo', '#fdf0c4', '#6b5200', 'Khởi động', 'PublicBaseUrl trống, mã QR sẽ dùng địa chỉ máy nội bộ', 1]
+    ].map(([t, lv, bg, fg, src, msg, n]) => ({ t, lv, badge: b(bg, fg), src, msg, n }));
+    return { svcs, kpis, lat, slow, logins, srv, lv: lvChips, errors };
+  }
+}
+</script>
+</body>
+</html>

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Authentication;
 using WebAPI.Data;
+using WebAPI.Monitoring;
 using WebAPI.Models.Entities;
 
 namespace WebAPI.Controllers;
@@ -14,7 +15,8 @@ namespace WebAPI.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = DashboardAuthentication.Admin)]
-public class AuthController(AppDbContext db, JwtTokens tokens) : ControllerBase
+public class AuthController(AppDbContext db, JwtTokens tokens, LoginSecurityStore security, ILogger<AuthController> logger)
+    : ControllerBase
 {
     private static readonly string MissingAccountHash =
         BCrypt.Net.BCrypt.HashPassword(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
@@ -26,14 +28,35 @@ public class AuthController(AppDbContext db, JwtTokens tokens) : ControllerBase
     [RequestSizeLimit(4 * 1024)]
     public async Task<IActionResult> Login([FromBody] LoginDto dto)
     {
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        if (security.TryGetLock(dto.Username, out var remaining))
+        {
+            security.RecordLocked(dto.Username, ip);
+            Response.Headers.RetryAfter = ((int)Math.Ceiling(remaining.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+            return StatusCode(StatusCodes.Status429TooManyRequests, new
+            {
+                message = $"Đăng nhập sai quá nhiều lần. Tài khoản bị khóa tạm thời, thử lại sau {Math.Ceiling(remaining.TotalMinutes):0} phút."
+            });
+        }
+
         var user = await db.AdminUsers.AsNoTracking()
             .FirstOrDefaultAsync(u => u.Username == dto.Username);
 
         if (!PasswordMatches(dto.Password, user?.PasswordHash ?? MissingAccountHash) || user is null)
+        {
+            if (security.RecordFailure(dto.Username, ip))
+                logger.LogWarning("Tài khoản \"{Username}\" bị khóa tạm {Minutes} phút sau {Failures} lần đăng nhập sai liên tiếp.",
+                    LoginSecurityStore.NormalizeUsername(dto.Username), LoginSecurityStore.LockMinutes, LoginSecurityStore.MaxFailures);
             return Unauthorized(new { message = "Tên đăng nhập hoặc mật khẩu không đúng." });
+        }
 
         if (!user.IsActive)
+        {
+            security.RecordFailure(dto.Username, ip, countsTowardLock: false);
             return Unauthorized(new { message = "Tài khoản đã bị khóa. Liên hệ Admin để mở khóa." });
+        }
+
+        security.RecordSuccess(dto.Username, ip);
 
         var (token, expiresAt) = tokens.Issue(user.Id);
 

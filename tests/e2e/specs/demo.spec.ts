@@ -43,7 +43,7 @@ test('Video tổng hợp quản trị @demo', async ({ browser, baseURL, viewpor
     await pause();
 
     await navigate(page, 'Giám sát', '/monitoring');
-    await expect(page.getByRole('heading', { name: 'Thống kê tuần này' })).toBeVisible();
+    await expect(page.getByRole('status', { name: 'Tổng trạng thái' })).toBeVisible();
     await pause();
 
     await navigate(page, 'Tài khoản', '/users');
