@@ -211,6 +211,9 @@ namespace WebAPI.Migrations
                     b.Property<string>("OpeningHours")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("ParentPoiId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Province")
                         .HasColumnType("TEXT");
 
@@ -234,6 +237,8 @@ namespace WebAPI.Migrations
                     b.HasIndex("ExternalKey")
                         .IsUnique()
                         .HasFilter("\"ExternalKey\" IS NOT NULL");
+
+                    b.HasIndex("ParentPoiId");
 
                     b.ToTable("Pois");
                 });
@@ -343,6 +348,16 @@ namespace WebAPI.Migrations
                     b.Navigation("Poi");
                 });
 
+            modelBuilder.Entity("WebAPI.Models.Entities.Poi", b =>
+                {
+                    b.HasOne("WebAPI.Models.Entities.Poi", "ParentPoi")
+                        .WithMany("Children")
+                        .HasForeignKey("ParentPoiId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ParentPoi");
+                });
+
             modelBuilder.Entity("WebAPI.Models.Entities.TourPoi", b =>
                 {
                     b.HasOne("WebAPI.Models.Entities.Poi", "Poi")
@@ -387,6 +402,8 @@ namespace WebAPI.Migrations
             modelBuilder.Entity("WebAPI.Models.Entities.Poi", b =>
                 {
                     b.Navigation("AudioFiles");
+
+                    b.Navigation("Children");
 
                     b.Navigation("Translations");
                 });

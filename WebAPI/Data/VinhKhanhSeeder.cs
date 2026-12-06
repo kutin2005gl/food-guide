@@ -8,6 +8,8 @@ public static class VinhKhanhSeeder
     private const string TourName = "Food Tour Vĩnh Khánh – Từ đầu phố đến cuối phố";
     private const string TourDescription = "Đi bộ khoảng 740 m qua bảy quán trên phố ẩm thực Vĩnh Khánh, Quận 4.";
 
+    private const string AreaName = "Phố ẩm thực Vĩnh Khánh";
+
     // The initial migration inserts these rows. Reuse their IDs on fresh installs only.
     private static readonly string[] DemoNames = ["Quán Phở Bà Dậu", "Bánh Mì Hùng", "Chè Bà Ba"];
     private static readonly string[] Languages = ["vi", "en", "zh", "ja", "ko", "fr"];
@@ -28,6 +30,8 @@ public static class VinhKhanhSeeder
         var lookupNames = replaceInitialDemo ? names.Concat(DemoNames).ToArray() : names;
         var existingPois = db.Pois.Where(poi => lookupNames.Contains(poi.Name))
             .Include(poi => poi.Translations).ToDictionary(poi => poi.Name, StringComparer.Ordinal);
+        // The area is created by the data import, never here: link the shops only when it already exists.
+        var area = db.Pois.FirstOrDefault(poi => poi.Name == AreaName && poi.IsActive && poi.ParentPoiId == null);
         var tour = db.Tours.Include(item => item.TourPois).ThenInclude(stop => stop.Poi)
             .SingleOrDefault(item => item.Name == TourName);
         if (tour is null)
@@ -57,6 +61,11 @@ public static class VinhKhanhSeeder
             poi.Latitude = data.Latitude;
             poi.Longitude = data.Longitude;
             poi.RadiusMeters = data.RadiusMeters;
+            if (area is not null && poi.ParentPoiId is null && poi != area)
+            {
+                poi.ParentPoi = area;
+                poi.Province = area.Province;
+            }
 
             foreach (var (language, narration) in Languages.Zip(data.Narrations))
             {

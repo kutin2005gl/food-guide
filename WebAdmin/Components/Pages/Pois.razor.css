@@ -17,6 +17,54 @@
     flex-wrap: wrap;
 }
 
+.poi-lede {
+    color: var(--fg-muted);
+    font-size: var(--text-md);
+    margin: var(--space-1) 0 0;
+}
+
+/* ---------- Hàng số liệu: Khu · Quán · Chờ duyệt · Thiếu bản dịch ---------- */
+
+.poi-stats {
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+    list-style: none;
+    margin: 0 0 var(--space-4);
+    padding: 0;
+}
+
+.poi-stat {
+    background: var(--fg-surface);
+    border: var(--fg-border);
+    border-radius: var(--fg-radius);
+    box-shadow: var(--fg-shadow);
+    display: grid;
+    gap: 2px;
+    padding: var(--space-3) var(--space-4);
+}
+
+.poi-stat-num {
+    color: var(--fg-ink);
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.poi-stat-num.is-warn {
+    color: #8a3d12;
+}
+
+.poi-stat-label {
+    font-size: var(--text-sm);
+    font-weight: 700;
+}
+
+.poi-stat-sub {
+    color: var(--fg-muted);
+    font-size: var(--text-xs);
+}
+
 .poi-header-tools {
     align-items: flex-end;
     display: flex;
@@ -63,6 +111,55 @@
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
 }
 
+.poi-aside {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.poi-info {
+    background: var(--fg-surface);
+    border: var(--fg-border);
+    border-radius: var(--fg-radius);
+    box-shadow: var(--fg-shadow);
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+}
+
+.poi-info h2 {
+    font-size: var(--text-lg);
+    font-weight: 800;
+    margin: 0;
+}
+
+.poi-info-list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+}
+
+.poi-info-list > div {
+    border-bottom: 1px solid var(--fg-line-subtle);
+    display: flex;
+    flex-wrap: wrap;
+    font-size: var(--text-sm);
+    gap: var(--space-1) var(--space-3);
+    justify-content: space-between;
+    padding-bottom: var(--space-2);
+}
+
+.poi-info-list dt {
+    color: var(--fg-muted);
+    font-weight: 400;
+}
+
+.poi-info-list dd {
+    font-weight: 700;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
 .poi-map-stage {
     background: var(--fg-surface);
     border: var(--fg-border);
@@ -72,8 +169,6 @@
     gap: 0;
     min-width: 0;
     overflow: hidden;
-    position: sticky;
-    top: var(--space-4);
 }
 
 .poi-map-canvas {
@@ -137,6 +232,28 @@
 
 .poi-dot.is-ok {
     background: var(--fg-primary);
+}
+
+/* Chú thích ghim: khu = chấm lớn xanh, quán = chấm nhỏ trắng viền xanh. */
+.poi-legend-area,
+.poi-legend-shop {
+    border-radius: 50%;
+    display: inline-block;
+    flex: none;
+}
+
+.poi-legend-area {
+    background: var(--fg-primary);
+    border: 2px solid var(--fg-ink);
+    height: 1rem;
+    width: 1rem;
+}
+
+.poi-legend-shop {
+    background: #fff;
+    border: 2px solid var(--fg-primary);
+    height: 0.7rem;
+    width: 0.7rem;
 }
 
 .poi-list-card {
@@ -216,8 +333,29 @@
     padding: 0;
 }
 
+.poi-colhead {
+    border-bottom: 1px solid var(--fg-line-subtle);
+    color: var(--fg-muted);
+    display: flex;
+    font-size: var(--text-xs);
+    font-weight: 700;
+    justify-content: space-between;
+    letter-spacing: 0.04em;
+    padding: var(--space-2) var(--space-4);
+    text-transform: uppercase;
+}
+
+.poi-colhead span:last-child {
+    margin-right: calc(var(--control) + var(--space-5, 1.5rem));
+}
+
 .poi-row {
     border-bottom: 1px solid var(--fg-line-subtle);
+}
+
+.poi-row.is-child {
+    background: #f6faf7;
+    border-left: 4px solid var(--fg-primary);
 }
 
 .poi-row.is-selected {
@@ -225,10 +363,109 @@
 }
 
 .poi-row-line {
-    align-items: stretch;
+    align-items: center;
     display: flex;
     gap: var(--space-2);
-    padding: var(--space-1) var(--space-3) var(--space-1) 0;
+    padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+}
+
+.poi-row.is-child .poi-row-line {
+    padding-left: var(--space-6, 2rem);
+}
+
+/* Nút ▸/▾ mở danh sách quán của khu. */
+.poi-toggle,
+.poi-toggle-gap {
+    flex: none;
+    width: var(--control);
+}
+
+.poi-toggle {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--fg-radius);
+    color: var(--fg-ink);
+    cursor: pointer;
+    display: inline-flex;
+    height: var(--control);
+    justify-content: center;
+}
+
+.poi-toggle:hover {
+    background: var(--fg-surface-alt);
+}
+
+.poi-thumb {
+    background: repeating-linear-gradient(135deg, #d6e6dc, #d6e6dc 6px, #fff 6px, #fff 10px);
+    border: 2px solid var(--fg-ink);
+    border-radius: var(--fg-radius);
+    flex: none;
+    height: 2.75rem;
+    object-fit: cover;
+    width: 2.75rem;
+}
+
+.poi-thumb.is-small {
+    background: repeating-linear-gradient(135deg, #f0dccd, #f0dccd 6px, #fff 6px, #fff 10px);
+    height: 2rem;
+    width: 2rem;
+}
+
+.poi-row-badges {
+    align-items: center;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+}
+
+.poi-row-badges:empty {
+    display: none;
+}
+
+.poi-badge {
+    background: var(--fg-surface-alt);
+    border: 1.5px solid var(--fg-ink);
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.4;
+    padding: 0 var(--space-2);
+}
+
+.poi-badge.is-ok {
+    background: var(--fg-primary-tint);
+}
+
+.poi-badge.is-wait {
+    background: #fbe3d3;
+}
+
+.poi-badge.is-warn {
+    background: #fff1c2;
+}
+
+/* Cột "Bản dịch x / y" kèm thanh tiến độ nhỏ. */
+.poi-lang {
+    display: grid;
+    flex: none;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    gap: 4px;
+    width: 5.5rem;
+}
+
+.poi-lang-bar {
+    background: #e6e1d7;
+    border: 1.5px solid var(--fg-ink);
+    border-radius: 3px;
+    display: flex;
+    height: 0.4rem;
+    overflow: hidden;
+}
+
+.poi-lang-bar > span {
+    background: var(--fg-primary);
 }
 
 .poi-row-main {
@@ -243,12 +480,12 @@
     gap: var(--space-3);
     min-height: var(--control);
     min-width: 0;
-    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    padding: var(--space-2);
     text-align: left;
 }
 
-.poi-row-main .poi-dot {
-    margin-top: 0.4rem;
+.poi-row-main {
+    align-items: center;
 }
 
 .poi-row-text {
@@ -290,7 +527,7 @@
 .poi-row-detail {
     display: grid;
     gap: var(--space-2);
-    padding: 0 var(--space-4) var(--space-3) calc(var(--space-4) + 0.75rem + var(--space-3));
+    padding: 0 var(--space-4) var(--space-3) calc(var(--space-4) + var(--control));
 }
 
 .poi-row-detail-top {
@@ -403,8 +640,21 @@
         grid-template-columns: minmax(0, 1fr);
     }
 
+    /* Điện thoại: bản đồ lên trước, rồi danh sách, khung thông tin tỉnh xuống cuối. */
+    .poi-aside {
+        display: contents;
+    }
+
     .poi-map-stage {
-        position: static;
+        order: 1;
+    }
+
+    .poi-list-card {
+        order: 2;
+    }
+
+    .poi-info {
+        order: 3;
     }
 
     .poi-map-canvas {
@@ -434,5 +684,34 @@
 
     .poi-row-detail {
         padding-left: var(--space-4);
+    }
+
+    /* Hàng hẹp: cột bản dịch xuống dòng riêng dưới tên. */
+    .poi-row-line {
+        flex-wrap: wrap;
+    }
+
+    .poi-row-main {
+        flex: 1 1 0;
+    }
+
+    .poi-lang {
+        flex-basis: 100%;
+        grid-auto-flow: column;
+        align-items: center;
+        grid-template-columns: auto 1fr;
+        order: 5;
+        padding: 0 var(--space-2) var(--space-2) calc(var(--control) + var(--space-2));
+        width: auto;
+        gap: var(--space-2);
+    }
+
+    .poi-colhead {
+        display: none;
+    }
+
+    .poi-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-3);
     }
 }
