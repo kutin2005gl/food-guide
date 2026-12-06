@@ -375,10 +375,27 @@ The full product description, with feature acceptance criteria and a field test 
 
 ### Screenshots
 
-| Admin dashboard | Visitor app |
+Admin dashboard (Blazor Server). The screenshots use the seeded Vĩnh Khánh data; the map tiles are blank because the capture machine was offline.
+
+| | |
 | --- | --- |
-| ![Admin: POI management (laptop)](docs/images/screenshots/admin-pois-laptop.png) | <img src="docs/images/screenshots/app-map.png" alt="Visitor app: map and nearest POI" width="300"> |
-| ![Admin: POI management (phone)](docs/images/screenshots/admin-pois-phone.png) | <img src="docs/images/screenshots/app-narrating.png" alt="Visitor app: narration in progress" width="300"> |
+| ![Tổng quan](docs/images/screenshots/admin-home.png)<br>**Tổng quan** — entry point to every module | ![Điểm đến](docs/images/screenshots/admin-pois-laptop.png)<br>**Điểm đến** — POIs grouped by food area, with map |
+| ![Nội dung thuyết minh](docs/images/screenshots/admin-translations.png)<br>**Nội dung thuyết minh** — narration text in 6 languages | ![Audio](docs/images/screenshots/admin-audio.png)<br>**Audio** — generated MP3 per POI and language |
+| ![Tour](docs/images/screenshots/admin-tours-laptop.png)<br>**Tour** — ordered stops and route preview | ![Mã QR](docs/images/screenshots/admin-qr.png)<br>**Mã QR** — printable code per POI |
+| ![Duyệt dữ liệu](docs/images/screenshots/admin-review.png)<br>**Duyệt dữ liệu** — review imported POIs | ![Thống kê](docs/images/screenshots/admin-analytics.png)<br>**Thống kê** — listens by province and hour |
+| ![Giám sát](docs/images/screenshots/admin-monitoring.png)<br>**Giám sát** — service health and API latency | ![Tài khoản](docs/images/screenshots/admin-users.png)<br>**Tài khoản** — who manages which area |
+
+On a phone the dashboard switches to a bottom navigation bar:
+
+| Điểm đến | Tour |
+| --- | --- |
+| <img src="docs/images/screenshots/admin-pois-phone.png" alt="Admin: POI management on a phone" width="260"> | <img src="docs/images/screenshots/admin-tours-phone.png" alt="Admin: tours on a phone" width="260"> |
+
+Visitor app (.NET MAUI):
+
+| | |
+| --- | --- |
+| <img src="docs/images/screenshots/app-map.png" alt="Visitor app: map and nearest POI" width="300"> | <img src="docs/images/screenshots/app-narrating.png" alt="Visitor app: narration in progress" width="300"> |
 
 <img src="docs/images/screenshots/app-tour.png" alt="Vĩnh Khánh tour map with a walking route and seven numbered stops" width="300">
 
