@@ -14,6 +14,12 @@ public sealed record TourResponseDto(
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SourceDescription { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? DistanceMeters { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DistanceGroup { get; init; }
 }
 
 public sealed record TourStopResponseDto(int Order, int PoiId, string Name);

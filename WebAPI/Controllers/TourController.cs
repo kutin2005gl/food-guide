@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WebAPI.Authentication;
@@ -14,6 +15,8 @@ namespace WebAPI.Controllers;
 [Route("api/[controller]")]
 public class TourController(AppDbContext db, TourTranslationService translationService, TourBackfillThrottle backfillThrottle) : ControllerBase
 {
+    private const double NearDistanceMeters = 25_000;
+    private const double RegionDistanceMeters = 150_000;
     private readonly AppDbContext _db = db;
 
     private static IQueryable<TourResponseDto> ProjectTours(IQueryable<Tour> tours, string language) =>
@@ -34,8 +37,19 @@ public class TourController(AppDbContext db, TourTranslationService translationS
     // Công dụng: lấy danh sách tour đang hoạt động kèm thứ tự POI để WebAdmin hiển thị.
     [HttpGet]
     [AllowAnonymous]
-    public async Task<IActionResult> GetAll([FromQuery] string? lang, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAll([FromQuery] string? lang, [FromQuery] string? lat, [FromQuery] string? lng,
+        CancellationToken cancellationToken)
     {
+        var hasLocation = Request.Query.ContainsKey("lat") || Request.Query.ContainsKey("lng");
+        double latitude = 0, longitude = 0;
+        if (hasLocation &&
+            (!double.TryParse(lat, NumberStyles.Float, CultureInfo.InvariantCulture, out latitude) ||
+             !double.TryParse(lng, NumberStyles.Float, CultureInfo.InvariantCulture, out longitude) ||
+             !HasValidCoordinates(latitude, longitude)))
+        {
+            return BadRequest("Vui lòng cung cấp cả vĩ độ từ -90 đến 90 và kinh độ từ -180 đến 180.");
+        }
+
         var language = await GetLanguageAsync(lang, cancellationToken);
         var activeTours = _db.Tours.AsNoTracking().Where(t => t.IsActive);
         if (language != "vi")
@@ -58,7 +72,51 @@ public class TourController(AppDbContext db, TourTranslationService translationS
             }
         }
 
-        return Ok(await ProjectTours(activeTours, language).ToListAsync(cancellationToken));
+        var tours = await ProjectTours(activeTours, language).ToListAsync(cancellationToken);
+        if (!hasLocation || tours.Count == 0)
+            return Ok(tours);
+
+        var stops = await _db.TourPois.AsNoTracking()
+            .Where(stop => stop.Tour!.IsActive && stop.Poi!.IsActive)
+            .Select(stop => new { stop.TourId, stop.Poi!.Latitude, stop.Poi.Longitude })
+            .ToListAsync(cancellationToken);
+        var distances = stops
+            .Where(stop => HasValidCoordinates(stop.Latitude, stop.Longitude) &&
+                (stop.Latitude != 0 || stop.Longitude != 0))
+            .GroupBy(stop => stop.TourId)
+            .ToDictionary(group => group.Key, group => group.Min(stop =>
+                HaversineMeters(latitude, longitude, stop.Latitude, stop.Longitude)));
+
+        var ranked = tours.Select(tour =>
+        {
+            double? distance = distances.TryGetValue(tour.Id, out var meters) ? meters : null;
+            return tour with
+            {
+                DistanceMeters = distance,
+                DistanceGroup = distance switch
+                {
+                    <= NearDistanceMeters => "near",
+                    <= RegionDistanceMeters => "region",
+                    _ => "far"
+                }
+            };
+        }).OrderBy(tour => tour.DistanceMeters ?? double.PositiveInfinity).ToList();
+
+        return Ok(ranked);
+    }
+
+    private static bool HasValidCoordinates(double latitude, double longitude) =>
+        latitude is >= -90 and <= 90 && longitude is >= -180 and <= 180;
+
+    private static double HaversineMeters(double latitude, double longitude, double stopLatitude, double stopLongitude)
+    {
+        const double earthRadiusMeters = 6_371_000;
+        const double radiansPerDegree = Math.PI / 180;
+        var sinHalfLatitude = Math.Sin((stopLatitude - latitude) * radiansPerDegree / 2);
+        var sinHalfLongitude = Math.Sin((stopLongitude - longitude) * radiansPerDegree / 2);
+        var haversine = sinHalfLatitude * sinHalfLatitude + sinHalfLongitude * sinHalfLongitude *
+            Math.Cos(latitude * radiansPerDegree) * Math.Cos(stopLatitude * radiansPerDegree);
+        return 2 * earthRadiusMeters * Math.Asin(Math.Sqrt(Math.Clamp(haversine, 0, 1)));
     }
 
     // Công dụng: tạo tour mới và lưu danh sách POI theo thứ tự người quản trị chọn.

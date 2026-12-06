@@ -53,7 +53,11 @@ public partial class TourPage : ContentPage
             if (cached is not null)
                 ShowTours(cached, language);
 
-            var tours = await tourApi.RefreshToursAsync(language, load.Token);
+            var location = await LocationProvider.GetApproximateLocationAsync();
+            if (load.IsCancellationRequested || language != LanguageManager.CurrentLanguage)
+                return;
+
+            var tours = await tourApi.RefreshToursAsync(language, load.Token, location);
             if (load.IsCancellationRequested || language != LanguageManager.CurrentLanguage)
                 return;
 
@@ -82,7 +86,21 @@ public partial class TourPage : ContentPage
     {
         displayedLanguage = language;
         tourLoading.IsRunning = tourLoading.IsVisible = false;
-        tourCollectionView.ItemsSource = tours;
+        var isGrouped = tours.Any(tour => tour.DistanceGroup is not null);
+        if (tourCollectionView.IsGrouped != isGrouped)
+        {
+            tourCollectionView.ItemsSource = null;
+            tourCollectionView.IsGrouped = isGrouped;
+        }
+
+        tourCollectionView.ItemsSource = isGrouped
+            ? tours.GroupBy(tour => tour.DistanceGroup).Select(group => new TourGroup(group.Key switch
+            {
+                "near" => LocalizationHelper.NearTours,
+                "region" => LocalizationHelper.RegionalTours,
+                _ => LocalizationHelper.OtherTours
+            }, group)).ToList()
+            : tours;
         tourCountStamp.IsVisible = tours.Count > 0;
         var count = tours.Count;
         tourCountLabel.Text = LanguageManager.Get($"{count} TOUR", count == 1 ? "1 TOUR" : $"{count} TOURS",
@@ -101,4 +119,9 @@ public partial class TourPage : ContentPage
         ((CollectionView)sender).SelectedItem = null;
         await Navigation.PushAsync(new TourDetailPage(tour));
     }
+}
+
+internal sealed class TourGroup(string title, IEnumerable<Tour> tours) : List<Tour>(tours)
+{
+    public string Title { get; } = title;
 }
