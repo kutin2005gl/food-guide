@@ -83,6 +83,31 @@ public sealed class PoiReviewTests
     }
 
     [Fact]
+    public async Task PoiListExposesRegionFieldsAndReviewStatus()
+    {
+        await using var factory = new ApiFactory();
+        using var admin = factory.CreateClient();
+        using var visitor = factory.CreateClient();
+        await factory.AuthenticateAsAdminAsync(admin);
+        var pending = await AddPoiAsync(factory, "Thành phố Cần Thơ");
+
+        var adminList = (await admin.GetFromJsonAsync<JsonElement[]>("/api/Poi"))!;
+        var row = Assert.Single(adminList, poi => poi.GetProperty("id").GetInt32() == pending);
+        Assert.Equal("Thành phố Cần Thơ", row.GetProperty("province").GetString());
+        Assert.Equal("cho", row.GetProperty("category").GetString());
+        Assert.Equal("Đường Mẫu", row.GetProperty("address").GetString());
+        Assert.Equal("17:00", row.GetProperty("openingHours").GetString());
+        Assert.False(row.GetProperty("isVerified").GetBoolean());
+
+        var seeded = Assert.Single(adminList, poi => poi.GetProperty("id").GetInt32() == 1);
+        Assert.True(seeded.GetProperty("isVerified").GetBoolean());
+
+        var visitorList = (await visitor.GetFromJsonAsync<JsonElement[]>("/api/Poi"))!;
+        Assert.DoesNotContain(visitorList, poi => poi.GetProperty("id").GetInt32() == pending);
+        Assert.All(visitorList, poi => Assert.True(poi.GetProperty("isVerified").GetBoolean()));
+    }
+
+    [Fact]
     public async Task AdminCanReviewCorrectVerifyAndRejectPoi()
     {
         await using var factory = new ApiFactory();

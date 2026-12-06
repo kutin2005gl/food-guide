@@ -10,9 +10,11 @@ export async function createAndEditPoi(
   await expect(map.locator('.leaflet-overlay-pane path.leaflet-interactive:visible').first()).toBeVisible();
   await expect(map.locator('.leaflet-tile-loaded').first()).toBeAttached();
   await show?.('poi-list');
-  const expand = page.getByRole('button', { name: 'Mở rộng danh sách' });
-  if (await expand.isVisible()) await expand.click();
-  await expect(page.getByRole('heading', { name: seededPoi, exact: true })).toBeVisible();
+  // The seeded POI has no province, so it sits at the end of the nationwide list: find it by search.
+  const search = page.getByLabel('Tìm khắp cả nước');
+  await search.fill(seededPoi);
+  await expect(page.locator('.poi-row-name', { hasText: seededPoi }).first()).toBeVisible();
+  await search.fill('');
 
   const updated = `${name} đã sửa`;
   await page.getByRole('button', { name: 'Thêm POI', exact: true }).click();
@@ -26,9 +28,9 @@ export async function createAndEditPoi(
   await show?.('poi-create');
   await page.getByRole('button', { name: 'Lưu POI' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Đã thêm POI mới.' })).toBeVisible();
-  if (await expand.isVisible()) await expand.click();
-  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  await expect(page.locator('.poi-row-name', { hasText: name })).toBeVisible();
 
+  await page.getByRole('button', { name: `Thao tác cho ${name}`, exact: true }).click();
   await page.getByRole('button', { name: `Sửa ${name}`, exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Cập nhật POI' })).toBeVisible();
   await expect(page.getByLabel('Tên địa điểm')).toHaveValue(name);

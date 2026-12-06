@@ -37,7 +37,7 @@ export { expect };
 export const seededPoi = 'Quán Ốc Vũ';
 export const seededTour = /Food Tour Vĩnh Khánh/;
 export const homeHeading = 'Tổng quan quản trị thuyết minh ẩm thực';
-export const poiHeading = 'Điểm tham quan';
+export const poiHeading = 'Điểm đến';
 
 export async function openLogin(page: Page) {
   await page.goto('/login', { waitUntil: 'commit' });

@@ -57,10 +57,11 @@ test('Điểm đến: bản đồ, danh sách, thêm và sửa POI @flow', async
   await navigate(page, 'Tổng quan', '/');
   await navigate(page, 'Điểm đến', '/pois');
   await checkRestoredPoiMap(page, info, 'poi-map-after-return');
-  const expand = page.getByRole('button', { name: 'Mở rộng danh sách' });
-  if (await expand.isVisible()) await expand.click();
-  const card = page.locator('.poi-card').filter({ has: page.getByRole('heading', { name: updated, exact: true }) });
-  await expect(card).toContainText('55 M');
+  // Region lists are paged, so find the edited POI by searching the whole country.
+  await page.getByLabel('Tìm khắp cả nước').fill(updated);
+  const row = page.locator('.poi-row').filter({ has: page.locator('.poi-row-name', { hasText: updated }) });
+  await row.locator('.poi-row-main').click();
+  await expect(row).toContainText('Bán kính 55 m');
 });
 
 test('Điểm đến: tải, dữ liệu rỗng, lỗi 503 và thử lại @flow', async ({ page, request }, info) => {
@@ -91,7 +92,7 @@ test('Điểm đến: tải, dữ liệu rỗng, lỗi 503 và thử lại @flow
     await setMode('live');
     await alert.getByRole('button', { name: 'Thử lại' }).click();
     await expect(alert).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: seededPoi, exact: true })).toBeVisible();
+    await expect(page.locator('.poi-row').first()).toBeVisible();
     await checkRestoredPoiMap(page, info, 'poi-map-after-retry');
   } finally {
     await setMode('live');
