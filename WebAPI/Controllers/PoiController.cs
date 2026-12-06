@@ -41,7 +41,8 @@ public class PoiController : ControllerBase
             .Include(p => p.Translations)
             .Where(p => p.IsActive && (p.IsVerified || canViewUnverified))
             .ToListAsync();
-        var pois = poiEntities.Select(p => ToPoiDto(p, baseUrl)).ToList();
+        var hierarchy = await LoadHierarchyAsync(canViewUnverified);
+        var pois = poiEntities.Select(p => ToPoiDto(p, baseUrl, hierarchy)).ToList();
 
         return Ok(pois);
     }
@@ -58,8 +59,49 @@ public class PoiController : ControllerBase
             .FirstOrDefaultAsync(p => p.Id == id && (p.IsVerified || canViewUnverified));
 
         if (poi == null) return NotFound();
-        return Ok(ToPoiDto(poi, baseUrl));
+        return Ok(ToPoiDto(poi, baseUrl, await LoadHierarchyAsync(canViewUnverified)));
     }
+
+    // Công dụng: gom số quán đang hoạt động của từng khu và tên khu cha để điền vào PoiDto.
+    private async Task<PoiHierarchy> LoadHierarchyAsync(bool includeUnverified)
+    {
+        var childCounts = await _db.Pois.AsNoTracking()
+            .Where(p => p.ParentPoiId != null && p.IsActive && (p.IsVerified || includeUnverified))
+            .GroupBy(p => p.ParentPoiId!.Value)
+            .Select(g => new { ParentId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.ParentId, x => x.Count);
+        var names = await _db.Pois.AsNoTracking()
+            .Where(p => _db.Pois.Any(c => c.ParentPoiId == p.Id))
+            .Select(p => new { p.Id, p.Name })
+            .ToDictionaryAsync(x => x.Id, x => x.Name);
+        return new PoiHierarchy(childCounts, names);
+    }
+
+    private sealed record PoiHierarchy(IReadOnlyDictionary<int, int> ChildCounts, IReadOnlyDictionary<int, string> Names);
+
+    // Công dụng: kiểm tra quy tắc khu → quán (một cấp). Trả về (khu cha, thông báo lỗi tiếng Việt).
+    private async Task<(Poi? Parent, string? Error)> ResolveParentAsync(int? requestedParentId, Poi? self)
+    {
+        if (requestedParentId is not int parentId)
+            return (null, null);
+
+        if (self != null && parentId == self.Id)
+            return (null, "Một địa điểm không thể là khu của chính nó.");
+
+        var parent = await _db.Pois.FirstOrDefaultAsync(p => p.Id == parentId);
+        if (parent == null || !parent.IsActive)
+            return (null, "Khu ẩm thực được chọn không tồn tại hoặc đã bị ẩn.");
+
+        if (parent.ParentPoiId != null)
+            return (null, "Khu được chọn đang là quán của khu khác. Chỉ hỗ trợ một cấp: khu → quán.");
+
+        if (self != null && self.Id != 0 && await _db.Pois.AnyAsync(p => p.ParentPoiId == self.Id && p.IsActive))
+            return (null, "Địa điểm này đang có quán, không thể gán vào khu khác. Hãy chuyển hoặc xóa quán trước.");
+
+        return (parent, null);
+    }
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     [HttpGet("review")]
     [Authorize(Roles = DashboardAuthentication.Admin)]
@@ -122,6 +164,9 @@ public class PoiController : ControllerBase
     [Authorize(Roles = DashboardAuthentication.Admin)]
     public async Task<IActionResult> Create([FromBody] PoiCreateDto dto)
     {
+        var (parent, error) = await ResolveParentAsync(dto.ParentPoiId > 0 ? dto.ParentPoiId : null, null);
+        if (error != null) return BadRequest(new { message = error });
+
         var poi = new Poi
         {
             Name = dto.Name,
@@ -129,6 +174,12 @@ public class PoiController : ControllerBase
             Latitude = dto.Latitude,
             Longitude = dto.Longitude,
             RadiusMeters = dto.RadiusMeters,
+            ParentPoiId = parent?.Id,
+            // Quán luôn lấy tỉnh của khu cha.
+            Province = parent != null ? parent.Province : Clean(dto.Province),
+            Category = Clean(dto.Category),
+            Address = Clean(dto.Address),
+            OpeningHours = Clean(dto.OpeningHours),
             IsActive = true,
             IsVerified = true,
             CreatedAt = DateTime.UtcNow
@@ -235,6 +286,45 @@ public class PoiController : ControllerBase
         poi.Longitude = dto.Longitude;
         poi.RadiusMeters = dto.RadiusMeters;
 
+        // Chỉ Admin được đổi khu cha, tỉnh, loại, địa chỉ, giờ mở cửa; Staff gửi lên cũng giữ nguyên giá trị đã lưu.
+        // Trường để trống (null) nghĩa là giữ nguyên; ParentPoiId = 0 nghĩa là gỡ quán khỏi khu.
+        if (User.IsInRole(DashboardAuthentication.Admin))
+        {
+            if (dto.ParentPoiId is int requested)
+            {
+                if (requested <= 0)
+                {
+                    poi.ParentPoiId = null;
+                }
+                else
+                {
+                    var (parent, error) = await ResolveParentAsync(requested, poi);
+                    if (error != null) return BadRequest(new { message = error });
+                    poi.ParentPoiId = parent!.Id;
+                    poi.Province = parent.Province;
+                }
+            }
+
+            if (dto.Province != null && poi.ParentPoiId == null) poi.Province = Clean(dto.Province);
+            if (dto.Category != null) poi.Category = Clean(dto.Category);
+            if (dto.Address != null) poi.Address = Clean(dto.Address);
+            if (dto.OpeningHours != null) poi.OpeningHours = Clean(dto.OpeningHours);
+
+            if (poi.ParentPoiId != null)
+            {
+                // Giữ tỉnh của quán khớp với khu cha, kể cả khi khu vừa đổi tỉnh.
+                var parentProvince = await _db.Pois.Where(p => p.Id == poi.ParentPoiId)
+                    .Select(p => p.Province).SingleOrDefaultAsync();
+                poi.Province = parentProvince;
+            }
+            else
+            {
+                // Khu đổi tỉnh thì các quán bên trong đổi theo.
+                var children = await _db.Pois.Where(p => p.ParentPoiId == poi.Id).ToListAsync();
+                foreach (var child in children) child.Province = poi.Province;
+            }
+        }
+
         // 3. Lưu thay đổi
         try
         {
@@ -259,6 +349,13 @@ public class PoiController : ControllerBase
             .FirstOrDefaultAsync(p => p.Id == id);
 
         if (poi == null) return NotFound("Không tìm thấy địa điểm để xóa");
+
+        var children = await _db.Pois.Where(p => p.ParentPoiId == id).ToListAsync();
+        var activeShops = children.Count(c => c.IsActive);
+        if (activeShops > 0)
+            return BadRequest(new { message = $"Khu còn {activeShops} quán, hãy chuyển hoặc xóa quán trước." });
+        // Quán đã bị từ chối/ẩn thì gỡ khỏi khu để khóa ngoại không chặn việc xóa.
+        foreach (var child in children) child.ParentPoiId = null;
 
         // 2. Xóa các bản dịch liên quan trước (nếu có)
         if (poi.Translations != null && poi.Translations.Any())
@@ -305,7 +402,7 @@ public class PoiController : ControllerBase
     }
 
     // Công dụng: gom mapping POI API để giữ contract cũ và bổ sung field cho GPS/geofence.
-    private static PoiDto ToPoiDto(Poi poi, string baseUrl)
+    private static PoiDto ToPoiDto(Poi poi, string baseUrl, PoiHierarchy hierarchy)
         => new()
         {
             Id = poi.Id,
@@ -323,6 +420,10 @@ public class PoiController : ControllerBase
             Address = poi.Address,
             OpeningHours = poi.OpeningHours,
             IsVerified = poi.IsVerified,
+            ParentPoiId = poi.ParentPoiId,
+            ParentName = poi.ParentPoiId is int parentId ? hierarchy.Names.GetValueOrDefault(parentId) : null,
+            ChildCount = hierarchy.ChildCounts.GetValueOrDefault(poi.Id),
+            TranslationCount = poi.Translations.Select(t => t.Language).Distinct().Count(),
             Translations = poi.Translations.Select(t => new PoiTranslationDto
             {
                 Language = t.Language,
@@ -361,7 +462,12 @@ public class PoiController : ControllerBase
         string Description,
         [Range(-90d, 90d, ErrorMessage = LatitudeError)] double Latitude,
         [Range(-180d, 180d, ErrorMessage = LongitudeError)] double Longitude,
-        [Range(0d, double.MaxValue, ErrorMessage = RadiusError)] double RadiusMeters
+        [Range(0d, double.MaxValue, ErrorMessage = RadiusError)] double RadiusMeters,
+        int? ParentPoiId = null,
+        string? Province = null,
+        string? Category = null,
+        string? Address = null,
+        string? OpeningHours = null
     );
 
     public record PoiVerifyDto(
@@ -388,6 +494,10 @@ public class PoiController : ControllerBase
         public string? Address { get; set; }
         public string? OpeningHours { get; set; }
         public bool? IsVerified { get; set; }
+        public int? ParentPoiId { get; set; }
+        public string? ParentName { get; set; }
+        public int? ChildCount { get; set; }
+        public int? TranslationCount { get; set; }
         public List<PoiTranslationDto>? Translations { get; set; }
     }
 
@@ -403,6 +513,11 @@ public class PoiController : ControllerBase
         string Description,
         [Range(-90d, 90d, ErrorMessage = LatitudeError)] double Latitude,
         [Range(-180d, 180d, ErrorMessage = LongitudeError)] double Longitude,
-        [Range(0d, double.MaxValue, ErrorMessage = RadiusError)] double RadiusMeters
+        [Range(0d, double.MaxValue, ErrorMessage = RadiusError)] double RadiusMeters,
+        int? ParentPoiId = null,
+        string? Province = null,
+        string? Category = null,
+        string? Address = null,
+        string? OpeningHours = null
     );
 }

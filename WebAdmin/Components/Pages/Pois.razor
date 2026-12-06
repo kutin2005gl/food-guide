@@ -14,6 +14,10 @@
         <div>
             <p class="poi-eyebrow">Quản lý nội dung</p>
             <h1>Điểm đến</h1>
+            @if (Session.IsAdmin)
+            {
+                <p class="poi-lede">Mỗi khu ẩm thực (phố, chợ, chợ đêm) chứa các quán bên trong.</p>
+            }
         </div>
         @if (Session.IsAdmin)
         {
@@ -23,15 +27,21 @@
                     <input id="poi-search"
                            type="search"
                            class="form-control"
-                           placeholder="Tên POI, đường, tỉnh…"
+                           placeholder="Tên khu, tên quán, đường, tỉnh…"
                            autocomplete="off"
                            value="@searchTerm"
                            @oninput="OnSearchInput" />
                 </div>
                 <span class="d-grid" onclick="fgFocusWhenReady('poi-name')">
-                    <button type="button" class="fg-btn fg-btn-primary poi-add" @onclick="ShowAddForm">
+                    <button type="button" class="fg-btn poi-add" @onclick="() => ShowAddShop(null)">
                         <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                        Thêm POI
+                        Thêm quán
+                    </button>
+                </span>
+                <span class="d-grid" onclick="fgFocusWhenReady('poi-name')">
+                    <button type="button" class="fg-btn fg-btn-primary poi-add" @onclick="ShowAddArea">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                        Thêm khu ẩm thực
                     </button>
                 </span>
             </div>
@@ -51,8 +61,8 @@
         <section class="fg-card poi-form-card" aria-labelledby="poi-form-title">
             <div class="panel-heading">
                 <div>
-                    <h2 id="poi-form-title">@(editingId == 0 ? "Tạo POI mới" : "Cập nhật POI")</h2>
-                    <p>Tên, mô tả, vị trí GPS và bán kính kích hoạt.</p>
+                    <h2 id="poi-form-title">@FormTitle</h2>
+                    <p>@FormHint</p>
                 </div>
                 <button type="button" class="fg-btn btn-icon" aria-label="Đóng biểu mẫu" @onclick="HideForm">
                     <i class="bi bi-x-lg" aria-hidden="true"></i>
@@ -61,16 +71,83 @@
 
             <div class="row g-3">
                 <div class="col-lg-8">
-                    <label class="form-label" for="poi-name">Tên địa điểm</label>
-                    <input id="poi-name" class="form-control" @bind="form.Name" placeholder="Ví dụ: Phở Bà Dậu" />
+                    <label class="form-label" for="poi-name">@(form.Kind == FormKind.Area ? "Tên khu ẩm thực" : form.Kind == FormKind.Shop ? "Tên quán" : "Tên địa điểm")</label>
+                    <input id="poi-name" class="form-control" @bind="form.Name"
+                           placeholder="@(form.Kind == FormKind.Area ? "Ví dụ: Phố ẩm thực Vĩnh Khánh" : "Ví dụ: Phở Bà Dậu")" />
                 </div>
                 <div class="col-lg-4">
                     <label class="form-label" for="poi-radius">Bán kính kích hoạt (m)</label>
                     <input id="poi-radius" class="form-control fg-mono" type="number" min="1" step="1" inputmode="numeric" @bind="form.RadiusMeters" />
                 </div>
+
+                @if (form.Kind == FormKind.Area)
+                {
+                    <div class="col-md-6">
+                        <label class="form-label" for="poi-category">Loại</label>
+                        <select id="poi-category" class="form-select" @bind="form.Category">
+                            <option value="">Chọn loại khu…</option>
+                            @foreach (var kindOption in PoiCategories.All)
+                            {
+                                <option value="@kindOption.Code">@kindOption.Label</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="poi-province">Tỉnh/thành</label>
+                        <select id="poi-province" class="form-select" @bind="form.ProvinceKey">
+                            <option value="">Chọn tỉnh/thành…</option>
+                            @foreach (var region in new[] { Region.North, Region.Central, Region.South })
+                            {
+                                <optgroup label="@RegionCatalog.RegionName(region)">
+                                    @foreach (var province in RegionCatalog.All.Where(p => p.Region == region))
+                                    {
+                                        <option value="@province.Key">@province.Name</option>
+                                    }
+                                </optgroup>
+                            }
+                        </select>
+                    </div>
+                }
+                else if (form.Kind == FormKind.Shop)
+                {
+                    <div class="col-md-6">
+                        <label class="form-label" for="poi-parent">Thuộc khu</label>
+                        <select id="poi-parent" class="form-select" @bind="form.ParentPoiId">
+                            <option value="">@(editingId == 0 ? "Chọn khu ẩm thực…" : "Chưa gán khu")</option>
+                            @if (SameProvinceAreas.Count > 0)
+                            {
+                                <optgroup label="Khu cùng tỉnh đang xem">
+                                    @foreach (var area in SameProvinceAreas)
+                                    {
+                                        <option value="@area.Id">@area.Name</option>
+                                    }
+                                </optgroup>
+                            }
+                            @if (OtherAreas.Count > 0)
+                            {
+                                <optgroup label="@(SameProvinceAreas.Count > 0 ? "Khu ở tỉnh khác" : "Tất cả khu ẩm thực")">
+                                    @foreach (var area in OtherAreas)
+                                    {
+                                        <option value="@area.Id">@area.Name</option>
+                                    }
+                                </optgroup>
+                            }
+                        </select>
+                        <p class="form-hint">Tỉnh/thành của quán lấy theo khu được chọn.</p>
+                    </div>
+                }
+
+                @if (form.Kind != FormKind.Basic)
+                {
+                    <div class="col-md-6">
+                        <label class="form-label" for="poi-address">Địa chỉ</label>
+                        <input id="poi-address" class="form-control" @bind="form.Address" placeholder="Số nhà, đường, phường…" />
+                    </div>
+                }
+
                 <div class="col-12">
                     <label class="form-label" for="poi-description">Mô tả ngắn</label>
-                    <textarea id="poi-description" class="form-control" rows="3" @bind="form.Description" placeholder="Mô tả nội dung thuyết minh chính của POI"></textarea>
+                    <textarea id="poi-description" class="form-control" rows="3" @bind="form.Description" placeholder="Mô tả nội dung thuyết minh chính"></textarea>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="poi-latitude">Vĩ độ</label>
@@ -103,7 +180,7 @@
                     else
                     {
                         <i class="bi bi-check-lg" aria-hidden="true"></i>
-                        <span>Lưu POI</span>
+                        <span>@SaveLabel</span>
                     }
                 </button>
             </div>
@@ -145,12 +222,12 @@
         <section class="fg-empty">
             <i class="bi bi-geo-alt" aria-hidden="true"></i>
             <h2>Chưa có POI nào</h2>
-            <p>@(Session.IsAdmin ? "Bấm “Thêm POI” để tạo địa điểm đầu tiên trên bản đồ." : "Chưa có POI nào được gán cho tài khoản của bạn. Hãy liên hệ quản trị viên.")</p>
+            <p>@(Session.IsAdmin ? "Bấm “Thêm khu ẩm thực” để tạo khu đầu tiên, rồi thêm các quán bên trong." : "Chưa có POI nào được gán cho tài khoản của bạn. Hãy liên hệ quản trị viên.")</p>
             @if (Session.IsAdmin)
             {
-                <button type="button" class="fg-btn fg-btn-primary" @onclick="ShowAddForm">
+                <button type="button" class="fg-btn fg-btn-primary" @onclick="ShowAddArea">
                     <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                    Thêm POI
+                    Thêm khu ẩm thực
                 </button>
             }
         </section>
@@ -159,6 +236,17 @@
     {
         @if (Session.IsAdmin)
         {
+            <ul class="poi-stats" aria-label="Số liệu tổng quan">
+                @foreach (var stat in Stats)
+                {
+                    <li class="poi-stat">
+                        <span class="poi-stat-num fg-mono @(stat.Warn ? "is-warn" : "")">@stat.Value</span>
+                        <span class="poi-stat-label">@stat.Label</span>
+                        <span class="poi-stat-sub">@stat.Sub</span>
+                    </li>
+                }
+            </ul>
+
             <RegionBrowser Id="poi-region"
                            Entries="entries"
                            Selection="selection"
@@ -167,29 +255,52 @@
         }
 
         <div class="poi-workspace">
-            <section class="poi-map-stage" aria-label="Bản đồ @ScopeTitle">
-                <div id="poi-leaflet-map" class="poi-map-canvas" role="region" aria-label="Bản đồ các điểm tham quan">
-                    <div class="poi-map-fallback">
-                        <i class="bi bi-map" aria-hidden="true"></i>
-                        <span>Đang khởi tạo bản đồ Leaflet…</span>
+            <div class="poi-aside">
+                <section class="poi-map-stage" aria-label="Bản đồ @ScopeTitle">
+                    <div id="poi-leaflet-map" class="poi-map-canvas" role="region" aria-label="Bản đồ các điểm tham quan">
+                        <div class="poi-map-fallback">
+                            <i class="bi bi-map" aria-hidden="true"></i>
+                            <span>Đang khởi tạo bản đồ Leaflet…</span>
+                        </div>
                     </div>
-                </div>
-                <div class="poi-map-foot">
-                    <ul class="poi-legend" aria-label="Chú thích màu ghim">
-                        <li><span class="poi-dot is-ok" aria-hidden="true"></span>Đã duyệt</li>
-                        <li><span class="poi-dot is-wait" aria-hidden="true"></span>Chờ duyệt</li>
-                    </ul>
-                    <button type="button" class="fg-btn" @onclick="FitMapBounds">
-                        <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>
-                        Căn giữa
-                    </button>
-                </div>
-            </section>
+                    <div class="poi-map-foot">
+                        <ul class="poi-legend" aria-label="Chú thích ghim">
+                            <li><span class="poi-legend-area" aria-hidden="true"></span>Khu ẩm thực</li>
+                            <li><span class="poi-legend-shop" aria-hidden="true"></span>Quán</li>
+                            <li><span class="poi-dot is-wait" aria-hidden="true"></span>Chờ duyệt</li>
+                        </ul>
+                        <button type="button" class="fg-btn" @onclick="FitMapBounds">
+                            <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>
+                            Căn giữa
+                        </button>
+                    </div>
+                </section>
+
+                @if (Session.IsAdmin)
+                {
+                    var info = ScopeInfo;
+                    <section class="poi-info" aria-labelledby="poi-info-title">
+                        <h2 id="poi-info-title">@ScopeLabel</h2>
+                        <dl class="poi-info-list">
+                            <div><dt>Khu ẩm thực</dt><dd>@info.AreaSummary</dd></div>
+                            <div><dt>Quán</dt><dd>@info.ShopSummary</dd></div>
+                            <div><dt>Bản dịch đủ @(langCount > 0 ? langCount.ToString() : "các") thứ tiếng</dt><dd>@info.TranslationSummary</dd></div>
+                            <div><dt>Tour</dt><dd>@info.TourSummary</dd></div>
+                        </dl>
+                    </section>
+                }
+            </div>
 
             <section class="poi-list-card" aria-labelledby="poi-list-title">
                 <div class="poi-list-head">
                     <div class="poi-list-title-row">
-                        <h2 id="poi-list-title">@ScopeTitle · <span class="fg-mono">@filtered.Count</span> điểm</h2>
+                        <h2 id="poi-list-title">
+                            <span>@ScopeTitle</span>
+                            @if (Session.IsAdmin)
+                            {
+                                <span> · <span class="fg-mono">@filtered.Count</span> khu · <span class="fg-mono">@filteredShopCount</span> quán</span>
+                            }
+                        </h2>
                         @if (IsSearching)
                         {
                             <button type="button" class="poi-link" @onclick="ClearSearch">Xóa tìm kiếm</button>
@@ -214,6 +325,9 @@
                                         aria-pressed="@(categoryFilter == category ? "true" : "false")"
                                         @onclick="() => ToggleCategory(category)">@PoiCategories.Label(category)</button>
                             }
+                            <button type="button" class="poi-chip @(onlyWithShops ? "is-on" : "")"
+                                    aria-pressed="@(onlyWithShops ? "true" : "false")"
+                                    @onclick="ToggleOnlyWithShops">Khu có quán</button>
                         </div>
                     }
                 </div>
@@ -223,32 +337,85 @@
                     <div class="fg-empty poi-list-empty">
                         <i class="bi bi-search" aria-hidden="true"></i>
                         <h3>Không tìm thấy POI phù hợp</h3>
-                        <p>@(IsSearching ? $"Không có địa điểm nào khớp với “{searchTerm}”." : "Không có địa điểm nào khớp bộ lọc hiện tại.")</p>
+                        <p>@(IsSearching ? $"Không có khu hay quán nào khớp với “{searchTerm}”." : "Không có địa điểm nào khớp bộ lọc hiện tại.")</p>
                         <button type="button" class="fg-btn" @onclick="ResetFilters">Đặt lại bộ lọc</button>
                     </div>
                 }
                 else
                 {
+                    <div class="poi-colhead" aria-hidden="true">
+                        <span>Khu ẩm thực / quán</span>
+                        <span>Bản dịch</span>
+                    </div>
                     <ul class="poi-list">
-                        @foreach (var poi in filtered.Take(visibleCount))
+                        @foreach (var row in VisibleRows())
                         {
+                            var poi = row.Poi;
                             var isSelected = poi.Id == selectedPoiId;
                             var isVerified = poi.IsVerified != false;
                             var canManage = CanManagePoi(poi);
                             var showActions = canManage && (!Session.IsAdmin || openMenuId == poi.Id);
                             var hasImage = !string.IsNullOrWhiteSpace(poi.ImageUrl);
+                            var isChild = row.Kind == RowKind.Shop;
+                            var isArea = row.Kind == RowKind.Area;
+                            var isOrphan = row.Kind == RowKind.Orphan && Session.IsAdmin;
+                            var open = isArea && expanded.Contains(poi.Id);
+                            var kidCount = isArea ? AllChildrenOf(poi.Id).Count : 0;
 
-                            <li class="poi-row @(isSelected ? "is-selected" : "")" id="@($"poi-row-{poi.Id}")" @key="poi.Id">
+                            <li class="poi-row @(isChild ? "is-child" : "") @(isSelected ? "is-selected" : "")" id="@($"poi-row-{poi.Id}")" @key="poi.Id">
                                 <div class="poi-row-line">
+                                    @if (Session.IsAdmin && !isChild)
+                                    {
+                                        @if (isArea && kidCount > 0)
+                                        {
+                                            <button type="button" class="poi-toggle"
+                                                    aria-expanded="@(open ? "true" : "false")"
+                                                    aria-label="@(open ? "Thu gọn" : "Mở") các quán của @poi.Name"
+                                                    @onclick="() => ToggleArea(poi.Id)">
+                                                <i class="bi @(open ? "bi-caret-down-fill" : "bi-caret-right-fill")" aria-hidden="true"></i>
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="poi-toggle-gap" aria-hidden="true"></span>
+                                        }
+                                    }
                                     <button type="button" class="poi-row-main" aria-pressed="@(isSelected ? "true" : "false")" @onclick="() => SelectPoi(poi.Id)">
-                                        <span class="poi-dot @(isVerified ? "is-ok" : "is-wait")" aria-hidden="true"></span>
+                                        @if (hasImage)
+                                        {
+                                            <img class="poi-thumb @(isChild ? "is-small" : "")" src="@poi.ImageUrl" alt="" loading="lazy" />
+                                        }
+                                        else
+                                        {
+                                            <span class="poi-thumb is-placeholder @(isChild ? "is-small" : "")" aria-hidden="true"></span>
+                                        }
                                         <span class="poi-row-text">
                                             <span class="poi-row-name">@poi.Name</span>
-                                            <span class="poi-row-meta">
-                                                <span class="visually-hidden">@(isVerified ? "Đã duyệt. " : "Chờ duyệt. ")</span>@RowMeta(poi)
+                                            <span class="poi-row-badges">
+                                                @if (isArea && kidCount > 0)
+                                                {
+                                                    <span class="poi-badge is-ok">@kidCount quán</span>
+                                                }
+                                                @if (isOrphan)
+                                                {
+                                                    <span class="poi-badge is-warn">Chưa gán khu</span>
+                                                }
+                                                @if (!isVerified)
+                                                {
+                                                    <span class="poi-badge is-wait">Chờ duyệt</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="visually-hidden">Đã duyệt.</span>
+                                                }
                                             </span>
+                                            <span class="poi-row-meta">@RowMeta(poi, row.Kind)</span>
                                         </span>
                                     </button>
+                                    <span class="poi-lang">
+                                        <span>@TranslationText(poi)</span>
+                                        <span class="poi-lang-bar" aria-hidden="true"><span style="width: @TranslationPercent(poi)"></span></span>
+                                    </span>
                                     @if (canManage && Session.IsAdmin)
                                     {
                                         <button type="button" class="poi-more" aria-label="Thao tác cho @poi.Name"
@@ -273,6 +440,10 @@
                                                     <span class="fg-stamp @(isVerified ? "fg-stamp-ok" : "fg-stamp-warn")">@(isVerified ? "Đã duyệt" : "Chờ duyệt")</span>
                                                     <span class="fg-stamp">Bán kính @poi.RadiusMeters.ToString("0") m</span>
                                                     <span class="fg-stamp @(hasImage ? "fg-stamp-ok" : "fg-stamp-warn")">@(hasImage ? "Có ảnh" : "Thiếu ảnh")</span>
+                                                    @if (!string.IsNullOrWhiteSpace(poi.ParentName) && Session.IsAdmin)
+                                                    {
+                                                        <span class="fg-stamp">Thuộc @poi.ParentName</span>
+                                                    }
                                                 </div>
                                                 @if (!string.IsNullOrWhiteSpace(poi.Description))
                                                 {
@@ -308,6 +479,15 @@
                                                 Sửa<span class="visually-hidden"> @poi.Name</span>
                                             </button>
                                         </span>
+                                        @if (Session.IsAdmin && isArea)
+                                        {
+                                            <span onclick="fgFocusWhenReady('poi-name')">
+                                                <button type="button" class="fg-btn" @onclick="() => ShowAddShop(poi.Id)">
+                                                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                                                    Thêm quán<span class="visually-hidden"> vào @poi.Name</span>
+                                                </button>
+                                            </span>
+                                        }
                                         @if (Session.IsAdmin)
                                         {
                                             <button type="button" class="fg-btn poi-btn-danger" @onclick="() => DeletePoi(poi.Id)">
@@ -322,7 +502,7 @@
                     </ul>
 
                     <div class="poi-list-foot">
-                        <span>Hiện <span class="fg-mono">@Math.Min(visibleCount, filtered.Count)</span> / <span class="fg-mono">@filtered.Count</span></span>
+                        <span>Hiện <span class="fg-mono">@Math.Min(visibleCount, filtered.Count)</span> / <span class="fg-mono">@filtered.Count</span> @(Session.IsAdmin ? "khu" : "điểm")</span>
                         @if (filtered.Count > visibleCount)
                         {
                             <button type="button" class="fg-btn" @onclick="ShowMore">Xem thêm</button>
@@ -347,13 +527,34 @@
         (StatusPending, "Chờ duyệt"),
     ];
 
+    private enum FormKind { Area, Shop, Basic }
+    private enum RowKind { Area, Shop, Orphan }
+
+    // Một khu (hoặc quán chưa gán khu) kèm các quán đang hiển thị bên trong.
+    private sealed record TopRow(PoiDto Poi, List<PoiDto> Children, bool IsOrphan);
+
+    private sealed record RowVm(PoiDto Poi, RowKind Kind);
+
+    private sealed record StatItem(string Value, string Label, string Sub, bool Warn = false);
+
+    private sealed record ProvinceCounts(int Areas, int Shops, int Pending);
+
+    private sealed record ScopeSummary(string AreaSummary, string ShopSummary, string TranslationSummary, string TourSummary);
+
     private List<PoiDto>? pois;
+    private List<PoiDto> allPois = [];
+    private List<TourSummaryDto>? tours;
+    private int langCount;
     private List<RegionBrowserEntry> entries = [];
-    private List<PoiDto> filtered = [];
+    private List<TopRow> filtered = [];
+    private int filteredShopCount;
     private List<string> availableCategories = [];
     private readonly Dictionary<int, ProvinceInfo> provinceOf = [];
     private readonly Dictionary<int, string> searchText = [];
-    private PoiDto form = new() { RadiusMeters = 30 };
+    private readonly Dictionary<int, List<PoiDto>> childrenOf = [];
+    private readonly Dictionary<string, ProvinceCounts> provinceCounts = [];
+    private readonly HashSet<int> expanded = [];
+    private PoiForm form = new();
     private RegionSelection selection = RegionSelection.All;
     private bool showForm;
     private bool isSaving;
@@ -364,6 +565,7 @@
     private int visibleCount = PageSize;
     private string statusFilter = StatusAll;
     private string categoryFilter = "";
+    private bool onlyWithShops;
     private string message = "";
     private string searchTerm = "";
     private bool mapScriptInitialized;
@@ -376,6 +578,16 @@
 
     private bool IsSearching => !string.IsNullOrWhiteSpace(searchTerm);
 
+    // ----- Phân loại khu / quán -----
+
+    // Khu = không có khu cha và (đã có quán hoặc có loại hợp lệ). Không có khu cha mà cũng chưa có loại = quán cũ chưa gán khu.
+    private bool IsArea(PoiDto poi) =>
+        poi.ParentPoiId == null &&
+        (childrenOf.ContainsKey(poi.Id) || PoiCategories.All.Any(c => c.Code == poi.Category));
+
+    private List<PoiDto> AllChildrenOf(int areaId) =>
+        childrenOf.TryGetValue(areaId, out var kids) ? kids : [];
+
     // Tiêu đề phạm vi đang xem: kết quả tìm kiếm, tỉnh, miền hoặc toàn quốc.
     private string ScopeTitle
     {
@@ -386,11 +598,15 @@
                 return "Điểm được giao";
             }
 
-            if (IsSearching)
-            {
-                return $"Kết quả cho “{searchTerm.Trim()}”";
-            }
+            return IsSearching ? $"Kết quả cho “{searchTerm.Trim()}”" : ScopeLabel;
+        }
+    }
 
+    // Tên vùng đang chọn (không tính tìm kiếm), dùng cho khung thông tin dưới bản đồ.
+    private string ScopeLabel
+    {
+        get
+        {
             if (RegionCatalog.FindByKey(selection.ProvinceKey) is { } province)
             {
                 return province.Name;
@@ -399,6 +615,44 @@
             return selection.Region is { } region ? RegionCatalog.RegionName(region) : "Toàn quốc";
         }
     }
+
+    private string FormTitle => (editingId == 0, form.Kind) switch
+    {
+        (true, FormKind.Area) => "Thêm khu ẩm thực",
+        (true, _) => "Thêm quán",
+        (false, FormKind.Area) => "Cập nhật khu ẩm thực",
+        (false, FormKind.Shop) => "Cập nhật quán",
+        _ => "Cập nhật POI"
+    };
+
+    private string FormHint => form.Kind switch
+    {
+        FormKind.Area => "Tên, loại, tỉnh/thành, địa chỉ, vị trí GPS và bán kính của cả khu.",
+        FormKind.Shop => "Tên quán, khu chứa quán, địa chỉ, vị trí GPS và bán kính kích hoạt.",
+        _ => "Tên, mô tả, vị trí GPS và bán kính kích hoạt."
+    };
+
+    private string SaveLabel => form.Kind switch
+    {
+        FormKind.Area => "Lưu khu",
+        FormKind.Shop => "Lưu quán",
+        _ => "Lưu POI"
+    };
+
+    // Danh sách khu cho ô "Thuộc khu": khu của tỉnh đang xem lên trước.
+    private IEnumerable<PoiDto> AreaChoices => (allPois ?? [])
+        .Where(p => p.ParentPoiId == null && IsArea(p))
+        .OrderBy(p => p.Name, StringComparer.CurrentCulture);
+
+    private List<PoiDto> SameProvinceAreas => selection.ProvinceKey == null
+        ? []
+        : AreaChoices.Where(p => ProvinceOf(p).Key == selection.ProvinceKey).ToList();
+
+    private List<PoiDto> OtherAreas => AreaChoices
+        .Where(p => selection.ProvinceKey == null || ProvinceOf(p).Key != selection.ProvinceKey)
+        .ToList();
+
+    // ----- Vòng đời -----
 
     // Công dụng: đọc miền/tỉnh từ query string (?mien=nam&tinh=...) để tải lại hoặc nút Back giữ nguyên lựa chọn.
     protected override void OnParametersSet()
@@ -453,26 +707,53 @@
         }
     }
 
-    // Công dụng: lấy POI từ API và lọc theo quyền của tài khoản đang đăng nhập.
+    // Công dụng: lấy POI từ API (kèm số ngôn ngữ và tour để tính thống kê) và lọc theo quyền của tài khoản.
     private async Task LoadPois()
     {
         try
         {
             var http = Api.Client;
-            var allPois = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi") ?? new();
-            pois = Session.IsAdmin ? allPois : allPois.Where(p => p.Id == Session.PoiId).ToList();
+            var loaded = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi") ?? new();
+            allPois = loaded;
+            pois = Session.IsAdmin ? loaded : loaded.Where(p => p.Id == Session.PoiId).ToList();
             isError = false;
+
+            childrenOf.Clear();
+            foreach (var shop in loaded.Where(p => p.ParentPoiId != null))
+            {
+                if (!childrenOf.TryGetValue(shop.ParentPoiId!.Value, out var kids))
+                {
+                    childrenOf[shop.ParentPoiId.Value] = kids = [];
+                }
+
+                kids.Add(shop);
+            }
+
+            foreach (var kids in childrenOf.Values)
+            {
+                kids.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCulture));
+            }
 
             provinceOf.Clear();
             searchText.Clear();
-            foreach (var poi in pois)
+            foreach (var poi in loaded)
             {
                 var province = RegionCatalog.Resolve(poi.Province);
                 provinceOf[poi.Id] = province;
-                searchText[poi.Id] = RegionCatalog.Fold($"{poi.Name} {poi.Address} {poi.Province} {province.Name}");
+                searchText[poi.Id] = RegionCatalog.Fold($"{poi.Name} {poi.Address} {poi.Province} {province.Name} {poi.ParentName}");
             }
 
-            entries = pois
+            if (Session.IsAdmin)
+            {
+                await LoadExtrasAsync(http);
+            }
+            else
+            {
+                langCount = await LoadLanguageCountAsync(http);
+            }
+
+            BuildProvinceCounts();
+            entries = (Session.IsAdmin ? pois.Where(p => p.ParentPoiId == null) : pois)
                 .Select(p => new RegionBrowserEntry(p.Province, p.IsVerified != false ? RegionMetric.First : RegionMetric.Second))
                 .ToList();
 
@@ -493,6 +774,32 @@
         }
     }
 
+    // Công dụng: tải số ngôn ngữ và danh sách tour; lỗi ở đây chỉ làm mất số liệu phụ, không chặn trang.
+    private async Task LoadExtrasAsync(HttpClient http)
+    {
+        langCount = await LoadLanguageCountAsync(http);
+        try
+        {
+            tours = await http.GetFromJsonAsync<List<TourSummaryDto>>("/api/Tour");
+        }
+        catch (Exception)
+        {
+            tours = null;
+        }
+    }
+
+    private static async Task<int> LoadLanguageCountAsync(HttpClient http)
+    {
+        try
+        {
+            return (await http.GetFromJsonAsync<List<LanguageDto>>("/api/Language"))?.Count ?? 0;
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
+
     // Công dụng: thử tải lại danh sách POI khi gặp lỗi kết nối.
     private async Task RetryLoadPois()
     {
@@ -501,53 +808,19 @@
         await LoadPois();
     }
 
-    // Công dụng: tính lại danh sách đang hiển thị (phạm vi miền/tỉnh hoặc tìm kiếm, rồi lọc trạng thái/loại) và báo bản đồ vẽ lại.
-    private void Refilter()
-    {
-        mapNeedsSync = true;
-        if (pois == null)
-        {
-            filtered = [];
-            availableCategories = [];
-            return;
-        }
-
-        var scoped = pois.Where(InScope).ToList();
-        availableCategories = PoiCategories.All
-            .Select(c => c.Code)
-            .Where(code => scoped.Any(p => p.Category == code))
-            .ToList();
-        if (categoryFilter != "" && !availableCategories.Contains(categoryFilter))
-        {
-            categoryFilter = "";
-        }
-
-        filtered = scoped
-            .Where(p => statusFilter == StatusAll || (statusFilter == StatusVerified) == (p.IsVerified != false))
-            .Where(p => categoryFilter == "" || p.Category == categoryFilter)
-            .OrderBy(p => ProvinceOf(p).Region == Region.Unknown)
-            .ThenBy(p => ProvinceOf(p).Name, StringComparer.CurrentCulture)
-            .ThenBy(p => p.Name, StringComparer.CurrentCulture)
-            .ToList();
-    }
+    // ----- Lọc / sắp xếp -----
 
     private ProvinceInfo ProvinceOf(PoiDto poi) =>
         provinceOf.TryGetValue(poi.Id, out var info) ? info : RegionCatalog.Unknown;
 
-    // Tìm kiếm luôn quét cả nước; khi không tìm thì theo miền/tỉnh đang chọn.
-    private bool InScope(PoiDto poi)
+    private bool Matches(PoiDto poi, string needle) =>
+        searchText.TryGetValue(poi.Id, out var text) && text.Contains(needle, StringComparison.Ordinal);
+
+    private bool StatusPass(PoiDto poi) =>
+        statusFilter == StatusAll || (statusFilter == StatusVerified) == (poi.IsVerified != false);
+
+    private bool InSelection(PoiDto poi)
     {
-        if (!Session.IsAdmin)
-        {
-            return true;
-        }
-
-        if (IsSearching)
-        {
-            var needle = RegionCatalog.Fold(searchTerm);
-            return searchText.TryGetValue(poi.Id, out var text) && text.Contains(needle, StringComparison.Ordinal);
-        }
-
         var province = ProvinceOf(poi);
         if (selection.ProvinceKey != null)
         {
@@ -557,24 +830,226 @@
         return selection.Region == null || province.Region == selection.Region;
     }
 
+    // Công dụng: tính lại danh sách khu đang hiển thị (phạm vi miền/tỉnh hoặc tìm kiếm, rồi lọc trạng thái/loại) và báo bản đồ vẽ lại.
+    private void Refilter()
+    {
+        mapNeedsSync = true;
+        if (pois == null)
+        {
+            filtered = [];
+            filteredShopCount = 0;
+            availableCategories = [];
+            return;
+        }
+
+        // Staff chỉ có đúng một POI: hiện như một dòng riêng, không có khu/quán lồng nhau.
+        var tops = Session.IsAdmin ? pois.Where(p => p.ParentPoiId == null).ToList() : pois.ToList();
+        var needle = IsSearching ? RegionCatalog.Fold(searchTerm) : null;
+
+        var scoped = new List<TopRow>();
+        foreach (var top in tops)
+        {
+            var kids = Session.IsAdmin ? AllChildrenOf(top.Id) : [];
+            if (needle != null)
+            {
+                var topMatches = Matches(top, needle);
+                var matchedKids = kids.Where(k => Matches(k, needle)).ToList();
+                if (!topMatches && matchedKids.Count == 0)
+                {
+                    continue;
+                }
+
+                scoped.Add(new TopRow(top, topMatches ? kids : matchedKids, !IsArea(top) && Session.IsAdmin));
+            }
+            else if (!Session.IsAdmin || InSelection(top))
+            {
+                scoped.Add(new TopRow(top, kids, !IsArea(top) && Session.IsAdmin));
+            }
+        }
+
+        availableCategories = PoiCategories.All
+            .Select(c => c.Code)
+            .Where(code => scoped.Any(r => r.Poi.Category == code))
+            .ToList();
+        if (categoryFilter != "" && !availableCategories.Contains(categoryFilter))
+        {
+            categoryFilter = "";
+        }
+
+        var rows = new List<TopRow>();
+        foreach (var row in scoped)
+        {
+            var kids = row.Children.Where(StatusPass).ToList();
+            if (!StatusPass(row.Poi) && kids.Count == 0)
+            {
+                continue;
+            }
+
+            if (categoryFilter != "" && row.Poi.Category != categoryFilter)
+            {
+                continue;
+            }
+
+            if (onlyWithShops && AllChildrenOf(row.Poi.Id).Count == 0)
+            {
+                continue;
+            }
+
+            rows.Add(row with { Children = kids });
+        }
+
+        filtered = rows
+            .OrderBy(r => ProvinceOf(r.Poi).Region == Region.Unknown)
+            .ThenBy(r => ProvinceOf(r.Poi).Name, StringComparer.CurrentCulture)
+            .ThenBy(r => r.Poi.Name, StringComparer.CurrentCulture)
+            .ToList();
+        filteredShopCount = filtered.Sum(r => r.Children.Count) + filtered.Count(r => r.IsOrphan);
+
+        if (needle != null)
+        {
+            // Tìm thấy quán thì mở sẵn khu chứa nó.
+            foreach (var row in filtered.Where(r => r.Children.Count > 0))
+            {
+                expanded.Add(row.Poi.Id);
+            }
+        }
+    }
+
+    // Các dòng thực sự vẽ ra: mỗi khu một dòng, kèm các quán nếu khu đang mở. Phân trang tính theo khu.
+    private List<RowVm> VisibleRows()
+    {
+        var rows = new List<RowVm>();
+        foreach (var top in filtered.Take(visibleCount))
+        {
+            rows.Add(new RowVm(top.Poi, top.IsOrphan ? RowKind.Orphan : RowKind.Area));
+            if (expanded.Contains(top.Poi.Id))
+            {
+                rows.AddRange(top.Children.Select(k => new RowVm(k, RowKind.Shop)));
+            }
+        }
+
+        return rows;
+    }
+
     private void ResetPaging()
     {
         visibleCount = PageSize;
         openMenuId = 0;
     }
 
-    // Công dụng: dòng tóm tắt dưới thẻ tỉnh: số đã duyệt / chờ duyệt.
-    private static string SummarizeProvince(RegionStats stats) =>
-        stats.Second == 0
-            ? $"{stats.First} đã duyệt"
-            : $"{stats.First} đã duyệt · {stats.Second} chờ duyệt";
+    // ----- Số liệu -----
 
-    private static string RowMeta(PoiDto poi)
+    private void BuildProvinceCounts()
     {
-        var parts = new[] { PoiCategories.Label(poi.Category), poi.Address }
+        provinceCounts.Clear();
+        foreach (var group in (pois ?? []).GroupBy(p => ProvinceOf(p).Key))
+        {
+            var areas = group.Count(p => p.ParentPoiId == null && IsArea(p));
+            provinceCounts[group.Key] = new ProvinceCounts(areas, group.Count() - areas, group.Count(p => p.IsVerified == false));
+        }
+    }
+
+    // Công dụng: dòng tóm tắt dưới thẻ tỉnh: số khu, số quán, số chờ duyệt.
+    private string SummarizeProvince(RegionStats stats)
+    {
+        if (stats.ProvinceKey == null || !provinceCounts.TryGetValue(stats.ProvinceKey, out var counts))
+        {
+            return $"{stats.Total} khu";
+        }
+
+        var shops = counts.Shops == 0 ? "chưa có quán" : $"{counts.Shops} quán";
+        var pending = counts.Shops == 0 && counts.Pending == 0 ? "" : $" · {counts.Pending} chờ duyệt";
+        return $"{counts.Areas} khu · {shops}{pending}";
+    }
+
+    private IReadOnlyList<StatItem> Stats
+    {
+        get
+        {
+            var all = pois ?? [];
+            var areas = all.Where(p => p.ParentPoiId == null && IsArea(p)).ToList();
+            var shops = all.Count - areas.Count;
+            var orphans = all.Count(p => p.ParentPoiId == null && !IsArea(p));
+            var areasWithShops = areas.Count(a => AllChildrenOf(a.Id).Count > 0);
+            var pending = all.Count(p => p.IsVerified == false);
+            var missing = langCount > 0 ? all.Count(p => p.TranslationCount < langCount) : 0;
+            var full = all.Count - missing;
+            var shopSub = shops == 0
+                ? "chưa có quán nào"
+                : $"nằm trong {areasWithShops} khu" + (orphans > 0 ? $" · {orphans} chưa gán khu" : "");
+            return
+            [
+                new(areas.Count.ToString(), "Khu ẩm thực", "phố · chợ · chợ đêm · khu"),
+                new(shops.ToString(), "Quán", shopSub),
+                new(pending.ToString(), "Chờ duyệt", pending == 0 ? "không còn mục nào chờ" : "chờ quản trị viên duyệt", pending > 0),
+                new(langCount > 0 ? missing.ToString() : "—", "Thiếu bản dịch",
+                    langCount > 0 ? $"mới có {full} / {all.Count} điểm đủ {langCount} thứ tiếng" : "chưa tải được danh sách ngôn ngữ", missing > 0),
+            ];
+        }
+    }
+
+    // Thông tin vùng đang chọn (miền/tỉnh), không phụ thuộc ô tìm kiếm hay chip lọc.
+    private ScopeSummary ScopeInfo
+    {
+        get
+        {
+            var inScope = (pois ?? []).Where(InSelection).ToList();
+            var areas = inScope.Where(p => p.ParentPoiId == null && IsArea(p)).ToList();
+            var shops = inScope.Count - areas.Count;
+
+            string[] typeNames = ["phố", "chợ", "chợ đêm", "khu"];
+            var parts = PoiCategories.All
+                .Select((c, i) => (Count: areas.Count(a => a.Category == c.Code), Name: typeNames[i]))
+                .Where(x => x.Count > 0)
+                .Select(x => $"{x.Count} {x.Name}")
+                .ToList();
+            var otherAreas = areas.Count(a => PoiCategories.All.All(c => c.Code != a.Category));
+            if (otherAreas > 0)
+            {
+                parts.Add($"{otherAreas} khác");
+            }
+
+            var areaText = areas.Count == 0 ? "0" : $"{areas.Count} ({string.Join(" · ", parts)})";
+
+            var shopsInAreas = inScope.Count(p => p.ParentPoiId != null);
+            var shopText = shops == 0
+                ? "chưa có quán"
+                : shopsInAreas == shops ? $"{shops}" : $"{shops} ({shops - shopsInAreas} chưa gán khu)";
+
+            var translation = langCount > 0
+                ? $"{inScope.Count(p => p.TranslationCount >= langCount)} / {inScope.Count} điểm"
+                : "—";
+
+            string tourText;
+            if (tours == null)
+            {
+                tourText = "—";
+            }
+            else
+            {
+                var ids = inScope.Select(p => p.Id).ToHashSet();
+                var matching = tours.Where(t => t.Pois.Any(s => ids.Contains(s.PoiId))).ToList();
+                tourText = matching.Count == 0 ? "chưa có tour" : $"{matching.Count} ({string.Join(", ", matching.Take(2).Select(t => t.Name))}{(matching.Count > 2 ? "…" : "")})";
+            }
+
+            return new ScopeSummary(areaText, shopText, translation, tourText);
+        }
+    }
+
+    private static string RowMeta(PoiDto poi, RowKind kind)
+    {
+        var first = kind == RowKind.Shop ? null : PoiCategories.Label(poi.Category);
+        var parts = new[] { kind == RowKind.Orphan && poi.Category == null ? null : first, poi.Address }
             .Where(part => !string.IsNullOrWhiteSpace(part));
         return string.Join(" · ", parts);
     }
+
+    private string TranslationText(PoiDto poi) => langCount > 0 ? $"{Math.Min(poi.TranslationCount, langCount)} / {langCount}" : "—";
+
+    private string TranslationPercent(PoiDto poi) =>
+        langCount == 0 ? "0%" : $"{Math.Min(100, poi.TranslationCount * 100 / langCount)}%";
+
+    // ----- Thao tác trên bộ lọc / danh sách -----
 
     // Công dụng: người dùng đổi miền/tỉnh trên RegionBrowser.
     private void OnSelectionChanged(RegionSelection next)
@@ -604,12 +1079,20 @@
         Refilter();
     }
 
+    private void ToggleOnlyWithShops()
+    {
+        onlyWithShops = !onlyWithShops;
+        ResetPaging();
+        Refilter();
+    }
+
     // Công dụng: đặt lại tìm kiếm, trạng thái và loại về mặc định (giữ miền/tỉnh đang chọn).
     private void ResetFilters()
     {
         searchTerm = "";
         statusFilter = StatusAll;
         categoryFilter = "";
+        onlyWithShops = false;
         ResetPaging();
         Refilter();
     }
@@ -617,6 +1100,15 @@
     private void ShowMore() => visibleCount += PageSize;
 
     private void ToggleMenu(int id) => openMenuId = openMenuId == id ? 0 : id;
+
+    // Công dụng: mở/thu gọn danh sách quán của một khu.
+    private void ToggleArea(int id)
+    {
+        if (!expanded.Remove(id))
+        {
+            expanded.Add(id);
+        }
+    }
 
     // Công dụng: cập nhật từ khóa tìm kiếm (quét cả nước) và đồng bộ lại các điểm hiển thị trên bản đồ.
     private void OnSearchInput(ChangeEventArgs e)
@@ -641,7 +1133,7 @@
         await SyncMapAsync(fitBounds: false, panToSelected: true);
     }
 
-    // Công dụng: nhận sự kiện chọn marker từ Leaflet để đồng bộ dòng POI đang chọn (mở rộng danh sách nếu dòng chưa hiện).
+    // Công dụng: nhận sự kiện chọn marker từ Leaflet để đồng bộ dòng POI đang chọn (mở khu chứa quán và mở rộng danh sách nếu dòng chưa hiện).
     [JSInvokable]
     public void SelectPoiFromMap(int id)
     {
@@ -654,7 +1146,17 @@
 
     private void EnsureVisible(int id)
     {
-        var index = filtered.FindIndex(p => p.Id == id);
+        var index = filtered.FindIndex(r => r.Poi.Id == id || r.Children.Any(k => k.Id == id));
+        if (index < 0)
+        {
+            return;
+        }
+
+        if (filtered[index].Poi.Id != id)
+        {
+            expanded.Add(filtered[index].Poi.Id);
+        }
+
         if (index >= visibleCount)
         {
             visibleCount = (index / PageSize + 1) * PageSize;
@@ -675,13 +1177,15 @@
         StateHasChanged();
     }
 
-    // Công dụng: căn chỉnh bản đồ vừa khít toàn bộ các POI đang lọc.
+    // Công dụng: căn chỉnh bản đồ vừa khít toàn bộ các khu đang lọc.
     private async Task FitMapBounds()
     {
         await SyncMapAsync(fitBounds: true);
     }
 
-    // Công dụng: khởi tạo helper Leaflet trên trình duyệt (nếu chưa có) và vẽ lại marker + geofence.
+    // ----- Bản đồ -----
+
+    // Công dụng: khởi tạo helper Leaflet trên trình duyệt (nếu chưa có) và vẽ lại ghim khu, chấm quán và vùng geofence.
     private async Task SyncMapAsync(bool fitBounds, bool panToSelected = false)
     {
         if (pois == null || !pois.Any())
@@ -693,22 +1197,39 @@
         {
             if (!mapScriptInitialized)
             {
-                // Màu ghim: xanh đậm (đã duyệt) và cam sáng (chờ duyệt) khác nhau cả về sắc lẫn độ sáng.
+                // Khu = ghim lớn kèm vòng bán kính; quán = chấm nhỏ trắng (chỉ hiện khi chọn khu hoặc phóng to).
+                // Màu: xanh đậm (đã duyệt) và cam sáng (chờ duyệt) khác nhau cả về sắc lẫn độ sáng.
                 await JS.InvokeVoidAsync("eval", @"
-                    if (!window.fgPoiMap) {
-                        window.fgPoiMap = {
+                    if (!window.fgAreaMap) {
+                        window.fgAreaMap = {
                             map: null,
                             container: null,
-                            layerGroup: null,
+                            areaLayer: null,
+                            shopLayer: null,
+                            shops: [],
+                            selId: 0,
+                            selAreaId: 0,
                             lastFitKey: '',
-                            render: function (containerId, items, selectedId, fitBounds, panToSelected, dotNetRef) {
+                            refreshShops: function () {
+                                if (!this.map) return;
+                                var zoom = this.map.getZoom();
+                                var self = this;
+                                this.shops.forEach(function (s) {
+                                    var show = s.parentId === 0 || zoom >= 15 || s.parentId === self.selAreaId || s.id === self.selId;
+                                    var has = self.shopLayer.hasLayer(s.marker);
+                                    if (show && !has) self.shopLayer.addLayer(s.marker);
+                                    else if (!show && has) self.shopLayer.removeLayer(s.marker);
+                                });
+                            },
+                            render: function (containerId, items, selectedId, selectedAreaId, fitBounds, panToSelected, dotNetRef) {
                                 var el = document.getElementById(containerId);
                                 if (!el || typeof L === 'undefined') return;
 
                                 if (this.map && this.container !== el) {
                                     this.map.remove();
                                     this.map = null;
-                                    this.layerGroup = null;
+                                    this.areaLayer = null;
+                                    this.shopLayer = null;
                                 }
 
                                 if (!this.map) {
@@ -721,15 +1242,21 @@
                                         maxZoom: 19,
                                         attribution: '&copy; OpenStreetMap contributors'
                                     }).addTo(this.map);
-                                    this.layerGroup = L.layerGroup().addTo(this.map);
+                                    this.areaLayer = L.layerGroup().addTo(this.map);
+                                    this.shopLayer = L.layerGroup().addTo(this.map);
                                     this.map.on('click', function (ev) {
                                         if (dotNetRef) {
                                             dotNetRef.invokeMethodAsync('PickCoordinatesFromMap', ev.latlng.lat, ev.latlng.lng);
                                         }
                                     });
+                                    this.map.on('zoomend', function () { window.fgAreaMap.refreshShops(); });
                                 }
 
-                                this.layerGroup.clearLayers();
+                                this.areaLayer.clearLayers();
+                                this.shopLayer.clearLayers();
+                                this.shops = [];
+                                this.selId = selectedId;
+                                this.selAreaId = selectedAreaId;
                                 var bounds = [];
                                 var selectedLatLng = null;
                                 var okColor = '#00704a';
@@ -740,32 +1267,55 @@
                                     var isSelected = item.id === selectedId;
                                     var color = item.verified ? okColor : waitColor;
                                     var pos = [item.latitude, item.longitude];
-                                    bounds.push(pos);
                                     if (isSelected) selectedLatLng = pos;
+                                    var status = item.verified ? 'Đã duyệt' : 'Chờ duyệt';
+                                    var marker;
 
-                                    if (isSelected) {
+                                    if (item.kind === 'area') {
+                                        bounds.push(pos);
                                         L.circle(pos, {
                                             radius: Math.max(1, item.radiusMeters || 30),
                                             color: color,
-                                            weight: 3,
+                                            weight: isSelected ? 3 : 1.5,
+                                            dashArray: '6 4',
                                             fillColor: color,
-                                            fillOpacity: 0.22
-                                        }).addTo(this.layerGroup);
+                                            fillOpacity: isSelected ? 0.2 : 0.08,
+                                            interactive: false
+                                        }).addTo(this.areaLayer);
+                                        marker = L.circleMarker(pos, {
+                                            radius: isSelected ? 13 : 10,
+                                            color: '#1c1a16',
+                                            weight: isSelected ? 4 : 2.5,
+                                            fillColor: color,
+                                            fillOpacity: 1
+                                        }).addTo(this.areaLayer);
+                                        if (isSelected) marker.bringToFront();
+                                        marker.bindTooltip(item.name + ' · Khu ẩm thực · ' + status + ' · bán kính ' + Math.round(item.radiusMeters || 0) + ' m', {
+                                            direction: 'top',
+                                            offset: [0, -10]
+                                        });
+                                    } else {
+                                        if (item.parentId === 0) bounds.push(pos);
+                                        if (isSelected && item.parentId === 0) {
+                                            L.circle(pos, {
+                                                radius: Math.max(1, item.radiusMeters || 30),
+                                                color: color,
+                                                weight: 3,
+                                                fillColor: color,
+                                                fillOpacity: 0.22,
+                                                interactive: false
+                                            }).addTo(this.areaLayer);
+                                        }
+                                        marker = L.circleMarker(pos, {
+                                            radius: isSelected ? 9 : 6,
+                                            color: item.verified ? okColor : '#1c1a16',
+                                            weight: isSelected ? 4 : 2.5,
+                                            fillColor: item.verified ? '#ffffff' : waitColor,
+                                            fillOpacity: 1
+                                        });
+                                        marker.bindTooltip(item.name + ' · Quán · ' + status, { direction: 'top', offset: [0, -6] });
+                                        this.shops.push({ marker: marker, parentId: item.parentId, id: item.id });
                                     }
-
-                                    var marker = L.circleMarker(pos, {
-                                        radius: isSelected ? 11 : 7,
-                                        color: '#1c1a16',
-                                        weight: isSelected ? 4 : 2,
-                                        fillColor: color,
-                                        fillOpacity: 1
-                                    }).addTo(this.layerGroup);
-                                    if (isSelected) marker.bringToFront();
-
-                                    marker.bindTooltip(item.name + ' · ' + (item.verified ? 'Đã duyệt' : 'Chờ duyệt') + ' · ' + Math.round(item.radiusMeters || 0) + ' m', {
-                                        direction: 'top',
-                                        offset: [0, -8]
-                                    });
 
                                     marker.on('click', function () {
                                         if (dotNetRef) {
@@ -774,7 +1324,10 @@
                                     });
                                 }, this);
 
-                                var fitKey = items.map(function (i) { return i.id; }).join(',');
+                                this.refreshShops();
+
+                                var fitKey = items.filter(function (i) { return i.kind === 'area' || i.parentId === 0; })
+                                    .map(function (i) { return i.id; }).join(',');
                                 var shouldFit = (fitBounds || this.lastFitKey !== fitKey) && bounds.length > 0;
                                 if (shouldFit) {
                                     this.lastFitKey = fitKey;
@@ -783,10 +1336,10 @@
                                 // Cập nhật kích thước trước rồi mới fit/pan, tránh fit trên khung 0px khi layout chưa xong.
                                 var map = this.map;
                                 var applyView = function () {
-                                    if (window.fgPoiMap.map !== map) return;
+                                    if (window.fgAreaMap.map !== map) return;
                                     map.invalidateSize();
                                     if (shouldFit) {
-                                        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
+                                        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
                                     } else if (panToSelected && selectedLatLng) {
                                         map.panTo(selectedLatLng, { animate: true });
                                     }
@@ -799,17 +1352,14 @@
                 mapScriptInitialized = true;
             }
 
-            var payload = filtered.Select(p => new
+            var payload = new List<object>();
+            foreach (var top in filtered)
             {
-                id = p.Id,
-                name = p.Name,
-                latitude = p.Latitude,
-                longitude = p.Longitude,
-                radiusMeters = p.RadiusMeters,
-                verified = p.IsVerified != false
-            }).ToList();
+                payload.Add(MapItem(top.Poi, top.IsOrphan ? "shop" : "area", 0));
+                payload.AddRange(top.Children.Select(k => MapItem(k, "shop", top.Poi.Id)));
+            }
 
-            await JS.InvokeVoidAsync("fgPoiMap.render", "poi-leaflet-map", payload, selectedPoiId, fitBounds, panToSelected, dotNetRef);
+            await JS.InvokeVoidAsync("fgAreaMap.render", "poi-leaflet-map", payload, selectedPoiId, SelectedAreaId(), fitBounds, panToSelected, dotNetRef);
         }
         catch (JSDisconnectedException)
         {
@@ -821,27 +1371,70 @@
         }
     }
 
-    // Công dụng: mở form tạo mới POI với giá trị mặc định dễ nhập.
-    private void ShowAddForm()
+    private static object MapItem(PoiDto p, string kind, int parentId) => new
     {
-        form = new PoiDto { RadiusMeters = 30 };
+        id = p.Id,
+        name = p.Name,
+        latitude = p.Latitude,
+        longitude = p.Longitude,
+        radiusMeters = p.RadiusMeters,
+        verified = p.IsVerified != false,
+        kind,
+        parentId
+    };
+
+    // Khu đang được chọn: chính nó nếu chọn khu, hoặc khu cha nếu chọn quán (để hiện chấm các quán của khu đó).
+    private int SelectedAreaId()
+    {
+        var selected = allPois.FirstOrDefault(p => p.Id == selectedPoiId);
+        if (selected == null)
+        {
+            return 0;
+        }
+
+        return selected.ParentPoiId ?? (IsArea(selected) ? selected.Id : 0);
+    }
+
+    // ----- Form -----
+
+    // Công dụng: mở form thêm khu ẩm thực mới; nếu đang xem một tỉnh thì chọn sẵn tỉnh đó.
+    private void ShowAddArea()
+    {
+        form = new PoiForm { Kind = FormKind.Area, RadiusMeters = 100, ProvinceKey = selection.ProvinceKey ?? "" };
         editingId = 0;
         showForm = true;
         ClearMessage();
     }
 
-    // Công dụng: đưa dữ liệu POI đang chọn vào form để chỉnh sửa.
+    // Công dụng: mở form thêm quán; chọn sẵn khu nếu bấm từ menu của khu.
+    private void ShowAddShop(int? parentId)
+    {
+        form = new PoiForm { Kind = FormKind.Shop, RadiusMeters = 30, ParentPoiId = parentId };
+        editingId = 0;
+        showForm = true;
+        ClearMessage();
+    }
+
+    // Công dụng: đưa dữ liệu POI đang chọn vào form để chỉnh sửa (khu, quán, hoặc form đơn giản cho Staff).
     private void EditPoi(PoiDto poi)
     {
-        form = new PoiDto
+        var kind = !Session.IsAdmin ? FormKind.Basic : IsArea(poi) ? FormKind.Area : FormKind.Shop;
+        var province = RegionCatalog.Resolve(poi.Province);
+        form = new PoiForm
         {
+            Kind = kind,
             Id = poi.Id,
             Name = poi.Name,
             Description = poi.Description,
             Latitude = poi.Latitude,
             Longitude = poi.Longitude,
             RadiusMeters = poi.RadiusMeters,
-            ImageUrl = poi.ImageUrl
+            Category = poi.Category ?? "",
+            Address = poi.Address ?? "",
+            ParentPoiId = poi.ParentPoiId,
+            ProvinceKey = province.Key == RegionCatalog.UnknownProvinceKey ? "" : province.Key,
+            OriginalProvinceKey = province.Key == RegionCatalog.UnknownProvinceKey ? "" : province.Key,
+            OriginalParentPoiId = poi.ParentPoiId
         };
         editingId = poi.Id;
         selectedPoiId = poi.Id;
@@ -854,7 +1447,52 @@
     {
         showForm = false;
         editingId = 0;
-        form = new PoiDto { RadiusMeters = 30 };
+        form = new PoiForm();
+    }
+
+    // Công dụng: dựng nội dung gửi API theo loại form. Staff chỉ gửi các trường cơ bản.
+    private object BuildPayload()
+    {
+        var common = new Dictionary<string, object?>
+        {
+            ["name"] = form.Name.Trim(),
+            ["description"] = form.Description ?? "",
+            ["latitude"] = form.Latitude,
+            ["longitude"] = form.Longitude,
+            ["radiusMeters"] = form.RadiusMeters,
+        };
+        if (editingId != 0)
+        {
+            common["id"] = editingId;
+        }
+
+        if (form.Kind == FormKind.Area)
+        {
+            common["category"] = form.Category;
+            common["address"] = form.Address ?? "";
+            // Chỉ gửi tỉnh khi đổi hoặc tạo mới, để khỏi ghi đè chuỗi tỉnh gốc của dữ liệu nhập.
+            if (editingId == 0 || form.ProvinceKey != form.OriginalProvinceKey)
+            {
+                common["province"] = StoredProvinceName(form.ProvinceKey);
+            }
+        }
+        else if (form.Kind == FormKind.Shop)
+        {
+            common["address"] = form.Address ?? "";
+            if (editingId == 0 || form.ParentPoiId != form.OriginalParentPoiId)
+            {
+                common["parentPoiId"] = form.ParentPoiId;
+            }
+        }
+
+        return common;
+    }
+
+    // Tên tỉnh lưu vào DB: bỏ phần " · Hội An" để RegionCatalog.Resolve nhận lại được.
+    private static string? StoredProvinceName(string key)
+    {
+        var info = RegionCatalog.FindByKey(key);
+        return info == null ? null : info.Name.Split(" · ")[0];
     }
 
     // Công dụng: tạo mới hoặc cập nhật POI qua API.
@@ -862,7 +1500,25 @@
     {
         if (string.IsNullOrWhiteSpace(form.Name))
         {
-            SetMessage("Vui lòng nhập tên địa điểm.", true);
+            SetMessage(form.Kind == FormKind.Shop ? "Vui lòng nhập tên quán." : form.Kind == FormKind.Area ? "Vui lòng nhập tên khu ẩm thực." : "Vui lòng nhập tên địa điểm.", true);
+            return;
+        }
+
+        if (form.Kind == FormKind.Area && string.IsNullOrWhiteSpace(form.Category))
+        {
+            SetMessage("Vui lòng chọn loại khu ẩm thực.", true);
+            return;
+        }
+
+        if (form.Kind == FormKind.Area && string.IsNullOrWhiteSpace(form.ProvinceKey))
+        {
+            SetMessage("Vui lòng chọn tỉnh/thành của khu.", true);
+            return;
+        }
+
+        if (form.Kind == FormKind.Shop && editingId == 0 && form.ParentPoiId == null)
+        {
+            SetMessage("Vui lòng chọn khu mà quán thuộc về.", true);
             return;
         }
 
@@ -884,9 +1540,12 @@
         {
             var http = Api.Client;
             var isCreate = editingId == 0;
-            var response = editingId == 0
-                ? await http.PostAsJsonAsync("/api/Poi", form)
-                : await http.PutAsJsonAsync($"/api/Poi/{editingId}", form);
+            var kind = form.Kind;
+            var parentId = form.ParentPoiId;
+            var payload = BuildPayload();
+            var response = isCreate
+                ? await http.PostAsJsonAsync("/api/Poi", payload)
+                : await http.PutAsJsonAsync($"/api/Poi/{editingId}", payload);
 
             if (response.IsSuccessStatusCode)
             {
@@ -895,15 +1554,22 @@
                 HideForm();
                 if (createdId != 0)
                 {
-                    // POI mới chưa có tỉnh nên không thuộc miền/tỉnh đang xem: về Toàn quốc và chọn nó để thấy ngay.
+                    // POI mới có thể nằm ngoài miền/tỉnh đang xem: về Toàn quốc và chọn nó để thấy ngay.
                     searchTerm = "";
                     statusFilter = StatusAll;
                     categoryFilter = "";
+                    onlyWithShops = false;
                     selection = RegionSelection.All;
                     selectedPoiId = createdId;
+                    if (kind == FormKind.Shop && parentId is int parent)
+                    {
+                        expanded.Add(parent);
+                    }
+
                     ResetPaging();
                     Refilter();
                     EnsureVisible(createdId);
+                    scrollToSelected = true;
                     Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
                     {
                         [RegionSelection.RegionQuery] = null,
@@ -911,11 +1577,13 @@
                     }), replace: true);
                 }
 
-                SetMessage(isCreate ? "Đã thêm POI mới." : "Đã cập nhật POI.", false);
+                SetMessage(isCreate
+                    ? (kind == FormKind.Shop ? "Đã thêm quán mới." : kind == FormKind.Area ? "Đã thêm khu ẩm thực mới." : "Đã thêm POI mới.")
+                    : "Đã cập nhật POI.", false);
             }
             else
             {
-                SetMessage($"Không thể lưu POI: {await response.Content.ReadAsStringAsync()}", true);
+                SetMessage($"Không thể lưu POI: {await ReadApiMessageAsync(response)}", true);
             }
         }
         catch (Exception ex)
@@ -928,7 +1596,7 @@
         }
     }
 
-    // Công dụng: xóa POI khỏi hệ thống và tải lại danh sách.
+    // Công dụng: xóa POI khỏi hệ thống và tải lại danh sách. API từ chối khi khu còn quán.
     private async Task DeletePoi(int id)
     {
         try
@@ -939,18 +1607,40 @@
             if (response.IsSuccessStatusCode)
             {
                 openMenuId = 0;
+                expanded.Remove(id);
                 await LoadPois();
                 SetMessage("Đã xóa POI.", false);
             }
             else
             {
-                SetMessage($"Không thể xóa POI: {await response.Content.ReadAsStringAsync()}", true);
+                SetMessage($"Không thể xóa POI: {await ReadApiMessageAsync(response)}", true);
             }
         }
         catch (Exception ex)
         {
             SetMessage($"Không thể kết nối API: {ex.Message}", true);
         }
+    }
+
+    // Lấy thông báo lỗi tiếng Việt từ {"message": "..."} của API; không có thì trả nguyên nội dung.
+    private static async Task<string> ReadApiMessageAsync(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                doc.RootElement.TryGetProperty("message", out var text) && text.ValueKind == System.Text.Json.JsonValueKind.String)
+            {
+                return text.GetString() ?? body;
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Không phải JSON: dùng nguyên văn.
+        }
+
+        return body;
     }
 
     // Công dụng: tải ảnh POI lên API và cập nhật lại ảnh hiển thị trong thẻ.
@@ -974,7 +1664,7 @@
             }
             else
             {
-                SetMessage($"Không thể tải ảnh: {await response.Content.ReadAsStringAsync()}", true);
+                SetMessage($"Không thể tải ảnh: {await ReadApiMessageAsync(response)}", true);
             }
         }
         catch (Exception ex)
@@ -1007,6 +1697,23 @@
         return ValueTask.CompletedTask;
     }
 
+    private sealed class PoiForm
+    {
+        public FormKind Kind { get; set; } = FormKind.Basic;
+        public int Id { get; set; }
+        public string Name { get; set; } = "";
+        public string? Description { get; set; } = "";
+        public double Latitude { get; set; }
+        public double Longitude { get; set; }
+        public double RadiusMeters { get; set; } = 30;
+        public string Category { get; set; } = "";
+        public string? Address { get; set; } = "";
+        public int? ParentPoiId { get; set; }
+        public string ProvinceKey { get; set; } = "";
+        public string OriginalProvinceKey { get; set; } = "";
+        public int? OriginalParentPoiId { get; set; }
+    }
+
     public class PoiDto
     {
         public int Id { get; set; }
@@ -1021,5 +1728,26 @@
         public string? Address { get; set; }
         public string? OpeningHours { get; set; }
         public bool? IsVerified { get; set; }
+        public int? ParentPoiId { get; set; }
+        public string? ParentName { get; set; }
+        public int ChildCount { get; set; }
+        public int TranslationCount { get; set; }
+    }
+
+    public class LanguageDto
+    {
+        public string Code { get; set; } = "";
+    }
+
+    public class TourSummaryDto
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = "";
+        public List<TourStopDto> Pois { get; set; } = new();
+    }
+
+    public class TourStopDto
+    {
+        public int PoiId { get; set; }
     }
 }

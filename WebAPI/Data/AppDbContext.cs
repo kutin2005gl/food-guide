@@ -23,6 +23,8 @@ public class AppDbContext : DbContext
         var pois = modelBuilder.Entity<Poi>();
         pois.Property(p => p.IsVerified).HasDefaultValue(true);
         pois.HasIndex(p => p.ExternalKey).IsUnique().HasFilter("\"ExternalKey\" IS NOT NULL");
+        pois.HasOne(p => p.ParentPoi).WithMany(p => p.Children)
+            .HasForeignKey(p => p.ParentPoiId).OnDelete(DeleteBehavior.Restrict);
     }
 
     internal Task<bool> IsUnverifiedPoiAsync(int id, CancellationToken cancellationToken = default) =>

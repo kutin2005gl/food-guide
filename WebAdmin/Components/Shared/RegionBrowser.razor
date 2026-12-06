@@ -102,7 +102,7 @@
         .GroupBy(x => x.Province.Key)
         .Select(g => new Card(
             g.First().Province,
-            new RegionStats(g.Count(), g.Count(x => x.Metric == RegionMetric.First), g.Count(x => x.Metric == RegionMetric.Second))))
+            new RegionStats(g.Count(), g.Count(x => x.Metric == RegionMetric.First), g.Count(x => x.Metric == RegionMetric.Second), g.Key)))
         .OrderBy(c => c.Province.Key == RegionCatalog.UnknownProvinceKey)
         .ThenByDescending(c => c.Stats.Total)
         .ThenBy(c => c.Province.Name, StringComparer.CurrentCulture)

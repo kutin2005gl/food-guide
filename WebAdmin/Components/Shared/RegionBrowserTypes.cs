@@ -14,7 +14,7 @@ public enum RegionMetric
 public readonly record struct RegionBrowserEntry(string? Province, RegionMetric Metric = RegionMetric.Other);
 
 /// <summary>Số liệu của một miền hoặc một tỉnh, dùng để trang tự viết dòng tóm tắt.</summary>
-public sealed record RegionStats(int Total, int First, int Second);
+public sealed record RegionStats(int Total, int First, int Second, string? ProvinceKey = null);
 
 /// <summary>Lựa chọn hiện tại: miền (null = toàn quốc) và khóa tỉnh (null = cả miền).</summary>
 public sealed record RegionSelection(Region? Region, string? ProvinceKey)

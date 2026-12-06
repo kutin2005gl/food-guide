@@ -17,27 +17,29 @@ export async function createAndEditPoi(
   await search.fill('');
 
   const updated = `${name} đã sửa`;
-  await page.getByRole('button', { name: 'Thêm POI', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Tạo POI mới' })).toBeVisible();
+  await page.getByRole('button', { name: 'Thêm khu ẩm thực', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Thêm khu ẩm thực', exact: true })).toBeVisible();
 
-  await page.getByLabel('Tên địa điểm').fill(name);
+  await page.getByLabel('Tên khu ẩm thực').fill(name);
+  await page.getByLabel('Loại', { exact: true }).selectOption('pho_am_thuc');
+  await page.getByLabel('Tỉnh/thành').selectOption('ho-chi-minh');
   await page.getByLabel('Mô tả ngắn').fill('Mô tả địa điểm kiểm thử');
   await page.getByLabel('Vĩ độ').fill('10.7598');
   await page.getByLabel('Kinh độ').fill('106.7049');
   await page.getByLabel('Bán kính kích hoạt (m)').fill('45');
   await show?.('poi-create');
-  await page.getByRole('button', { name: 'Lưu POI' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Đã thêm POI mới.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Lưu khu' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Đã thêm khu ẩm thực mới.' })).toBeVisible();
   await expect(page.locator('.poi-row-name', { hasText: name })).toBeVisible();
 
   await page.getByRole('button', { name: `Thao tác cho ${name}`, exact: true }).click();
   await page.getByRole('button', { name: `Sửa ${name}`, exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Cập nhật POI' })).toBeVisible();
-  await expect(page.getByLabel('Tên địa điểm')).toHaveValue(name);
-  await page.getByLabel('Tên địa điểm').fill(updated);
+  await expect(page.getByRole('heading', { name: 'Cập nhật khu ẩm thực' })).toBeVisible();
+  await expect(page.getByLabel('Tên khu ẩm thực')).toHaveValue(name);
+  await page.getByLabel('Tên khu ẩm thực').fill(updated);
   await page.getByLabel('Bán kính kích hoạt (m)').fill('55');
   await show?.('poi-edit');
-  await page.getByRole('button', { name: 'Lưu POI' }).click();
+  await page.getByRole('button', { name: 'Lưu khu' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Đã cập nhật POI.' })).toBeVisible();
 
   return updated;
