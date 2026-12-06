@@ -24,6 +24,7 @@ public partial class SettingsPage : ContentPage
     private void LoadSettings()
     {
         updatingControls = true;
+        useLocationSwitch.IsToggled = LocationProvider.IsEnabled;
         selectedLanguage = LanguageManager.CurrentLanguage;
         var settings = GeofenceSettings.Load();
         var savedRadius = GeofenceSettings.LoadSavedRadius();
@@ -38,6 +39,8 @@ public partial class SettingsPage : ContentPage
 
     private void ApplyLanguageToUI()
     {
+        useLocationLabel.Text = LocalizationHelper.UseMyLocation;
+        SemanticProperties.SetDescription(useLocationSwitch, useLocationLabel.Text);
         Title = titleLabel.Text = LanguageManager.Get("Cài đặt", "Settings", "设置", "설정", "設定", "Paramètres");
         subTitleLabel.Text = LanguageManager.Get(
             "Tùy chỉnh ngôn ngữ và bán kính kích hoạt thuyết minh cho ứng dụng.", "Choose the language and narration radius.",
@@ -73,6 +76,12 @@ public partial class SettingsPage : ContentPage
         saveButton.Text = LanguageManager.Get("Lưu cài đặt", "Save settings", "保存设置", "설정 저장", "設定を保存", "Enregistrer");
         statusLabel.Text = LanguageManager.Get("Chưa có thay đổi", "No changes yet", "尚未更改",
             "변경 사항 없음", "変更なし", "Aucun changement");
+    }
+
+    private void OnUseLocationToggled(object sender, ToggledEventArgs e)
+    {
+        if (!updatingControls)
+            LocationProvider.IsEnabled = e.Value;
     }
 
     private void UpdateLanguageChips()

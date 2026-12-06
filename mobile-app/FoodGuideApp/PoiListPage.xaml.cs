@@ -1,7 +1,6 @@
 using System.Globalization;
 using FoodGuideApp.Models;
 using FoodGuideApp.Services;
-using Microsoft.Maui.Devices.Sensors;
 
 namespace FoodGuideApp;
 
@@ -9,7 +8,7 @@ public partial class PoiListPage : ContentPage
 {
     private readonly PoiService poiService = new();
     private List<PoiListItemViewModel> items = [];
-    private Location? location;
+    private ApproxLocation? location;
     private bool sortByName;
     private bool loading;
     private bool locating;
@@ -83,7 +82,7 @@ public partial class PoiListPage : ContentPage
         locating = true;
         try
         {
-            var updatedLocation = await GetLocationAsync();
+            var updatedLocation = await LocationProvider.GetApproximateLocationAsync();
             if (location is null && updatedLocation is null)
                 return;
 
@@ -185,27 +184,10 @@ public partial class PoiListPage : ContentPage
         }
     }
 
-    private static async Task<Location?> GetLocationAsync()
-    {
-        try
-        {
-            if (await Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>() != PermissionStatus.Granted)
-                return null;
-            return await Geolocation.Default.GetLastKnownLocationAsync()
-                ?? await Geolocation.Default.GetLocationAsync(
-                    new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(3)));
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[POI LOCATION] {ex.Message}");
-            return null;
-        }
-    }
-
-    private static double? GetDistance(Poi poi, Location? location) =>
+    private static double? GetDistance(Poi poi, ApproxLocation? location) =>
         location is null || !PlaceMapPoint.HasCoordinates(poi.Latitude, poi.Longitude)
             ? null
-            : Location.CalculateDistance(location, new Location(poi.Latitude, poi.Longitude), DistanceUnits.Kilometers) * 1000;
+            : location.DistanceToMeters(poi.Latitude, poi.Longitude);
 }
 
 public sealed record PoiListItemViewModel(Poi Poi, string DisplayDescription, ImageSource? ImageSource,

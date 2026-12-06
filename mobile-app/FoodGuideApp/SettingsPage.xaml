@@ -8,6 +8,14 @@
             <Label x:Name="titleLabel" Text="Cài đặt" Style="{StaticResource PageHeading}" />
             <Label x:Name="subTitleLabel" Style="{StaticResource SupportingText}" />
 
+            <Border Style="{StaticResource CardBorder}" Padding="12">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Label x:Name="useLocationLabel" Style="{StaticResource SupportingText}" VerticalOptions="Center" />
+                    <Switch x:Name="useLocationSwitch" Grid.Column="1" MinimumHeightRequest="44"
+                            OnColor="{StaticResource Primary}" Toggled="OnUseLocationToggled" />
+                </Grid>
+            </Border>
+
             <VerticalStackLayout Spacing="8">
                 <VerticalStackLayout Spacing="2">
                     <Label x:Name="languageTitleLabel" Style="{StaticResource StampLabel}"

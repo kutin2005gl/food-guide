@@ -18,10 +18,9 @@
                 </VerticalStackLayout>
             </Grid>
 
-            <Border Style="{StaticResource CardBorder}" Margin="16,12,16,0"
-                    Padding="12,8" VerticalOptions="Start">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+            <Border x:Name="mapHeader" Style="{StaticResource CardBorder}" Margin="16,12,16,0"
+                    Padding="12,8" VerticalOptions="Start" SizeChanged="OnMapHeaderSizeChanged">
+                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                             <Label x:Name="tourMapTitleLabel" Text="Bản đồ tham quan"
                                    Style="{StaticResource SectionHeading}" FontSize="18"
@@ -40,18 +39,16 @@
                                LineBreakMode="TailTruncation" MaxLines="1" />
                         <Label x:Name="locationLabel" Style="{StaticResource SupportingText}"
                                FontSize="11" LineBreakMode="WordWrap" MaxLines="2" />
-                    </VerticalStackLayout>
-                    <VerticalStackLayout Grid.Column="1" WidthRequest="64" VerticalOptions="Center">
-                        <Label Text="GPS" Style="{StaticResource StampLabel}"
-                               HorizontalTextAlignment="Center" />
-                        <Switch x:Name="gpsSwitch" Toggled="OnGpsToggled" HorizontalOptions="Center"
-                                OnColor="{StaticResource Primary}" MinimumHeightRequest="44"
-                                SemanticProperties.Description="Theo dõi vị trí GPS" />
-                    </VerticalStackLayout>
-                </Grid>
+                        <VerticalStackLayout x:Name="locationFallback" IsVisible="False" Spacing="4">
+                            <Picker x:Name="provincePicker" TextColor="{StaticResource Ink}" TitleColor="{StaticResource Ink}"
+                                    MinimumHeightRequest="44" SelectedIndexChanged="OnProvinceChanged" />
+                            <Button x:Name="retryLocationButton" Style="{StaticResource SecondaryButton}"
+                                    HorizontalOptions="Start" Clicked="OnRetryLocationClicked" />
+                        </VerticalStackLayout>
+                </VerticalStackLayout>
             </Border>
 
-            <Button Text="◎" Margin="0,204,16,0" Padding="0"
+            <Button x:Name="centerMapButton" Text="◎" Margin="0,204,16,0" Padding="0"
                     WidthRequest="44" HeightRequest="48" FontSize="22"
                     Style="{StaticResource SecondaryButton}" Clicked="OnCenterMapClicked"
                     HorizontalOptions="End" VerticalOptions="Start"

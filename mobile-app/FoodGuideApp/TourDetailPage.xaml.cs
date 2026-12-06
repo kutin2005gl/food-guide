@@ -1,6 +1,5 @@
 using FoodGuideApp.Models;
 using FoodGuideApp.Services;
-using Microsoft.Maui.Devices.Sensors;
 using Microsoft.Maui.Networking;
 using System.Diagnostics;
 using System.Globalization;
@@ -31,6 +30,7 @@ public partial class TourDetailPage : ContentPage
     public TourDetailPage(Tour tour)
     {
         InitializeComponent();
+        tourMap.Navigating += MapNavigation.OpenExternalLink;
         this.tour = tour;
         displayTour = tour;
         displayLanguage = tour.ContentLanguage;
@@ -40,7 +40,38 @@ public partial class TourDetailPage : ContentPage
     {
         base.OnAppearing();
         ApplyLocalization();
+        UpdateTourSessionControls();
         await Task.WhenAll(LoadMapAndRouteAsync(), RefreshTranslationAsync());
+    }
+
+    private MainPage? GetMainPage() => Handler?.MauiContext?.Services.GetService<MainPage>();
+
+    private void UpdateTourSessionControls()
+    {
+        var mainPage = GetMainPage();
+        var isActive = mainPage?.ActiveTourId == tour.Id;
+        tourSessionButton.Text = isActive ? LocalizationHelper.EndTour : LocalizationHelper.StartTour;
+        tourSessionStatus.IsVisible = isActive && mainPage?.IsTourTracking == false;
+        tourSessionStatus.Text = LocationProvider.IsEnabled
+            ? LocalizationHelper.LocationUnavailable
+            : LocalizationHelper.LocationDisabled;
+    }
+
+    private async void OnTourSessionClicked(object? sender, EventArgs e)
+    {
+        if (GetMainPage() is not { } mainPage)
+            return;
+
+        tourSessionButton.IsEnabled = false;
+        try
+        {
+            await mainPage.SetActiveTourAsync(mainPage.ActiveTourId == tour.Id ? null : tour.Id);
+            UpdateTourSessionControls();
+        }
+        finally
+        {
+            tourSessionButton.IsEnabled = true;
+        }
     }
 
     private void ApplyLocalization()
@@ -356,11 +387,9 @@ public partial class TourDetailPage : ContentPage
             if (poi is null)
                 throw new InvalidOperationException("Place unavailable.");
 
-            var location = await Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>() == PermissionStatus.Granted
-                ? await Geolocation.Default.GetLastKnownLocationAsync()
-                : null;
+            var location = await LocationProvider.GetApproximateLocationAsync();
             double? distance = location is not null && HasUsableCoordinate(poi)
-                ? Location.CalculateDistance(location, new Location(poi.Latitude, poi.Longitude), DistanceUnits.Kilometers) * 1000
+                ? location.DistanceToMeters(poi.Latitude, poi.Longitude)
                 : null;
             Preferences.Set("highlight_poi_id", poi.Id);
             await Navigation.PushAsync(new PoiInfoPage(poi, distance));

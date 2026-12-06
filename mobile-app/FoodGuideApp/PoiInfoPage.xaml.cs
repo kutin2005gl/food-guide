@@ -15,6 +15,7 @@ public partial class PoiInfoPage : ContentPage
     public PoiInfoPage(Poi poi, double? distanceMeters = null)
     {
         InitializeComponent();
+        detailMap.Navigating += MapNavigation.OpenExternalLink;
         this.poi = poi;
         this.distanceMeters = distanceMeters;
         narrationLanguage = LanguageManager.CurrentLanguage;
