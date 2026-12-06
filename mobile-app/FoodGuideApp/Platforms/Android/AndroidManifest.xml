@@ -22,4 +22,16 @@
 			android:value="YOUR_API_KEY_HERE" />
 	</application>
 
+	<!-- Android 11+ package visibility: lets Browser.OpenAsync find a browser for http(s) links (map attribution). -->
+	<queries>
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:scheme="https" />
+		</intent>
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:scheme="http" />
+		</intent>
+	</queries>
+
 </manifest>
