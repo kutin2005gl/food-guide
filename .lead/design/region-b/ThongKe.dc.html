@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Thống kê – kiểu B</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#faf6ee}
+a{color:#00704a}a:hover{color:#00573a}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1c1a16; background: #faf6ee; min-height: 1240px; box-sizing: border-box; padding: 28px 32px 40px">
+<div style="max-width: 1376px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<p style="margin: 0; font-size: 13px; font-weight: 600; color: #5d574c; letter-spacing: .04em; text-transform: uppercase">Báo cáo</p>
+<h1 style="margin: 0; font-size: 32px; font-weight: 800; line-height: 1.15">Thống kê</h1>
+<p style="margin: 0; font-size: 15px; color: #5d574c">Khách nghe gì, ở đâu, lúc nào. Dùng để quyết định dịch và làm audio cho khu nào trước.</p>
+</div>
+<div role="group" aria-label="Khoảng thời gian" style="display: flex; border: 2px solid #1c1a16; border-radius: 6px; overflow: hidden; background: #fff">
+<sc-for list="{{ranges}}" as="r" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{r.on}}" style="{{r.style}}">{{r.label}}</button>
+</sc-for>
+</div>
+</header>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px">
+<sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+<div style="background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 700">{{s.n}}</span>
+<span style="font-size: 14px; font-weight: 700">{{s.label}}</span>
+<span style="font-size: 12px; color: {{s.dc}}; font-weight: 600">{{s.delta}}</span>
+</div>
+</sc-for>
+</div>
+
+<div role="tablist" aria-label="Miền" style="display: flex; flex-wrap: wrap; border-bottom: 2px solid #1c1a16">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+<button type="button" role="tab" aria-selected="{{t.on}}" style="{{t.style}}">{{t.label}}</button>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<section aria-labelledby="by-prov" style="flex: 1 1 420px; min-width: 0; background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<h2 id="by-prov" style="margin: 0; font-size: 20px; font-weight: 800">Lượt nghe theo tỉnh</h2>
+<sc-for list="{{provs}}" as="p" hint-placeholder-count="5">
+<div style="display: grid; grid-template-columns: 130px 1fr 56px; gap: 12px; align-items: center; font-size: 14px">
+<span style="font-weight: 700">{{p.name}}</span>
+<span aria-hidden="true" style="height: 18px; background: #f2eee6; border-radius: 3px; overflow: hidden; display: flex"><span style="width: {{p.w}}; background: #00704a"></span></span>
+<span style="font-family: 'JetBrains Mono', monospace; font-weight: 700; text-align: right">{{p.n}}</span>
+</div>
+</sc-for>
+<p style="margin: 0; font-size: 13px; color: #5d574c">Bấm một tỉnh để xem các khu của tỉnh đó.</p>
+</section>
+
+<section aria-labelledby="by-hour" style="flex: 1 1 420px; min-width: 0; background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<h2 id="by-hour" style="margin: 0; font-size: 20px; font-weight: 800">Giờ khách nghe nhiều</h2>
+<div aria-hidden="true" style="display: flex; align-items: flex-end; gap: 4px; height: 180px; border-bottom: 2px solid #1c1a16; padding-top: 8px">
+<sc-for list="{{hours}}" as="h" hint-placeholder-count="24">
+<span style="flex: 1; height: {{h.h}}; background: {{h.c}}; border-radius: 2px 2px 0 0"></span>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #5d574c; font-family: 'JetBrains Mono', monospace"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>
+<p style="margin: 0; font-size: 13px; color: #3b3730"><strong>Cao điểm 18h–21h</strong>: 46% lượt nghe. Hợp với chợ đêm và phố ẩm thực.</p>
+</section>
+
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<section aria-labelledby="top-khu" style="flex: 2 1 620px; min-width: 0; background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16">
+<h2 id="top-khu" style="margin: 0; padding: 16px; font-size: 20px; font-weight: 800; border-bottom: 2px solid #1c1a16">Khu ẩm thực được nghe nhiều</h2>
+<div style="display: grid; grid-template-columns: 28px 1fr 130px 90px 100px; gap: 12px; padding: 8px 16px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #5d574c; border-bottom: 1px solid #d9d4ca">
+<span>#</span><span>Khu</span><span>Tỉnh</span><span style="text-align: right">Lượt nghe</span><span style="text-align: right">Nghe TB</span>
+</div>
+<sc-for list="{{top}}" as="t" hint-placeholder-count="6">
+<div style="display: grid; grid-template-columns: 28px 1fr 130px 90px 100px; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #e6e1d7; font-size: 14px">
+<span style="font-family: 'JetBrains Mono', monospace; font-weight: 700; color: #5d574c">{{t.i}}</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><strong>{{t.name}}</strong><span style="font-size: 12px; color: #5d574c">{{t.sub}}</span></span>
+<span>{{t.prov}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-weight: 700; text-align: right">{{t.n}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; text-align: right">{{t.d}}</span>
+</div>
+</sc-for>
+</section>
+
+<section aria-labelledby="no-listen" style="flex: 1 1 320px; min-width: 0; background: #fff4ec; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<h2 id="no-listen" style="margin: 0; font-size: 20px; font-weight: 800">Khu chưa ai nghe</h2>
+<p style="margin: 0; font-size: 13px; color: #3b3730">Thường do chưa có bản dịch hoặc audio. Bấm để mở trang Nội dung.</p>
+<sc-for list="{{quiet}}" as="q" hint-placeholder-count="5">
+<a href="#" style="display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; background: #fff; border: 2px solid #1c1a16; border-radius: 6px; color: #1c1a16; text-decoration: none; font-size: 14px"><strong>{{q.name}}</strong><span style="color: #b4541f; font-weight: 600; font-size: 13px">{{q.why}}</span></a>
+</sc-for>
+</section>
+
+</div>
+<p style="margin: 0; font-size: 12px; color: #5d574c">Số trên mockup là số minh họa. Mọi số liệu lấy từ sự kiện nghe/quét QR app đã gửi về (có PoiId, giờ, thời lượng). Không thu thập thông tin cá nhân.</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const seg = 'height:40px;padding:0 16px;border:none;border-right:2px solid #1c1a16;font-size:14px;font-weight:700;';
+    const ranges = ['7 ngày', '30 ngày', 'Tất cả'].map((label, i) => ({ label, on: i === 0 ? 'true' : 'false', style: seg + (i === 0 ? 'background:#1c1a16;color:#fff;' : 'background:#fff;color:#1c1a16;') + (i === 2 ? 'border-right:none;' : '') }));
+    const stats = [
+      { n: '1.284', label: 'Lượt nghe thuyết minh', delta: '+18% so với 7 ngày trước', dc: '#00704a' },
+      { n: '2:41', label: 'Thời gian nghe trung bình', delta: 'phút:giây mỗi lượt', dc: '#5d574c' },
+      { n: '312', label: 'Lượt quét QR', delta: '+6%', dc: '#00704a' },
+      { n: '407', label: 'Thiết bị đã dùng app', delta: '−3%', dc: '#b4541f' }
+    ];
+    const tab = 'height:48px;padding:0 20px;margin-bottom:-2px;font-size:15px;font-weight:700;display:flex;gap:8px;align-items:center;border-radius:6px 6px 0 0;';
+    const tabs = ['Toàn quốc', 'Miền Bắc', 'Miền Trung', 'Miền Nam'].map((label, i) => ({ label, on: i === 0 ? 'true' : 'false', style: tab + (i === 0 ? 'background:#fff;border:2px solid #1c1a16;border-bottom-color:#fff;color:#1c1a16;' : 'background:transparent;border:2px solid transparent;color:#5d574c;') }));
+    const provs = [['TP. Hồ Chí Minh', 612], ['Hà Nội', 288], ['Đà Nẵng · Hội An', 214], ['Huế', 106], ['Cần Thơ', 64]]
+      .map(([name, n]) => ({ name, n, w: Math.round(n / 612 * 100) + '%' }));
+    const hv = [2, 1, 0, 0, 0, 1, 4, 8, 10, 9, 12, 20, 24, 14, 9, 8, 12, 22, 38, 46, 44, 30, 14, 6];
+    const hours = hv.map((v, i) => ({ h: Math.round(v / 46 * 100) + '%', c: i >= 18 && i <= 21 ? '#00704a' : '#a9c7b7' }));
+    const top = [
+      ['Phố ẩm thực Vĩnh Khánh', '7 quán · 6 thứ tiếng', 'TP. Hồ Chí Minh', 402, '3:12'],
+      ['Chợ đêm Phố cổ Hà Nội', 'chưa có quán · 0 bản dịch', 'Hà Nội', 154, '1:48'],
+      ['Chợ Hàn', 'chưa có quán · 0 bản dịch', 'Đà Nẵng · Hội An', 131, '2:05'],
+      ['Khu ẩm thực Chợ Bến Thành', 'chưa có quán · 0 bản dịch', 'TP. Hồ Chí Minh', 118, '1:57'],
+      ['Chợ Đông Ba', 'chưa có quán · 0 bản dịch', 'Huế', 87, '2:20'],
+      ['Chợ nổi Cái Răng', 'chưa có quán · 0 bản dịch', 'Cần Thơ', 52, '2:44']
+    ].map(([name, sub, prov, n, d], i) => ({ i: i + 1, name, sub, prov, n, d }));
+    const quiet = [
+      ['Phố ẩm thực Tống Duy Tân', 'thiếu bản dịch'], ['Chợ An Cựu', 'thiếu audio'],
+      ['Chợ đêm Hạnh Thông Tây', 'thiếu bản dịch'], ['Chợ Cồn', 'thiếu audio'], ['Chợ đêm Ninh Kiều', 'thiếu bản dịch']
+    ].map(([name, why]) => ({ name, why }));
+    return { ranges, stats, tabs, provs, hours, top, quiet };
+  }
+}
+</script>
+</body>
+</html>

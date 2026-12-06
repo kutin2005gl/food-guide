@@ -13,7 +13,7 @@
                     id="@TabId(tab.Region)"
                     class="region-tab @(isActive ? "is-active" : "")"
                     aria-selected="@(isActive ? "true" : "false")"
-                    aria-controls="@PanelId"
+                    aria-controls="@(ShowProvinces ? PanelId : null)"
                     @onclick="() => SelectRegion(tab.Region)">
                 <span>@tab.Label</span>
                 <span class="region-tab-count fg-mono">@tab.Count</span>
@@ -21,6 +21,8 @@
         }
     </div>
 
+    @if (ShowProvinces)
+    {
     <div id="@PanelId" class="region-cards" role="tabpanel" aria-labelledby="@TabId(Selection.Region)">
         @foreach (var card in Cards)
         {
@@ -49,6 +51,7 @@
             <p class="region-empty">Chưa có địa điểm nào trong khu vực này.</p>
         }
     </div>
+    }
 </section>
 
 @code {
@@ -69,6 +72,9 @@
 
     /// <summary>Ghi lựa chọn vào query string (?mien=nam&amp;tinh=...) để tải lại trang vẫn giữ.</summary>
     [Parameter] public bool PersistInQuery { get; set; } = true;
+
+    /// <summary>false = chỉ hiện các tab miền (trang tự vẽ danh sách tỉnh riêng, ví dụ Thống kê).</summary>
+    [Parameter] public bool ShowProvinces { get; set; } = true;
 
     /// <summary>Tiền tố id để nhiều thanh trên cùng trang không trùng id.</summary>
     [Parameter] public string Id { get; set; } = "region-browser";

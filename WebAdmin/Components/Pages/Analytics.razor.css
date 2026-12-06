@@ -2,20 +2,322 @@
     padding-bottom: var(--space-6);
 }
 
+.analytics-eyebrow {
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    margin: 0 0 var(--space-1);
+    text-transform: uppercase;
+}
+
+/* ----- Khoảng thời gian ----- */
+
+.range-switch {
+    background: var(--fg-surface);
+    border: var(--fg-border);
+    border-radius: var(--fg-radius);
+    display: inline-flex;
+    overflow: hidden;
+}
+
+.range-option {
+    background: var(--fg-surface);
+    border: 0;
+    border-right: var(--fg-border);
+    color: var(--fg-ink);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    min-height: var(--control);
+    padding: 0 var(--space-4);
+}
+
+.range-option:last-child {
+    border-right: 0;
+}
+
+.range-option:hover:not(:disabled):not(.is-on) {
+    background: var(--fg-surface-alt);
+}
+
+.range-option.is-on {
+    background: var(--fg-ink);
+    color: var(--fg-surface);
+}
+
+.range-option:disabled {
+    cursor: progress;
+}
+
+.range-option:focus-visible {
+    outline: 3px solid var(--fg-primary);
+    outline-offset: -3px;
+}
+
+.range-option.is-on:focus-visible {
+    outline-color: var(--fg-surface);
+}
+
+/* ----- KPI ----- */
+
 .analytics-page .metric-card strong {
     color: var(--fg-ink);
     font-size: var(--text-xl);
     line-height: 1.1;
 }
 
-.analytics-page .rank-copy strong {
+.kpi-label {
     color: var(--fg-ink);
+    font-weight: 700;
+}
+
+.kpi-delta {
+    align-items: center;
+    display: inline-flex;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    gap: var(--space-1);
+}
+
+.kpi-delta.is-up {
+    color: var(--fg-primary);
+}
+
+.kpi-delta.is-down {
+    color: var(--fg-accent);
+}
+
+.kpi-delta.is-flat {
+    color: var(--fg-muted);
+}
+
+/* ----- Bố cục ----- */
+
+.analytics-row {
+    align-items: flex-start;
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.analytics-row-wide {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.analytics-panel {
+    display: grid;
+    gap: var(--space-3);
     min-width: 0;
+}
+
+.analytics-panel h2,
+.panel-title {
+    font-size: var(--text-lg);
+    font-weight: 800;
+    margin: 0;
+}
+
+.analytics-panel-flush {
+    min-width: 0;
+    padding: 0;
+}
+
+.panel-title {
+    border-bottom: var(--fg-border);
+    padding: var(--space-4);
+}
+
+.analytics-pad {
+    padding: 0 var(--space-4) var(--space-4);
+}
+
+.analytics-empty,
+.analytics-hint,
+.analytics-note,
+.analytics-foot {
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    margin: 0;
+}
+
+.analytics-note {
+    color: var(--fg-ink);
+}
+
+/* ----- Lượt nghe theo tỉnh ----- */
+
+.province-list {
+    display: grid;
+    gap: var(--space-1);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.province-row {
+    align-items: center;
+    background: transparent;
+    border: 2px solid transparent;
+    border-radius: var(--fg-radius);
+    color: var(--fg-ink);
+    cursor: pointer;
+    display: grid;
+    font: inherit;
+    font-size: var(--text-sm);
+    gap: var(--space-3);
+    grid-template-columns: minmax(7rem, 9rem) minmax(0, 1fr) 3.5rem;
+    min-height: var(--control);
+    padding: 0 var(--space-2);
+    text-align: left;
+    width: 100%;
+}
+
+.province-row:hover {
+    background: var(--fg-surface-alt);
+}
+
+.province-row.is-on {
+    background: var(--fg-primary-tint);
+    border-color: var(--fg-ink);
+}
+
+.province-row:focus-visible {
+    outline: 3px solid var(--fg-primary);
+    outline-offset: 2px;
+}
+
+.province-name {
+    font-weight: 700;
+}
+
+.province-bar {
+    background: var(--fg-line-subtle);
+    border-radius: 3px;
+    display: flex;
+    height: 1.1rem;
+    overflow: hidden;
+}
+
+.province-bar > span {
+    background: var(--fg-primary);
+}
+
+.province-count {
+    font-weight: 700;
+    text-align: right;
+}
+
+/* ----- Giờ khách nghe ----- */
+
+.hour-chart {
+    align-items: flex-end;
+    border-bottom: var(--fg-border);
+    display: flex;
+    gap: 4px;
+    height: 11rem;
+    padding-top: var(--space-2);
+}
+
+.hour-bar {
+    background: color-mix(in srgb, var(--fg-primary) 35%, var(--fg-surface));
+    border-radius: 2px 2px 0 0;
+    flex: 1;
+    min-width: 0;
+}
+
+.hour-bar.is-peak {
+    background: var(--fg-primary);
+}
+
+.hour-axis {
+    color: var(--fg-muted);
+    display: flex;
+    font-size: var(--text-xs);
+    justify-content: space-between;
+}
+
+/* ----- Bảng khu ----- */
+
+.area-name {
+    display: block;
     overflow-wrap: anywhere;
 }
 
-@media (max-width: 720px) {
-    .analytics-page .cms-hero .fg-btn {
+.area-sub {
+    color: var(--fg-muted);
+    display: block;
+    font-size: var(--text-xs);
+}
+
+/* ----- Khu chưa ai nghe ----- */
+
+.quiet-panel {
+    background: var(--fg-accent-tint);
+}
+
+.quiet-list {
+    display: grid;
+    gap: var(--space-2);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.quiet-item {
+    background: var(--fg-surface);
+    border: var(--fg-border);
+    border-radius: var(--fg-radius);
+    color: var(--fg-ink);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    justify-content: space-between;
+    padding: var(--space-3);
+    text-decoration: none;
+}
+
+.quiet-item:hover {
+    background: var(--fg-surface-alt);
+}
+
+.quiet-item:focus-visible {
+    outline: 3px solid var(--fg-primary);
+    outline-offset: 2px;
+}
+
+.quiet-item strong {
+    overflow-wrap: anywhere;
+}
+
+.quiet-why {
+    color: #a1371a;
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+/* ----- Điện thoại ----- */
+
+@media (max-width: 991.98px) {
+    .analytics-row,
+    .analytics-row-wide {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 575.98px) {
+    .range-switch {
         width: 100%;
+    }
+
+    .range-option {
+        flex: 1;
+        padding: 0 var(--space-2);
+    }
+
+    .province-row {
+        grid-template-columns: minmax(5.5rem, 7rem) minmax(0, 1fr) 3rem;
+        gap: var(--space-2);
     }
 }
