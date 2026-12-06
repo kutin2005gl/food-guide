@@ -1,39 +1,48 @@
 @page "/analytics"
 @rendermode InteractiveServer
+@using WebAdmin.Components.Shared
+@using WebAdmin.Services
 @inject DashboardApiClient Api
 @inject UserSession Session
 @inject NavigationManager Nav
-@inject IJSRuntime JS
 
-<PageTitle>Thống kê sử dụng app</PageTitle>
+<PageTitle>Thống kê</PageTitle>
 
 <div class="cms-page analytics-page">
     <section class="cms-hero">
         <div>
-            <h1>Thống kê sử dụng app</h1>
-            <p>Theo dõi người dùng, lượt nghe, POI nổi bật, vị trí tương tác và lịch sử sự kiện từ mobile app.</p>
+            <p class="analytics-eyebrow">Báo cáo</p>
+            <h1>Thống kê</h1>
+            <p>Khách nghe gì, ở đâu, lúc nào. Dùng để quyết định dịch và làm audio cho khu nào trước.</p>
         </div>
-        <button class="fg-btn fg-btn-primary" @onclick="LoadData" disabled="@isLoading">
-            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
-            @(isLoading ? "Đang tải..." : "Làm mới")
-        </button>
+        <div class="range-switch" role="group" aria-label="Khoảng thời gian">
+            @foreach (var option in RangeOptions)
+            {
+                <button type="button"
+                        class="range-option @(range == option.Key ? "is-on" : "")"
+                        aria-pressed="@(range == option.Key ? "true" : "false")"
+                        disabled="@isLoading"
+                        @onclick="() => SetRangeAsync(option.Key)">
+                    @option.Label
+                </button>
+            }
+        </div>
     </section>
 
-    @if (!string.IsNullOrWhiteSpace(message))
+    @if (!string.IsNullOrWhiteSpace(error))
     {
         <div class="fg-error" role="alert">
             <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-            <p class="mb-0 fw-semibold">@message</p>
-            <button type="button" class="fg-btn" @onclick="LoadData" disabled="@isLoading">
+            <p class="mb-0 fw-semibold">@error</p>
+            <button type="button" class="fg-btn" @onclick="LoadAllAsync" disabled="@isLoading">
                 <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
                 Thử lại
             </button>
         </div>
     }
-
-    @if (isLoading && summary == null)
+    else if (isLoading && overview == null)
     {
-        <section class="metric-grid" aria-label="Đang tải số liệu">
+        <section class="metric-grid" aria-label="Đang tải số liệu" aria-busy="true">
             @for (var i = 0; i < 4; i++)
             {
                 <div class="fg-card">
@@ -42,251 +51,202 @@
                 </div>
             }
         </section>
-
         <section class="fg-card">
             <span class="fg-skeleton fg-skeleton-line mb-3" style="width: 35%;"></span>
             <span class="fg-skeleton fg-skeleton-card" style="min-height: 220px;"></span>
         </section>
     }
-    else
+    else if (overview != null)
     {
-        @if (summary != null)
-        {
-            <section class="metric-grid" aria-label="Tổng quan số liệu">
-                <article class="fg-card metric-card">
-                    <span>Đang hoạt động</span>
-                    <strong class="fg-mono">@summary.ActiveUsers.ToString("N0")</strong>
-                </article>
-                <article class="fg-card metric-card">
-                    <span>Tổng sự kiện</span>
-                    <strong class="fg-mono">@summary.Total.ToString("N0")</strong>
-                </article>
-                <article class="fg-card metric-card">
-                    <span>Sự kiện hôm nay</span>
-                    <strong class="fg-mono">@summary.TodayCount.ToString("N0")</strong>
-                </article>
-                <article class="fg-card metric-card">
-                    <span>Tổng lượt nghe POI</span>
-                    <strong class="fg-mono">@summary.TotalListens.ToString("N0")</strong>
-                </article>
-            </section>
-        }
-
-        <section class="fg-card">
-            <div class="panel-heading toolbar-heading">
-                <div>
-                    <h2>Biểu đồ theo ngày trong tuần</h2>
-                    <p>So sánh active users, lượt mở app, quét QR và nghe POI trong 7 ngày gần nhất.</p>
-                </div>
-                <span class="fg-stamp">@((weeklyTrend?.Sum(d => d.TotalEvents) ?? 0).ToString("N0")) event/tuần</span>
-            </div>
-
-            @if (weeklyTrend != null && weeklyTrend.Any())
+        <section class="metric-grid" aria-label="Tổng quan số liệu">
+            @foreach (var kpi in Kpis)
             {
-                <div class="weekly-chart" role="img" aria-label="Biểu đồ analytics theo ngày trong tuần">
-                    @foreach (var day in weeklyTrend)
-                    {
-                        <div class="weekly-column">
-                            <div class="weekly-bars" title="@BuildTrendTitle(day)">
-                                <span class="weekly-bar users" style="height:@GetTrendHeight(day.UniqueDevices)%"></span>
-                                <span class="weekly-bar opens" style="height:@GetTrendHeight(day.AppOpens)%"></span>
-                                <span class="weekly-bar scans" style="height:@GetTrendHeight(day.QrScans)%"></span>
-                                <span class="weekly-bar listens" style="height:@GetTrendHeight(day.PoiListens)%"></span>
-                            </div>
-                            <strong class="fg-mono">@day.Label</strong>
-                            <small class="fg-mono">@FormatShortDate(day.Date)</small>
-                        </div>
-                    }
-                </div>
-                <div class="trend-legend">
-                    <span><i class="legend-dot users" aria-hidden="true"></i>Active users</span>
-                    <span><i class="legend-dot opens" aria-hidden="true"></i>Mở app</span>
-                    <span><i class="legend-dot scans" aria-hidden="true"></i>Quét QR</span>
-                    <span><i class="legend-dot listens" aria-hidden="true"></i>Nghe POI</span>
-                </div>
-            }
-            else
-            {
-                <div class="fg-empty">
-                    <i class="bi bi-calendar-week" aria-hidden="true"></i>
-                    <p class="mb-0">Chưa có dữ liệu theo tuần.</p>
-                </div>
+                <article class="fg-card metric-card">
+                    <strong class="fg-mono">@kpi.Value</strong>
+                    <span class="kpi-label">@kpi.Label</span>
+                    <span class="kpi-delta is-@(kpi.Delta.Tone)">
+                        @if (kpi.Delta.Icon != null)
+                        {
+                            <i class="bi @kpi.Delta.Icon" aria-hidden="true"></i>
+                        }
+                        @kpi.Delta.Text
+                    </span>
+                </article>
             }
         </section>
 
-        <div class="insight-grid">
-            <section class="fg-card">
-                <div class="panel-heading">
-                    <div>
-                        <h2>Top POI nghe nhiều</h2>
-                        <p>Địa điểm có lượng tương tác audio cao nhất.</p>
-                    </div>
-                </div>
+        <RegionBrowser Id="stat-region"
+                       Entries="regionEntries"
+                       Selection="selection"
+                       SelectionChanged="OnSelectionChangedAsync"
+                       ShowProvinces="false" />
 
-                @if (topPois != null && topPois.Any())
+        <div class="analytics-row" aria-busy="@(isScopedLoading ? "true" : "false")">
+            <section class="fg-card analytics-panel" aria-labelledby="by-province-title">
+                <h2 id="by-province-title">Lượt nghe theo tỉnh</h2>
+                @if (ProvinceBars.Count == 0)
                 {
-                    <div class="rank-list">
-                        @foreach (var poi in topPois)
-                        {
-                            <div class="rank-item">
-                                <div class="rank-copy">
-                                    <strong>@poi.PoiName</strong>
-                                    <span class="fg-mono">@poi.Count.ToString("N0") lượt nghe</span>
-                                </div>
-                                <div class="rank-bar">
-                                    <span style="width:@GetTopPoiWidth(poi.Count)%"></span>
-                                </div>
-                            </div>
-                        }
-                    </div>
+                    <p class="analytics-empty">Chưa có khu ẩm thực nào trong khu vực này.</p>
                 }
                 else
                 {
-                    <div class="fg-empty">
-                        <i class="bi bi-bar-chart" aria-hidden="true"></i>
-                        <p class="mb-0">Chưa có dữ liệu nghe.</p>
-                    </div>
+                    <ul class="province-list">
+                        @foreach (var bar in ProvinceBars)
+                        {
+                            var isOn = selection.ProvinceKey == bar.Key;
+                            <li>
+                                <button type="button"
+                                        class="province-row @(isOn ? "is-on" : "")"
+                                        aria-pressed="@(isOn ? "true" : "false")"
+                                        @onclick="() => ToggleProvince(bar.Key)">
+                                    <span class="province-name">@bar.Name</span>
+                                    <span class="province-bar" aria-hidden="true">
+                                        <span style="width: @bar.Width%"></span>
+                                    </span>
+                                    <span class="province-count fg-mono">@bar.Listens.ToString("N0")</span>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                    @if (ProvinceBars.All(b => b.Listens == 0))
+                    {
+                        <p class="analytics-empty">Chưa có lượt nghe nào trong khoảng này.</p>
+                    }
                 }
+                <p class="analytics-hint">Bấm một tỉnh để xem các khu của tỉnh đó. Bấm lần nữa để bỏ chọn.</p>
             </section>
 
-            <section class="fg-card">
-                <div class="panel-heading">
-                    <div>
-                        <h2>Thời gian nghe trung bình</h2>
-                        <p>Đánh giá độ hấp dẫn của nội dung từng POI.</p>
+            <section class="fg-card analytics-panel" aria-labelledby="by-hour-title">
+                <h2 id="by-hour-title">Giờ khách nghe nhiều</h2>
+                @if (hours == null || hours.Total == 0)
+                {
+                    <p class="analytics-empty">Chưa có lượt nghe nào trong khoảng này.</p>
+                }
+                else
+                {
+                    <div class="hour-chart" aria-hidden="true">
+                        @foreach (var bucket in hours.Hours)
+                        {
+                            <span class="hour-bar @(IsPeakHour(bucket.Hour) ? "is-peak" : "")"
+                                  style="height: @HourHeight(bucket.Listens)%"></span>
+                        }
                     </div>
-                </div>
+                    <div class="hour-axis fg-mono" aria-hidden="true">
+                        <span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span>
+                    </div>
+                    @if (hours.Peak != null)
+                    {
+                        <p class="analytics-note">
+                            <strong>Cao điểm @hours.Peak.Label</strong>: @hours.Peak.SharePercent% lượt nghe (giờ Việt Nam).
+                        </p>
+                    }
+                    <table class="visually-hidden">
+                        <caption>Lượt nghe theo giờ trong ngày</caption>
+                        <thead><tr><th scope="col">Giờ</th><th scope="col">Lượt nghe</th></tr></thead>
+                        <tbody>
+                            @foreach (var bucket in hours.Hours)
+                            {
+                                <tr><th scope="row">@(bucket.Hour)h</th><td>@bucket.Listens</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </section>
+        </div>
 
-                @if (avgDurations != null && avgDurations.Any())
+        <div class="analytics-row analytics-row-wide" aria-busy="@(isScopedLoading ? "true" : "false")">
+            <section class="fg-card analytics-panel-flush" aria-labelledby="top-area-title">
+                <h2 id="top-area-title" class="panel-title">Khu ẩm thực được nghe nhiều</h2>
+                @if (areas == null || areas.Count == 0)
+                {
+                    <p class="analytics-empty analytics-pad">Chưa có lượt nghe nào trong khoảng này.</p>
+                }
+                else
                 {
                     <div class="table-responsive">
                         <table class="table cms-table align-middle">
                             <thead>
                                 <tr>
-                                    <th>POI</th>
-                                    <th class="text-end">Thời lượng</th>
+                                    <th scope="col">#</th>
+                                    <th scope="col">Khu</th>
+                                    <th scope="col">Tỉnh</th>
+                                    <th scope="col" class="text-end">Lượt nghe</th>
+                                    <th scope="col" class="text-end">Nghe TB</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var duration in avgDurations)
+                                @for (var i = 0; i < areas.Count; i++)
                                 {
+                                    var area = areas[i];
                                     <tr>
-                                        <td class="item-title">@duration.PoiName</td>
-                                        <td class="text-end">
-                                            <span class="fg-stamp fg-stamp-ok">@FormatDuration(duration.AvgSeconds)</span>
+                                        <td class="fg-mono">@(i + 1)</td>
+                                        <td>
+                                            <strong class="area-name">@area.Name</strong>
+                                            <span class="area-sub">@AreaSubtitle(area)</span>
                                         </td>
+                                        <td>@ProvinceName(area.Province)</td>
+                                        <td class="text-end fg-mono"><strong>@area.Listens.ToString("N0")</strong></td>
+                                        <td class="text-end fg-mono">@FormatDuration(area.AvgSeconds)</td>
                                     </tr>
                                 }
                             </tbody>
                         </table>
                     </div>
                 }
+            </section>
+
+            <section class="fg-card analytics-panel quiet-panel" aria-labelledby="unheard-title">
+                <h2 id="unheard-title">Khu chưa ai nghe</h2>
+                <p class="analytics-note">Thường do chưa duyệt, chưa có bản dịch hoặc audio. Bấm để mở trang Nội dung.</p>
+                @if (unheard == null || unheard.Count == 0)
+                {
+                    <p class="analytics-empty">Mọi khu đều đã có người nghe.</p>
+                }
                 else
                 {
-                    <div class="fg-empty">
-                        <i class="bi bi-clock-history" aria-hidden="true"></i>
-                        <p class="mb-0">Chưa có dữ liệu thời lượng nghe.</p>
-                    </div>
+                    <ul class="quiet-list">
+                        @foreach (var item in unheard)
+                        {
+                            <li>
+                                <a class="quiet-item" href="/translations">
+                                    <strong>@item.Name</strong>
+                                    <span class="quiet-why">@string.Join(" · ", item.Reasons)</span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
                 }
             </section>
         </div>
 
-        <section class="fg-card map-panel">
-            <div class="panel-heading toolbar-heading">
-                <div>
-                    <h2>Heatmap vị trí</h2>
-                    <p>Các điểm GPS đã ghi nhận từ ứng dụng mobile.</p>
-                </div>
-                <span class="fg-stamp fg-stamp-ok">@((heatmapPoints?.Count ?? 0).ToString("N0")) điểm</span>
-            </div>
-
-            @if (heatmapPoints != null && heatmapPoints.Any())
-            {
-                <div id="map"></div>
-            }
-            else
-            {
-                <div class="fg-empty">
-                    <i class="bi bi-geo-alt" aria-hidden="true"></i>
-                    <p class="mb-0">Chưa có dữ liệu vị trí.</p>
-                </div>
-            }
-        </section>
-
-        <section class="fg-card">
-            <div class="panel-heading toolbar-heading">
-                <div>
-                    <h2>Lịch sử sự kiện gần đây</h2>
-                    <p>Nhật ký tương tác mới nhất từ mobile app.</p>
-                </div>
-                <span class="fg-stamp">@(recentEvents?.Count ?? 0) sự kiện</span>
-            </div>
-
-            @if (recentEvents == null)
-            {
-                <div class="d-grid gap-2">
-                    <span class="fg-skeleton fg-skeleton-line"></span>
-                    <span class="fg-skeleton fg-skeleton-line"></span>
-                    <span class="fg-skeleton fg-skeleton-line"></span>
-                </div>
-            }
-            else if (!recentEvents.Any())
-            {
-                <div class="fg-empty">
-                    <i class="bi bi-activity" aria-hidden="true"></i>
-                    <p class="mb-0">Chưa có lịch sử sự kiện.</p>
-                </div>
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table cms-table align-middle">
-                        <thead>
-                            <tr>
-                                <th>Thời gian</th>
-                                <th>Sự kiện</th>
-                                <th>POI</th>
-                                <th>Phiên</th>
-                                <th class="text-end">GPS / Thời lượng</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var appEvent in recentEvents)
-                            {
-                                <tr>
-                                    <td class="fg-mono">@FormatDateTime(appEvent.CreatedAt)</td>
-                                    <td><span class="fg-stamp">@appEvent.EventType</span></td>
-                                    <td class="item-title">@(appEvent.PoiName ?? "-")</td>
-                                    <td><code>@ShortSession(appEvent.SessionId)</code></td>
-                                    <td class="text-end">
-                                        <div class="code-stack align-items-end">
-                                            <code>@FormatCoordinate(appEvent.Latitude, appEvent.Longitude)</code>
-                                            <code>@(appEvent.DurationSeconds.HasValue ? FormatDuration(appEvent.DurationSeconds.Value) : "-")</code>
-                                        </div>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
-        </section>
+        <p class="analytics-foot">Số liệu lấy từ sự kiện nghe thuyết minh mà app đã gửi về (có khu, giờ, thời lượng). Không thu thập thông tin cá nhân.</p>
     }
 </div>
 
 @code {
-    private SummaryDto? summary;
-    private List<TopPoiDto>? topPois;
-    private List<AvgDurationDto>? avgDurations;
-    private List<TrendDayDto>? weeklyTrend;
-    private List<HeatmapPoint>? heatmapPoints;
-    private List<AnalyticsEventDto>? recentEvents;
-    private bool shouldRenderMap;
-    private bool isLoading;
-    private string? message;
+    private static readonly (string Key, string Label)[] RangeOptions =
+        [("7d", "7 ngày"), ("30d", "30 ngày"), ("all", "Tất cả")];
 
-    // Công dụng: kiểm tra phiên đăng nhập và tải dữ liệu analytics ban đầu.
-    protected override async Task OnInitializedAsync()
+    [SupplyParameterFromQuery(Name = RegionSelection.RegionQuery)] public string? Mien { get; set; }
+    [SupplyParameterFromQuery(Name = RegionSelection.ProvinceQuery)] public string? Tinh { get; set; }
+
+    private string range = "30d";
+    private RegionSelection selection = RegionSelection.All;
+    private bool started;
+    private bool isLoading = true;
+    private bool isScopedLoading;
+    private string? error;
+    private int loadVersion;
+
+    private OverviewDto? overview;
+    private List<ProvinceRowDto> provinceRows = [];
+    private List<RegionBrowserEntry> regionEntries = [];
+    private List<AreaRowDto>? areas;
+    private HoursDto? hours;
+    private List<UnheardDto>? unheard;
+
+    // Công dụng: đọc miền/tỉnh từ query string; lần đầu tải toàn bộ, các lần sau chỉ tải lại phần phụ thuộc lựa chọn.
+    protected override async Task OnParametersSetAsync()
     {
         if (!Session.IsLoggedIn)
         {
@@ -294,188 +254,280 @@
             return;
         }
 
-        await LoadData();
+        var fromQuery = RegionSelection.FromQuery(Mien, Tinh);
+        if (!started)
+        {
+            started = true;
+            selection = fromQuery;
+            await LoadAllAsync();
+        }
+        else if (fromQuery != selection)
+        {
+            selection = fromQuery;
+            await LoadScopedAsync();
+        }
     }
 
-    // Công dụng: gọi các endpoint analytics để cập nhật toàn bộ dashboard.
-    private async Task LoadData()
+    // Công dụng: tải tổng quan + tỉnh (theo khoảng thời gian) rồi các phần theo lựa chọn miền/tỉnh.
+    private async Task LoadAllAsync()
     {
+        var version = ++loadVersion;
         isLoading = true;
-        ClearMessage();
-
+        error = null;
         try
         {
             var http = Api.Client;
-            var active = await http.GetFromJsonAsync<ActiveDto>("/api/Analytics/active-users");
-            var sum = await http.GetFromJsonAsync<SumDto>("/api/Analytics/summary");
+            var overviewTask = http.GetFromJsonAsync<OverviewDto>($"/api/analytics/overview?range={range}");
+            var provinceTask = http.GetFromJsonAsync<List<ProvinceRowDto>>($"/api/analytics/by-province?range={range}");
+            await Task.WhenAll(overviewTask, provinceTask);
+            if (version != loadVersion) return;
 
-            summary = new SummaryDto
-            {
-                ActiveUsers = active?.ActiveUsers ?? 0,
-                Total = sum?.Total ?? 0,
-                TodayCount = sum?.TodayCount ?? 0,
-                TotalListens = sum?.TotalListens ?? 0
-            };
-
-            topPois = await http.GetFromJsonAsync<List<TopPoiDto>>("/api/Analytics/top-pois") ?? new();
-            avgDurations = await http.GetFromJsonAsync<List<AvgDurationDto>>("/api/Analytics/avg-duration") ?? new();
-            weeklyTrend = await http.GetFromJsonAsync<List<TrendDayDto>>("/api/Analytics/trend?days=7") ?? new();
-            heatmapPoints = await http.GetFromJsonAsync<List<HeatmapPoint>>("/api/Analytics/heatmap") ?? new();
-            recentEvents = await http.GetFromJsonAsync<List<AnalyticsEventDto>>("/api/Analytics/events?take=30") ?? new();
-            shouldRenderMap = heatmapPoints.Any();
+            overview = overviewTask.Result;
+            provinceRows = provinceTask.Result ?? [];
+            regionEntries = provinceRows
+                .SelectMany(p => Enumerable.Repeat(new RegionBrowserEntry(p.Province), Math.Max(p.Areas, 1)))
+                .ToList();
+            await FetchScopedAsync(version);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            SetMessage($"Không thể tải analytics: {ex.Message}");
+            if (version != loadVersion) return;
+            error = "Không thể tải thống kê. Kiểm tra kết nối tới máy chủ rồi thử lại.";
         }
         finally
         {
-            isLoading = false;
+            if (version == loadVersion) isLoading = false;
         }
     }
 
-    // Công dụng: render lại bản đồ Leaflet khi có dữ liệu heatmap mới.
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private async Task LoadScopedAsync()
     {
-        if (shouldRenderMap && heatmapPoints != null && heatmapPoints.Any())
+        var version = ++loadVersion;
+        try
         {
-            shouldRenderMap = false;
-            await JS.InvokeVoidAsync("loadHeatmap", heatmapPoints);
+            await FetchScopedAsync(version);
         }
-    }
-
-    // Công dụng: tính độ rộng thanh xếp hạng POI theo lượt nghe lớn nhất.
-    private int GetTopPoiWidth(int count)
-    {
-        var max = Math.Max(topPois?.Max(p => p.Count) ?? 0, 1);
-        return Math.Clamp((int)Math.Round(count * 100m / max), 8, 100);
-    }
-
-    // Công dụng: tính chiều cao cột biểu đồ tuần dựa trên giá trị lớn nhất đang hiển thị.
-    private int GetTrendHeight(int value)
-    {
-        if (value <= 0)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            return 0;
+            if (version == loadVersion) error = "Không thể tải thống kê. Kiểm tra kết nối tới máy chủ rồi thử lại.";
         }
-
-        var max = Math.Max(
-            weeklyTrend?
-                .SelectMany(d => new[] { d.UniqueDevices, d.AppOpens, d.QrScans, d.PoiListens })
-                .DefaultIfEmpty()
-                .Max() ?? 0,
-            1);
-
-        return Math.Clamp((int)Math.Round(value * 100m / max), 8, 100);
     }
 
-    // Công dụng: tạo tooltip chi tiết cho từng ngày trên biểu đồ tuần.
-    private static string BuildTrendTitle(TrendDayDto day)
-        => $"{day.Label}: {day.UniqueDevices} active, {day.AppOpens} mở app, {day.QrScans} QR, {day.PoiListens} nghe POI";
-
-    // Công dụng: định dạng số giây thành phút và giây dễ đọc.
-    private static string FormatDuration(int totalSeconds)
+    // Công dụng: tải khu / giờ / khu chưa nghe cho miền hoặc tỉnh đang chọn.
+    private async Task FetchScopedAsync(int version)
     {
-        var minutes = totalSeconds / 60;
-        var seconds = totalSeconds % 60;
-        return $"{minutes}p {seconds}s";
-    }
-
-    // Công dụng: định dạng thời gian event về dạng ngắn để xem nhanh.
-    private static string FormatDateTime(DateTime value) => value.ToLocalTime().ToString("dd/MM HH:mm");
-
-    // Công dụng: định dạng ngày ngắn cho trục biểu đồ tuần.
-    private static string FormatShortDate(DateTime value) => value.ToString("dd/MM");
-
-    // Công dụng: rút gọn session id để bảng lịch sử không bị dài.
-    private static string ShortSession(string? sessionId)
-    {
-        if (string.IsNullOrWhiteSpace(sessionId))
+        var names = ProvinceNames();
+        if (names is { Count: 0 })
         {
-            return "-";
+            areas = [];
+            hours = new HoursDto();
+            unheard = [];
+            return;
         }
 
-        return sessionId.Length <= 10 ? sessionId : sessionId[..10];
-    }
-
-    // Công dụng: định dạng tọa độ GPS nếu event có thông tin vị trí.
-    private static string FormatCoordinate(double? latitude, double? longitude)
-    {
-        if (latitude == null || longitude == null)
+        isScopedLoading = true;
+        try
         {
-            return "-";
+            var http = Api.Client;
+            var filter = names == null ? "" : string.Concat(names.Select(n => $"&province={Uri.EscapeDataString(n)}"));
+            var areaTask = http.GetFromJsonAsync<List<AreaRowDto>>($"/api/analytics/by-area?range={range}{filter}");
+            var hourTask = http.GetFromJsonAsync<HoursDto>($"/api/analytics/by-hour?range={range}{filter}");
+            var unheardTask = http.GetFromJsonAsync<List<UnheardDto>>($"/api/analytics/unheard?range={range}{filter}");
+            await Task.WhenAll(areaTask, hourTask, unheardTask);
+            if (version != loadVersion) return;
+
+            areas = areaTask.Result ?? [];
+            hours = hourTask.Result ?? new HoursDto();
+            unheard = unheardTask.Result ?? [];
         }
-
-        return $"{latitude:0.0000}, {longitude:0.0000}";
+        finally
+        {
+            if (version == loadVersion) isScopedLoading = false;
+        }
     }
 
-    // Công dụng: hiển thị lỗi tải dữ liệu analytics.
-    private void SetMessage(string text) => message = text;
-
-    // Công dụng: xóa thông báo lỗi hiện tại.
-    private void ClearMessage() => message = null;
-
-    public class SummaryDto
+    // Tên tỉnh thô (như lưu trong DB) thuộc lựa chọn hiện tại; null = không lọc, rỗng = không có khu nào.
+    private List<string>? ProvinceNames()
     {
-        public int ActiveUsers { get; set; }
-        public int Total { get; set; }
-        public int TodayCount { get; set; }
-        public int TotalListens { get; set; }
+        if (!selection.IsScoped) return null;
+        return provinceRows
+            .Where(p =>
+            {
+                var info = RegionCatalog.Resolve(p.Province);
+                return selection.ProvinceKey != null
+                    ? info.Key == selection.ProvinceKey
+                    : info.Region == selection.Region;
+            })
+            .Select(p => p.Province)
+            .ToList();
     }
 
-    public class ActiveDto
+    private async Task SetRangeAsync(string next)
     {
-        public int ActiveUsers { get; set; }
+        if (range == next) return;
+        range = next;
+        await LoadAllAsync();
     }
 
-    public class SumDto
+    // Công dụng: người dùng đổi tab miền; RegionBrowser đã ghi query, ta chỉ cần tải lại phần theo lựa chọn.
+    private async Task OnSelectionChangedAsync(RegionSelection next)
     {
-        public int Total { get; set; }
-        public int TodayCount { get; set; }
-        public int TotalListens { get; set; }
+        if (next == selection) return;
+        selection = next;
+        await LoadScopedAsync();
     }
 
-    public class TopPoiDto
+    // Công dụng: bấm một tỉnh để lọc cả trang; bấm lại để bỏ chọn. Lựa chọn nằm trong ?tinh=.
+    private async Task ToggleProvince(string key)
     {
-        public string? PoiName { get; set; }
-        public int Count { get; set; }
+        var next = selection with { ProvinceKey = selection.ProvinceKey == key ? null : key };
+        selection = next;
+        Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            [RegionSelection.RegionQuery] = next.Region is { } r ? RegionCatalog.RegionSlug(r) : null,
+            [RegionSelection.ProvinceQuery] = next.ProvinceKey,
+        }), replace: true);
+        await LoadScopedAsync();
     }
 
-    public class AvgDurationDto
+    // ----- Hiển thị -----
+
+    private sealed record ProvinceBar(string Key, string Name, int Listens, int Width);
+
+    // Tỉnh gộp theo khóa danh mục (nhiều cách viết tên → một dòng), trong miền đang chọn, nhiều lượt nghe nhất lên trước.
+    private IReadOnlyList<ProvinceBar> ProvinceBars
     {
-        public string? PoiName { get; set; }
-        public int AvgSeconds { get; set; }
+        get
+        {
+            var groups = provinceRows
+                .Select(p => (Info: RegionCatalog.Resolve(p.Province), p.Listens))
+                .Where(x => selection.Region == null || x.Info.Region == selection.Region)
+                .GroupBy(x => x.Info.Key)
+                .Select(g => (Info: g.First().Info, Listens: g.Sum(x => x.Listens)))
+                .OrderBy(x => x.Info.Key == RegionCatalog.UnknownProvinceKey)
+                .ThenByDescending(x => x.Listens)
+                .ThenBy(x => x.Info.Name, StringComparer.CurrentCulture)
+                .ToList();
+            var max = Math.Max(groups.Select(g => g.Listens).DefaultIfEmpty(0).Max(), 1);
+            return groups
+                .Select(g => new ProvinceBar(g.Info.Key, g.Info.Name, g.Listens, g.Listens == 0 ? 0 : Math.Max(2, g.Listens * 100 / max)))
+                .ToList();
+        }
     }
 
-    public class TrendDayDto
+    private sealed record DeltaView(string Text, string Tone, string? Icon);
+
+    private sealed record KpiView(string Label, string Value, DeltaView Delta);
+
+    private IEnumerable<KpiView> Kpis => overview == null ? [] :
+    [
+        new("Lượt nghe thuyết minh", overview.Listens.Value.ToString("N0"), Delta(overview.Listens)),
+        new("Thiết bị đã dùng app", overview.Devices.Value.ToString("N0"), Delta(overview.Devices)),
+        new("Thời gian nghe trung bình", FormatDuration(overview.AvgListenSeconds.Value), Delta(overview.AvgListenSeconds)),
+        new("Khu đã có người nghe", overview.AreasHeard.Value.ToString("N0"), Delta(overview.AreasHeard)),
+    ];
+
+    private string PreviousLabel => range == "7d" ? "7 ngày trước" : "30 ngày trước";
+
+    // Công dụng: mũi tên + chữ (không chỉ màu) cho mức thay đổi so với kỳ trước.
+    private DeltaView Delta(KpiDto kpi) => kpi.Direction switch
     {
-        public DateTime Date { get; set; }
-        public string Label { get; set; } = "";
-        public int UniqueDevices { get; set; }
-        public int TotalEvents { get; set; }
-        public int AppOpens { get; set; }
-        public int QrScans { get; set; }
-        public int PoiListens { get; set; }
-        public int LocationUpdates { get; set; }
-    }
+        null => new("Từ trước đến nay", "flat", null),
+        "up" => new($"Tăng {kpi.ChangePercent}% so với {PreviousLabel}", "up", "bi-arrow-up-right"),
+        "down" => new($"Giảm {Math.Abs(kpi.ChangePercent ?? 0)}% so với {PreviousLabel}", "down", "bi-arrow-down-right"),
+        "new" => new($"Mới, kỳ trước chưa có", "up", "bi-arrow-up-right"),
+        _ => new($"Không đổi so với {PreviousLabel}", "flat", "bi-dash"),
+    };
 
-    public class HeatmapPoint
+    private bool IsPeakHour(int hour) => hours?.Peak is { } p && hour >= p.StartHour && hour < p.EndHour;
+
+    private int HourHeight(int listens)
     {
-        public double? Latitude { get; set; }
-        public double? Longitude { get; set; }
-        public int Count { get; set; }
+        var max = Math.Max(hours?.Hours.Max(h => h.Listens) ?? 0, 1);
+        return listens == 0 ? 0 : Math.Max(3, listens * 100 / max);
     }
 
-    public class AnalyticsEventDto
+    private static string ProvinceName(string? raw) => RegionCatalog.Resolve(raw).Name;
+
+    private static string AreaSubtitle(AreaRowDto area)
+    {
+        var shops = area.ShopCount == 0 ? "chưa có quán" : $"{area.ShopCount} quán";
+        var languages = area.LanguageCount == 0 ? "0 bản dịch" : $"{area.LanguageCount} thứ tiếng";
+        var top = area.TopShop != null ? $" · nghe nhiều nhất: {area.TopShop.Name}" : "";
+        return $"{shops} · {languages}{top}";
+    }
+
+    private static string FormatDuration(int totalSeconds) => $"{totalSeconds / 60}:{totalSeconds % 60:00}";
+
+    // ----- DTO -----
+
+    public class KpiDto
+    {
+        public int Value { get; set; }
+        public int? Previous { get; set; }
+        public int? ChangePercent { get; set; }
+        public string? Direction { get; set; }
+    }
+
+    public class OverviewDto
+    {
+        public KpiDto Listens { get; set; } = new();
+        public KpiDto Devices { get; set; } = new();
+        public KpiDto AvgListenSeconds { get; set; } = new();
+        public KpiDto AreasHeard { get; set; } = new();
+    }
+
+    public class ProvinceRowDto
+    {
+        public string Province { get; set; } = "";
+        public int Listens { get; set; }
+        public int Areas { get; set; }
+        public int Shops { get; set; }
+    }
+
+    public class TopShopDto
+    {
+        public string Name { get; set; } = "";
+        public int Listens { get; set; }
+    }
+
+    public class AreaRowDto
     {
         public int Id { get; set; }
-        public string SessionId { get; set; } = "";
-        public string EventType { get; set; } = "";
-        public int? PoiId { get; set; }
-        public string? PoiName { get; set; }
-        public double? Latitude { get; set; }
-        public double? Longitude { get; set; }
-        public int? DurationSeconds { get; set; }
-        public DateTime CreatedAt { get; set; }
+        public string Name { get; set; } = "";
+        public string Province { get; set; } = "";
+        public int Listens { get; set; }
+        public int AvgSeconds { get; set; }
+        public int ShopCount { get; set; }
+        public int LanguageCount { get; set; }
+        public TopShopDto? TopShop { get; set; }
+    }
+
+    public class HourDto
+    {
+        public int Hour { get; set; }
+        public int Listens { get; set; }
+    }
+
+    public class PeakDto
+    {
+        public int StartHour { get; set; }
+        public int EndHour { get; set; }
+        public string Label { get; set; } = "";
+        public int SharePercent { get; set; }
+    }
+
+    public class HoursDto
+    {
+        public int Total { get; set; }
+        public List<HourDto> Hours { get; set; } = [];
+        public PeakDto? Peak { get; set; }
+    }
+
+    public class UnheardDto
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = "";
+        public List<string> Reasons { get; set; } = [];
     }
 }

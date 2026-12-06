@@ -8,7 +8,7 @@ const pages = [
   { name: 'Điểm đến', path: '/pois', heading: 'Điểm đến', target: 'main .fg-btn-primary' },
   { name: 'Tour', path: '/tours', heading: 'Quản lý Tour', target: 'main .fg-btn-primary' },
   { name: 'Mã QR', path: '/qr', heading: 'Quản lý QR Code & Tọa độ', target: '.qr-actions .fg-btn-primary' },
-  { name: 'Thống kê', path: '/analytics', heading: 'Thống kê sử dụng app', target: 'main .fg-btn-primary' },
+  { name: 'Thống kê', path: '/analytics', heading: 'Thống kê', target: 'main .range-option' },
   { name: 'Giám sát', path: '/monitoring', heading: 'Giám sát hệ thống', target: 'main .fg-btn-primary' },
   { name: 'Tài khoản', path: '/users', heading: 'Tài khoản', target: 'main .fg-btn-primary' },
   { name: 'Nội dung thuyết minh', path: '/translations', heading: 'Quản lý bản dịch', target: '#translation-poi-select' },
@@ -35,7 +35,9 @@ const ready: Record<string, (page: Page) => Promise<void>> = {
   },
   '/analytics': async page => {
     await expect(page.getByRole('region', { name: 'Tổng quan số liệu' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Lịch sử sự kiện gần đây' })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Miền' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Khu ẩm thực được nghe nhiều' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Khu chưa ai nghe' })).toBeVisible();
   },
   '/monitoring': async page => {
     await expect(page.getByRole('status', { name: 'Tổng trạng thái' })).toBeVisible();
