@@ -16,8 +16,11 @@ public class TranslationController : ControllerBase
     private readonly TranslateService _translator;
     private readonly ILogger<TranslationController> _logger;
 
-    public TranslationController(AppDbContext db, TranslateService translator, ILogger<TranslationController> logger)
+    private readonly IPoiAccess _access;
+
+    public TranslationController(AppDbContext db, TranslateService translator, ILogger<TranslationController> logger, IPoiAccess access)
     {
+        _access = access;
         _db = db;
         _translator = translator;
         _logger = logger;
@@ -76,7 +79,7 @@ public class TranslationController : ControllerBase
     [Authorize(Roles = DashboardAuthentication.PoiEditors)]
     public async Task<IActionResult> Save([FromBody] TranslationDto dto)
     {
-        if (!User.CanManagePoi(dto.PoiId)) return Forbid();
+        if (!await _access.CanManageAsync(User, dto.PoiId, HttpContext.RequestAborted)) return Forbid();
 
         dto = dto with { Language = NormalizeLanguage(dto.Language) };
         var refreshExisting = dto.Language == "vi";
@@ -135,7 +138,7 @@ public class TranslationController : ControllerBase
     {
         var t = await _db.Translations.FindAsync(id);
         if (t == null) return NotFound();
-        if (!User.CanManagePoi(t.PoiId)) return Forbid();
+        if (!await _access.CanManageAsync(User, t.PoiId, HttpContext.RequestAborted)) return Forbid();
         _db.Translations.Remove(t);
         await _db.SaveChangesAsync();
         return Ok();

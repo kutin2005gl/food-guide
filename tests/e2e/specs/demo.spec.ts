@@ -47,7 +47,7 @@ test('Video tổng hợp quản trị @demo', async ({ browser, baseURL, viewpor
     await pause();
 
     await navigate(page, 'Tài khoản', '/users');
-    await expect(page.getByRole('row').filter({ hasText: process.env.E2E_USERNAME! })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Tổng quan tài khoản' })).toBeVisible();
     await pause();
 
     const nav = await openMainMenu(page);

@@ -354,7 +354,7 @@
                             var isSelected = poi.Id == selectedPoiId;
                             var isVerified = poi.IsVerified != false;
                             var canManage = CanManagePoi(poi);
-                            var showActions = canManage && (!Session.IsAdmin || openMenuId == poi.Id);
+                            var showActions = canManage && (Session.IsAdmin ? openMenuId == poi.Id : isSelected);
                             var hasImage = !string.IsNullOrWhiteSpace(poi.ImageUrl);
                             var isChild = row.Kind == RowKind.Shop;
                             var isArea = row.Kind == RowKind.Area;
@@ -364,7 +364,7 @@
 
                             <li class="poi-row @(isChild ? "is-child" : "") @(isSelected ? "is-selected" : "")" id="@($"poi-row-{poi.Id}")" @key="poi.Id">
                                 <div class="poi-row-line">
-                                    @if (Session.IsAdmin && !isChild)
+                                    @if (ShowsHierarchy && !isChild)
                                     {
                                         @if (isArea && kidCount > 0)
                                         {
@@ -557,6 +557,7 @@
     private PoiForm form = new();
     private RegionSelection selection = RegionSelection.All;
     private bool showForm;
+    private bool staffOwnsArea;
     private bool isSaving;
     private bool isError;
     private int editingId;
@@ -715,7 +716,9 @@
             var http = Api.Client;
             var loaded = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi") ?? new();
             allPois = loaded;
-            pois = Session.IsAdmin ? loaded : loaded.Where(p => p.Id == Session.PoiId).ToList();
+            // API đã thu hẹp danh sách của Staff về đúng phạm vi được giao (cả khu + các quán, hoặc một quán).
+            pois = loaded;
+            staffOwnsArea = !Session.IsAdmin && loaded.Any(p => p.ParentPoiId != null && p.ParentPoiId == Session.PoiId);
             isError = false;
 
             childrenOf.Clear();
@@ -759,7 +762,16 @@
 
             if (!Session.IsAdmin && pois.Count > 0)
             {
-                selectedPoiId = pois[0].Id;
+                // Staff: mặc định chọn đúng POI được giao (khu hoặc quán); giữ lựa chọn cũ khi tải lại sau khi lưu.
+                if (!pois.Any(p => p.Id == selectedPoiId))
+                {
+                    selectedPoiId = (pois.FirstOrDefault(p => p.Id == Session.PoiId) ?? pois[0]).Id;
+                }
+
+                if (staffOwnsArea && Session.PoiId is int ownedArea)
+                {
+                    expanded.Add(ownedArea);
+                }
             }
             else if (!pois.Any(p => p.Id == selectedPoiId))
             {
@@ -842,14 +854,16 @@
             return;
         }
 
-        // Staff chỉ có đúng một POI: hiện như một dòng riêng, không có khu/quán lồng nhau.
-        var tops = Session.IsAdmin ? pois.Where(p => p.ParentPoiId == null).ToList() : pois.ToList();
+        // Admin: mọi khu. Staff giữ khu: khu của mình kèm các quán. Staff giữ một quán: đúng một dòng, không lồng nhau.
+        var tops = Session.IsAdmin
+            ? pois.Where(p => p.ParentPoiId == null).ToList()
+            : pois.Where(p => p.ParentPoiId == null || pois.All(x => x.Id != p.ParentPoiId)).ToList();
         var needle = IsSearching ? RegionCatalog.Fold(searchTerm) : null;
 
         var scoped = new List<TopRow>();
         foreach (var top in tops)
         {
-            var kids = Session.IsAdmin ? AllChildrenOf(top.Id) : [];
+            var kids = ShowsHierarchy ? AllChildrenOf(top.Id) : [];
             if (needle != null)
             {
                 var topMatches = Matches(top, needle);
@@ -1674,7 +1688,12 @@
     }
 
     // Công dụng: xác định tài khoản hiện tại có quyền sửa POI này hay không.
-    private bool CanManagePoi(PoiDto poi) => Session.IsAdmin || Session.PoiId == poi.Id;
+    // Staff giữ khu thì sửa được khu và mọi quán trong khu; Staff giữ quán chỉ sửa quán đó.
+    private bool CanManagePoi(PoiDto poi) =>
+        Session.IsAdmin || (Session.PoiId != null && (Session.PoiId == poi.Id || Session.PoiId == poi.ParentPoiId));
+
+    // Admin và Staff giữ khu thấy cây khu → quán; Staff giữ một quán chỉ thấy một dòng.
+    private bool ShowsHierarchy => Session.IsAdmin || staffOwnsArea;
 
     // Công dụng: hiển thị thông báo thành công hoặc lỗi cho người dùng.
     private void SetMessage(string text, bool error)

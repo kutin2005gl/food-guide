@@ -12,9 +12,12 @@ namespace WebAPI.Controllers
     {
         private readonly AppDbContext _db;
 
-        public TtsController(AppDbContext db)
+        private readonly IPoiAccess _access;
+
+        public TtsController(AppDbContext db, IPoiAccess access)
         {
             _db = db;
+            _access = access;
         }
 
         [HttpPost("generate")]
@@ -37,7 +40,7 @@ namespace WebAPI.Controllers
                 return BadRequest(new { message = "Language không được rỗng.", audioUrl = (string?)null });
             }
 
-            if (!User.CanManagePoi(request.PoiId)) return Forbid();
+            if (!await _access.CanManageAsync(User, request.PoiId, HttpContext.RequestAborted)) return Forbid();
 
             // 2. Kiểm tra POI có tồn tại trong DB không
             var poiExists = await _db.Pois.AnyAsync(p => p.Id == request.PoiId);

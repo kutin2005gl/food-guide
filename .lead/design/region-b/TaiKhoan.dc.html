@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Tài khoản theo khu – kiểu B</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#faf6ee}
+a{color:#00704a}a:hover{color:#00573a}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1c1a16; background: #faf6ee; min-height: 1180px; box-sizing: border-box; padding: 28px 32px 40px">
+<div style="max-width: 1376px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<p style="margin: 0; font-size: 13px; font-weight: 600; color: #5d574c; letter-spacing: .04em; text-transform: uppercase">Cấu hình</p>
+<h1 style="margin: 0; font-size: 32px; font-weight: 800; line-height: 1.15">Tài khoản</h1>
+<p style="margin: 0; font-size: 15px; color: #5d574c">Ai phụ trách khu nào. Staff chỉ sửa được khu hoặc quán được giao.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end">
+<div role="group" aria-label="Cách xem" style="display: flex; border: 2px solid #1c1a16; border-radius: 6px; overflow: hidden; background: #fff">
+<button type="button" aria-pressed="true" style="height: 44px; padding: 0 16px; border: none; border-right: 2px solid #1c1a16; background: #1c1a16; color: #fff; font-size: 14px; font-weight: 700">Theo khu</button>
+<button type="button" aria-pressed="false" style="height: 44px; padding: 0 16px; border: none; background: #fff; font-size: 14px; font-weight: 700">Theo người</button>
+</div>
+<button type="button" style="height: 44px; padding: 0 18px; border: 2px solid #1c1a16; border-radius: 6px; background: #00704a; color: #fff; font-size: 14px; font-weight: 700; box-shadow: 3px 3px 0 #1c1a16">+ Tạo tài khoản</button>
+</div>
+</header>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px">
+<sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+<div style="background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 700; color: {{s.c}}">{{s.n}}</span>
+<span style="font-size: 14px; font-weight: 700">{{s.label}}</span>
+<span style="font-size: 12px; color: #5d574c">{{s.sub}}</span>
+</div>
+</sc-for>
+</div>
+
+<div role="tablist" aria-label="Miền" style="display: flex; flex-wrap: wrap; border-bottom: 2px solid #1c1a16">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+<button type="button" role="tab" aria-selected="{{t.on}}" style="{{t.style}}">{{t.label}}</button>
+</sc-for>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="2">
+<button type="button" aria-pressed="{{c.on}}" style="{{c.style}}">
+<span style="display: flex; justify-content: space-between; align-items: baseline; width: 100%"><span style="font-size: 18px; font-weight: 800">{{c.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 700">{{c.ratio}}</span></span>
+<span aria-hidden="true" style="display: flex; width: 100%; height: 8px; border-radius: 4px; overflow: hidden; border: 1.5px solid #1c1a16"><span style="width: {{c.w}}; background: #00704a"></span><span style="flex: 1; background: #f3c9b0"></span></span>
+<span style="font-size: 13px; color: #3b3730; text-align: left">{{c.sub}}</span>
+</button>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<section aria-labelledby="khu-list" style="flex: 2 1 640px; min-width: 0; background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16">
+<div style="padding: 16px; border-bottom: 2px solid #1c1a16; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center">
+<h2 id="khu-list" style="margin: 0; font-size: 20px; font-weight: 800">TP. Hồ Chí Minh · 11 khu</h2>
+<div role="group" aria-label="Lọc" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{c.on}}" style="{{c.style}}">{{c.label}}</button>
+</sc-for>
+</div>
+</div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+<div style="{{r.style}}">
+<span style="display: flex; gap: 10px; align-items: center; min-width: 0; padding-left: {{r.indent}}">
+<span aria-hidden="true" style="{{r.toggleStyle}}">{{r.toggle}}</span>
+<span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><strong style="font-size: {{r.fs}}">{{r.name}}</strong><span style="font-size: 12px; color: #5d574c">{{r.meta}}</span></span>
+</span>
+<span style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+<sc-for list="{{r.people}}" as="p" hint-placeholder-count="2">
+<span style="display: inline-flex; gap: 6px; align-items: center; padding: 3px 10px 3px 3px; border: 1.5px solid #1c1a16; border-radius: 999px; background: {{p.bg}}; font-size: 13px; font-weight: 600"><span aria-hidden="true" style="width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid #1c1a16; background: #fff; display: grid; place-items: center; font-size: 10px; font-weight: 800">{{p.ini}}</span>{{p.name}}</span>
+</sc-for>
+<span style="{{r.emptyStyle}}">{{r.empty}}</span>
+</span>
+<button type="button" style="{{r.btnStyle}}">{{r.btn}}</button>
+</div>
+</sc-for>
+</section>
+
+<section aria-labelledby="khu-detail" style="flex: 1 1 360px; min-width: 0; background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<p style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #5d574c">Khu đang chọn</p>
+<h2 id="khu-detail" style="margin: 0; font-size: 22px; font-weight: 800">Khu ẩm thực Chợ Bến Thành</h2>
+<div style="padding: 12px; background: #fff4ec; border: 2px solid #1c1a16; border-radius: 6px; font-size: 14px"><strong>Chưa có ai phụ trách.</strong> Chỉ Admin sửa được khu này.</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 700">Giao cho người đã có tài khoản</span>
+<div style="height: 44px; padding: 0 12px; border: 2px solid #1c1a16; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #5d574c"><span>Chọn Staff…</span><span aria-hidden="true">▾</span></div>
+<button type="button" style="height: 42px; border: 2px solid #1c1a16; border-radius: 6px; background: #fff; font-size: 14px; font-weight: 700">Giao phụ trách</button>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 13px; color: #5d574c"><span style="flex: 1; height: 1px; background: #d9d4ca"></span>hoặc<span style="flex: 1; height: 1px; background: #d9d4ca"></span></div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; font-weight: 700">Tạo tài khoản Staff mới cho khu này</span>
+<sc-for list="{{fields}}" as="f" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label style="font-size: 12px; font-weight: 700; color: #3b3730">{{f.label}}</label>
+<input placeholder="{{f.ph}}" style="height: 42px; padding: 0 12px; border: 2px solid #1c1a16; border-radius: 6px; font: inherit; font-size: 14px">
+</div>
+</sc-for>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 12px; font-weight: 700; color: #3b3730">Phạm vi</span>
+<div role="radiogroup" aria-label="Phạm vi" style="display: flex; border: 2px solid #1c1a16; border-radius: 6px; overflow: hidden">
+<button type="button" role="radio" aria-checked="true" style="flex: 1; height: 40px; border: none; border-right: 2px solid #1c1a16; background: #1c1a16; color: #fff; font-size: 13px; font-weight: 700">Cả khu</button>
+<button type="button" role="radio" aria-checked="false" style="flex: 1; height: 40px; border: none; background: #fff; font-size: 13px; font-weight: 700">Một quán</button>
+</div>
+</div>
+<button type="button" style="height: 44px; border: 2px solid #1c1a16; border-radius: 6px; background: #00704a; color: #fff; font-size: 14px; font-weight: 700; box-shadow: 3px 3px 0 #1c1a16">Tạo và giao khu</button>
+</div>
+</section>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const stats = [
+      { n: 6, label: 'Tài khoản', sub: '1 Admin · 5 Staff', c: '#1c1a16' },
+      { n: 4, label: 'Khu có người phụ trách', sub: 'trên 52 khu', c: '#00704a' },
+      { n: 48, label: 'Khu chưa có ai', sub: 'chỉ Admin sửa được', c: '#b4541f' },
+      { n: 1, label: 'Tài khoản đang khóa', sub: 'dongba', c: '#b4541f' }
+    ];
+    const tab = 'height:48px;padding:0 20px;margin-bottom:-2px;font-size:15px;font-weight:700;display:flex;gap:8px;align-items:center;border-radius:6px 6px 0 0;';
+    const tabs = ['Toàn quốc', 'Miền Bắc', 'Miền Trung', 'Miền Nam'].map((label, i) => ({ label, on: i === 3 ? 'true' : 'false', style: tab + (i === 3 ? 'background:#fff;border:2px solid #1c1a16;border-bottom-color:#fff;color:#1c1a16;' : 'background:transparent;border:2px solid transparent;color:#5d574c;') }));
+    const card = 'display:flex;flex-direction:column;gap:10px;align-items:flex-start;padding:16px;border-radius:6px;border:2px solid #1c1a16;color:#1c1a16;cursor:pointer;';
+    const cards = [
+      { name: 'TP. Hồ Chí Minh', ratio: '1 / 11', w: '9%', sub: '1 khu có người · 10 khu chưa có ai', on: 'true', style: card + 'background:#e0eee7;box-shadow:3px 3px 0 #1c1a16;' },
+      { name: 'Cần Thơ', ratio: '0 / 8', w: '0%', sub: 'Chưa khu nào có người phụ trách', on: 'false', style: card + 'background:#fff;' }
+    ];
+    const chip = 'height:34px;padding:0 12px;border-radius:999px;border:2px solid #1c1a16;font-size:13px;font-weight:600;';
+    const chips = ['Tất cả', 'Chưa có ai', 'Đã có người'].map((label, i) => ({ label, on: i === 0 ? 'true' : 'false', style: chip + (i === 0 ? 'background:#1c1a16;color:#fff;' : 'background:#fff;color:#1c1a16;') }));
+    const grid = 'display:grid;grid-template-columns:minmax(220px,1.2fr) 1.3fr 120px;gap:12px;align-items:center;';
+    const btnAdd = 'height:36px;padding:0 10px;border:2px solid #1c1a16;border-radius:6px;background:#00704a;color:#fff;font-size:13px;font-weight:700;';
+    const btnEdit = 'height:36px;padding:0 10px;border:2px solid #1c1a16;border-radius:6px;background:#fff;font-size:13px;font-weight:600;';
+    const none = 'font-size:13px;font-weight:700;color:#9a3416;';
+    const khu = (name, meta, people, quan, open, sel) => ({
+      name, meta, fs: '15px', indent: '0px', people,
+      toggle: quan ? (open ? '▾' : '▸') : '', toggleStyle: 'width:18px;flex:none;font-size:14px;font-weight:800;',
+      empty: people.length ? '' : 'Chưa có ai', emptyStyle: people.length ? 'display:none;' : none,
+      btn: people.length ? 'Đổi người' : '+ Giao người', btnStyle: people.length ? btnEdit : btnAdd,
+      style: grid + 'padding:12px 16px;border-bottom:1px solid #d9d4ca;' + (sel ? 'background:#fff4ec;outline:3px solid #1c1a16;outline-offset:-3px;' : 'background:#fff;')
+    });
+    const quan = (name, people) => ({
+      name, meta: 'quán', fs: '14px', indent: '28px', people, toggle: '', toggleStyle: 'display:none;',
+      empty: people.length ? '' : 'theo người phụ trách khu', emptyStyle: people.length ? 'display:none;' : 'font-size:12px;color:#5d574c;',
+      btn: people.length ? 'Đổi người' : '+ Giao riêng', btnStyle: btnEdit,
+      style: grid + 'padding:8px 16px;border-bottom:1px solid #eee9df;background:#f6faf7;border-left:4px solid #00704a;'
+    });
+    const p = (ini, name, locked) => ({ ini, name, bg: locked ? '#fff4ec' : '#e0eee7' });
+    const rows = [
+      khu('Phố ẩm thực Vĩnh Khánh', 'Phố ẩm thực · 7 quán', [p('VK', 'BQL Vĩnh Khánh')], 7, true),
+      quan('Quán Ốc Vũ', [p('OV', 'ocvu')]), quan('Ốc Oanh', []), quan('Ốc Đào II', []), quan('Quán Ốc Thảo', []),
+      khu('Khu ẩm thực Chợ Bến Thành', 'Chợ', [], 0, false, true),
+      khu('Phố ẩm thực Hồ Thị Kỷ', 'Phố ẩm thực', [], 0),
+      khu('Phố đi bộ Bùi Viện', 'Phố ẩm thực', [], 0),
+      khu('Hẻm 200 Xóm Chiếu (Chợ 200)', 'Khu ẩm thực', [], 0),
+      khu('Chợ đêm Hạnh Thông Tây', 'Chợ đêm', [], 0)
+    ];
+    const fields = [
+      { label: 'Họ và tên', ph: 'vd: Ban quản lý chợ Bến Thành' },
+      { label: 'Tên đăng nhập', ph: 'vd: benthanh' },
+      { label: 'Mật khẩu tạm', ph: 'Ít nhất 8 ký tự' }
+    ];
+    return { stats, tabs, cards, chips, rows, fields };
+  }
+}
+</script>
+</body>
+</html>

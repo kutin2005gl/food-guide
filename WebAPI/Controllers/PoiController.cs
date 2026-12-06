@@ -24,10 +24,13 @@ public class PoiController : ControllerBase
     private readonly AppDbContext _db;
     private readonly IWebHostEnvironment _env;
 
-    public PoiController(AppDbContext db, IWebHostEnvironment env)
+    private readonly IPoiAccess _access;
+
+    public PoiController(AppDbContext db, IWebHostEnvironment env, IPoiAccess access)
     {
         _db = db;
         _env = env;
+        _access = access;
     }
 
     [HttpGet]
@@ -36,11 +39,18 @@ public class PoiController : ControllerBase
     {
         var baseUrl = $"{Request.Scheme}://{Request.Host}";
         var canViewUnverified = User.CanViewUnverifiedPois();
-        var poiEntities = await _db.Pois
+        var query = _db.Pois
             .AsNoTracking()
             .Include(p => p.Translations)
-            .Where(p => p.IsActive && (p.IsVerified || canViewUnverified))
-            .ToListAsync();
+            .Where(p => p.IsActive && (p.IsVerified || canViewUnverified));
+        // Staff chỉ thấy phạm vi được giao: cả khu (khu + các quán) hoặc đúng một quán.
+        if (User.IsInRole(DashboardAuthentication.Staff))
+        {
+            var scope = User.AssignedPoiId();
+            query = query.Where(p => p.Id == scope || p.ParentPoiId == scope);
+        }
+
+        var poiEntities = await query.ToListAsync();
         var hierarchy = await LoadHierarchyAsync(canViewUnverified);
         var pois = poiEntities.Select(p => ToPoiDto(p, baseUrl, hierarchy)).ToList();
 
@@ -197,7 +207,7 @@ public class PoiController : ControllerBase
     [RequestFormLimits(MultipartBodyLengthLimit = MaxPoiImageBytes)]
     public async Task<IActionResult> UploadImage([FromRoute] int id, IFormFile file, CancellationToken cancellationToken)
     {
-        if (!User.CanManagePoi(id)) return Forbid();
+        if (!await _access.CanManageAsync(User, id, HttpContext.RequestAborted)) return Forbid();
 
         var poi = await _db.Pois.FindAsync(id);
         if (poi == null) return NotFound();
@@ -273,7 +283,7 @@ public class PoiController : ControllerBase
     [Authorize(Roles = DashboardAuthentication.PoiEditors)]
     public async Task<IActionResult> Update(int id, [FromBody] PoiUpdateDto dto)
     {
-        if (!User.CanManagePoi(id)) return Forbid();
+        if (!await _access.CanManageAsync(User, id, HttpContext.RequestAborted)) return Forbid();
 
         // 1. Tìm POI trong Database
         var poi = await _db.Pois.FindAsync(id);

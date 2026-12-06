@@ -9,7 +9,7 @@ namespace WebAPI.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class AudioQueueController(IAudioCacheService audioCache) : ControllerBase
+public class AudioQueueController(IAudioCacheService audioCache, IPoiAccess access) : ControllerBase
 {
     [HttpPost("enqueue")]
     [Authorize(Roles = DashboardAuthentication.PoiEditors)]
@@ -23,7 +23,7 @@ public class AudioQueueController(IAudioCacheService audioCache) : ControllerBas
         if (body.PoiId <= 0)
             return BadRequest(new { message = "PoiId không hợp lệ." });
 
-        if (!User.CanManagePoi(body.PoiId)) return Forbid();
+        if (!await access.CanManageAsync(User, body.PoiId, cancellationToken)) return Forbid();
 
         var audio = await audioCache.GetOrCreateAsync(body.Text, body.Language ?? "vi", cancellationToken);
 

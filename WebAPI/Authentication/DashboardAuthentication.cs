@@ -18,6 +18,7 @@ internal static class DashboardAuthentication
     public static void AddDashboardAuthentication(this IServiceCollection services)
     {
         services.AddSingleton<JwtTokens>();
+        services.AddScoped<IPoiAccess, PoiAccess>();
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
             .Configure<JwtTokens>((options, tokens) =>
@@ -33,9 +34,12 @@ internal static class DashboardAuthentication
             .Build());
     }
 
-    public static bool CanManagePoi(this ClaimsPrincipal user, int poiId) =>
-        user.IsInRole(Admin) ||
-        (user.IsInRole(Staff) && user.HasClaim(AssignedPoi, poiId.ToString(CultureInfo.InvariantCulture)));
+    // Công dụng: POI mà Staff được giao (khu hoặc quán); null nếu không phải Staff hoặc chưa được gán.
+    public static int? AssignedPoiId(this ClaimsPrincipal user) =>
+        user.IsInRole(Staff) &&
+        int.TryParse(user.FindFirstValue(AssignedPoi), NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+            ? id
+            : null;
 
     public static bool CanViewUnverifiedPois(this ClaimsPrincipal user) =>
         user.IsInRole(Admin) || user.IsInRole(Staff);
