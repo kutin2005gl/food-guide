@@ -1,19 +1,32 @@
 @page "/users"
 @rendermode InteractiveServer
+@using WebAdmin.Components.Shared
 @inject DashboardApiClient Api
 @inject UserSession Session
 @inject NavigationManager Nav
 
-<PageTitle>Quản lý tài khoản</PageTitle>
+<PageTitle>Tài khoản</PageTitle>
 
-<div class="cms-page">
-    <section class="cms-hero">
+<div class="cms-page users-page">
+    <header class="users-head">
         <div>
-            <h1>Quản lý tài khoản</h1>
-            <p>Quản lý tài khoản Quản trị viên (Admin) và nhân viên phụ trách quầy (Staff).</p>
+            <h1>Tài khoản</h1>
+            <p>Ai phụ trách khu nào. Staff chỉ sửa được khu hoặc quán được giao.</p>
         </div>
-        <span class="fg-stamp fg-stamp-ok">Tổng số: @(users?.Count ?? 0)</span>
-    </section>
+        @if (Session.IsAdmin)
+        {
+            <div class="users-head-actions">
+                <div class="seg" role="group" aria-label="Cách xem">
+                    <button type="button" class="seg-btn" aria-pressed="@(!byPerson ? "true" : "false")" @onclick="() => SetView(false)">Theo khu</button>
+                    <button type="button" class="seg-btn" aria-pressed="@(byPerson ? "true" : "false")" @onclick="() => SetView(true)">Theo người</button>
+                </div>
+                <button type="button" class="fg-btn fg-btn-primary" aria-expanded="@(showCreate ? "true" : "false")" @onclick="ToggleCreate">
+                    <i class="bi bi-person-plus" aria-hidden="true"></i>
+                    Tạo tài khoản
+                </button>
+            </div>
+        }
+    </header>
 
     @if (!Session.IsAdmin)
     {
@@ -36,214 +49,469 @@
             </div>
         }
 
-        <div class="cms-split">
-            <section class="fg-card">
+        @if (!string.IsNullOrWhiteSpace(message))
+        {
+            <div class="alert @(isSuccess ? "alert-success" : "alert-danger") mb-0" role="status">
+                <span>@message</span>
+            </div>
+        }
+
+        @if (showCreate)
+        {
+            <section class="fg-card users-create" aria-labelledby="create-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2>Tạo tài khoản mới</h2>
-                        <p>Cấp quyền Admin hoặc Staff gắn với từng POI.</p>
+                        <h2 id="create-heading">Tạo tài khoản mới</h2>
+                        <p>Admin có toàn quyền. Staff chỉ sửa được khu hoặc quán được giao.</p>
                     </div>
                 </div>
-
-                <div class="d-grid gap-3">
+                <div class="users-create-grid">
                     <div>
-                        <label class="form-label" for="user-username">Tên đăng nhập</label>
-                        <input id="user-username" class="form-control" @bind="form.Username" placeholder="Nhập tên đăng nhập..." />
-                    </div>
-                    <div>
-                        <label class="form-label" for="user-password">Mật khẩu</label>
-                        <input id="user-password" class="form-control" type="password" @bind="form.Password" placeholder="••••••••" />
-                    </div>
-                    <div>
-                        <label class="form-label" for="user-fullname">Họ và tên</label>
-                        <input id="user-fullname" class="form-control" @bind="form.FullName" placeholder="Nguyễn Văn A..." />
-                    </div>
-                    <div>
-                        <label class="form-label" for="user-role">Vai trò hệ thống</label>
-                        <select id="user-role" class="form-select" @bind="form.Role">
+                        <label class="form-label" for="new-role">Vai trò</label>
+                        <select id="new-role" class="form-select" @bind="topForm.Role">
                             <option value="Staff">Nhân viên (Staff)</option>
                             <option value="Admin">Quản trị viên (Admin)</option>
                         </select>
                     </div>
-
-                    @if (form.Role == "Staff")
+                    <div>
+                        <label class="form-label" for="new-fullname">Họ và tên</label>
+                        <input id="new-fullname" class="form-control" @bind="topForm.FullName" autocomplete="off" />
+                    </div>
+                    <div>
+                        <label class="form-label" for="new-username">Tên đăng nhập</label>
+                        <input id="new-username" class="form-control" @bind="topForm.Username" autocomplete="off" />
+                    </div>
+                    <div>
+                        <label class="form-label" for="new-password">Mật khẩu tạm</label>
+                        <input id="new-password" class="form-control" type="password" @bind="topForm.Password" autocomplete="new-password" placeholder="Ít nhất 8 ký tự" />
+                    </div>
+                    @if (topForm.Role == "Staff")
                     {
                         <div>
-                            <label class="form-label" for="user-poi">Quầy phụ trách (POI) (bắt buộc)</label>
-                            <select id="user-poi" class="form-select" aria-describedby="user-poi-hint" required @bind="form.PoiId">
-                                <option value="0">-- Chọn địa điểm phụ trách --</option>
-                                @if (pois != null)
+                            <label class="form-label" for="new-area">Khu phụ trách</label>
+                            <select id="new-area" class="form-select" @bind="topForm.AreaId">
+                                <option value="0">-- Chọn khu --</option>
+                                @foreach (var area in areas ?? [])
                                 {
-                                    @foreach (var poi in pois)
-                                    {
-                                        <option value="@poi.Id">@poi.Name</option>
-                                    }
+                                    <option value="@area.Id">@area.Name</option>
                                 }
                             </select>
-                            <p id="user-poi-hint" class="form-hint">Staff chỉ có quyền sửa nội dung tại quầy được gán.</p>
                         </div>
+                        @ScopePicker(topForm.Choice, areas?.FirstOrDefault(a => a.Id == topForm.AreaId), "new")
                     }
-
-                    <button type="button" class="fg-btn fg-btn-primary w-100 mt-1" @onclick="CreateUser" disabled="@isSubmitting">
+                </div>
+                <div class="users-create-actions">
+                    <button type="button" class="fg-btn fg-btn-primary" @onclick="() => CreateAsync(topForm, closeAfter: true)" disabled="@isBusy">
                         <i class="bi bi-person-plus" aria-hidden="true"></i>
-                        @(isSubmitting ? "Đang tạo..." : "Xác nhận tạo")
+                        @(isBusy ? "Đang tạo..." : "Xác nhận tạo")
                     </button>
-
-                    @if (!string.IsNullOrWhiteSpace(message))
-                    {
-                        <div class="alert @(isSuccessMessage ? "alert-success" : "alert-danger")" role="status">
-                            <span>@message</span>
-                        </div>
-                    }
+                    <button type="button" class="fg-btn" @onclick="ToggleCreate">Đóng</button>
                 </div>
             </section>
+        }
 
-            <section class="fg-card">
-                <div class="panel-heading toolbar-heading">
-                    <div>
-                        <h2>Danh sách tài khoản</h2>
-                        <p>Bật hoặc khóa quyền đăng nhập của từng tài khoản.</p>
-                    </div>
-                    <button type="button" class="fg-btn" @onclick="LoadAllAsync" disabled="@isLoading">
-                        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
-                        Làm mới
-                    </button>
-                </div>
-
-                @if (isLoading && users == null)
+        @if (isLoading && people == null)
+        {
+            <div class="d-grid gap-2" role="status" aria-label="Đang tải danh sách tài khoản">
+                @for (var i = 0; i < 4; i++)
                 {
-                    <div class="d-grid gap-2" aria-label="Đang tải danh sách tài khoản">
-                        @for (var i = 0; i < 4; i++)
+                    <div class="skeleton-row"><span></span><span></span><span></span></div>
+                }
+            </div>
+        }
+        else if (people != null && areas != null)
+        {
+            <div class="users-stats" role="region" aria-label="Tổng quan tài khoản">
+                <div class="stat">
+                    <span class="stat-n fg-mono">@people.Count</span>
+                    <span class="stat-label">Tài khoản</span>
+                    <span class="stat-sub">@AdminCount Admin · @StaffCount Staff</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-n fg-mono stat-ok">@AreasWithStaff</span>
+                    <span class="stat-label">Khu có người phụ trách</span>
+                    <span class="stat-sub">trên @areas.Count khu</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-n fg-mono stat-warn">@(areas.Count - AreasWithStaff)</span>
+                    <span class="stat-label">Khu chưa có ai</span>
+                    <span class="stat-sub">chỉ Admin sửa được</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-n fg-mono stat-warn">@LockedCount</span>
+                    <span class="stat-label">Tài khoản đang khóa</span>
+                    <span class="stat-sub">@(LockedCount == 0 ? "không có" : string.Join(", ", people.Where(p => !p.IsActive).Select(p => p.Username).Take(3)))</span>
+                </div>
+            </div>
+
+            @if (byPerson)
+            {
+                @PeopleView
+            }
+            else
+            {
+                @AreaView
+            }
+        }
+    }
+</div>
+
+@code {
+    private RenderFragment PeopleView => @<section class="fg-card" aria-labelledby="people-heading">
+        <div class="panel-heading toolbar-heading">
+            <div>
+                <h2 id="people-heading">Danh sách tài khoản</h2>
+                <p>Khóa, mở khóa hoặc gỡ phân công của từng tài khoản.</p>
+            </div>
+            <button type="button" class="fg-btn" @onclick="LoadAllAsync" disabled="@isLoading">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                Làm mới
+            </button>
+        </div>
+
+        @if (people!.Count == 0)
+        {
+            <div class="fg-empty">
+                <i class="bi bi-people" aria-hidden="true"></i>
+                <p class="mb-0">Chưa có tài khoản nào trong hệ thống.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table cms-table align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">Người dùng</th>
+                            <th scope="col">Vai trò</th>
+                            <th scope="col">Phụ trách</th>
+                            <th scope="col">Trạng thái</th>
+                            <th scope="col" class="text-end">Hành động</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var user in people)
                         {
-                            <div class="skeleton-row">
-                                <span></span>
-                                <span></span>
-                                <span></span>
-                            </div>
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="user-avatar fg-mono" aria-hidden="true">@Initials(user)</div>
+                                        <div class="min-w-0">
+                                            <div class="item-title">@DisplayName(user)</div>
+                                            <div class="fg-mono small text-muted-fg">@@@user.Username</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="fg-stamp @(user.Role == "Admin" ? "fg-stamp-accent" : "fg-stamp-ok")">@user.Role</span>
+                                </td>
+                                <td>
+                                    @if (user.Role == "Admin")
+                                    {
+                                        <span class="text-muted-fg small">Toàn quyền hệ thống</span>
+                                    }
+                                    else if (user.Scope == null)
+                                    {
+                                        <span class="none-text">Chưa gán</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="scope-badge @(user.Scope == "area" ? "is-area" : "is-shop")">@ScopeBadge(user)</span>
+                                        @if (user.Scope == "shop")
+                                        {
+                                            <div class="small text-muted-fg">Khu: @user.AreaName</div>
+                                        }
+                                    }
+                                </td>
+                                <td>
+                                    @if (user.IsActive)
+                                    {
+                                        <span class="fg-stamp fg-stamp-ok">Hoạt động</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="fg-stamp fg-stamp-warn">Đã khóa</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <div class="row-actions">
+                                        @if (user.Role == "Staff" && user.Scope != null)
+                                        {
+                                            <button type="button" class="fg-btn" disabled="@isBusy"
+                                                    aria-label="Gỡ phân công của @user.Username"
+                                                    @onclick="() => UnassignAsync(user)">
+                                                <i class="bi bi-x-circle" aria-hidden="true"></i>
+                                                <span>Gỡ</span>
+                                            </button>
+                                        }
+                                        <button type="button" class="fg-btn" disabled="@(isBusy || user.Username == Session.Username)"
+                                                aria-label="@(user.IsActive ? "Khóa" : "Mở khóa") @user.Username"
+                                                @onclick="() => SetActiveAsync(user, !user.IsActive)">
+                                            <i class="bi @(user.IsActive ? "bi-lock" : "bi-unlock")" aria-hidden="true"></i>
+                                            <span>@(user.IsActive ? "Khóa" : "Mở khóa")</span>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>;
+
+    private RenderFragment AreaView => @<div class="users-by-area">
+        <RegionBrowser Id="users-region"
+                       Entries="entries"
+                       Selection="selection"
+                       SelectionChanged="OnSelectionChanged"
+                       Summary="SummarizeProvince" />
+
+        <div class="users-workspace">
+            <section class="fg-card area-list" aria-labelledby="khu-list">
+                <div class="area-list-head">
+                    <h2 id="khu-list">@ScopeTitle · @filteredAreas.Count khu</h2>
+                    <div class="chips" role="group" aria-label="Lọc">
+                        @foreach (var (key, label) in Chips)
+                        {
+                            <button type="button" class="chip" aria-pressed="@(chip == key ? "true" : "false")" @onclick="() => SetChip(key)">@label</button>
                         }
                     </div>
-                }
-                else if (users == null || !users.Any())
+                </div>
+
+                @if (areas!.Count == 0)
                 {
                     <div class="fg-empty">
-                        <i class="bi bi-people" aria-hidden="true"></i>
-                        <p class="mb-0">Chưa có tài khoản nào trong hệ thống.</p>
+                        <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                        <p class="mb-0">Chưa có khu ẩm thực nào. Hãy tạo khu ở trang Điểm đến trước.</p>
+                    </div>
+                }
+                else if (filteredAreas.Count == 0)
+                {
+                    <div class="fg-empty">
+                        <i class="bi bi-funnel" aria-hidden="true"></i>
+                        <p class="mb-0">Không có khu nào khớp bộ lọc này.</p>
                     </div>
                 }
                 else
                 {
-                    <div class="table-responsive">
-                        <table class="table cms-table align-middle">
-                            <thead>
-                                <tr>
-                                    <th>Người dùng</th>
-                                    <th>Vai trò</th>
-                                    <th>Quầy phụ trách</th>
-                                    <th>Trạng thái</th>
-                                    <th class="text-end">Hành động</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var user in users)
-                                {
-                                    <tr>
-                                        <td>
-                                            <div class="d-flex align-items-center gap-3">
-                                                <div class="user-avatar fg-mono" aria-hidden="true">
-                                                    @(string.IsNullOrWhiteSpace(user.Username) ? "?" : user.Username[..1].ToUpperInvariant())
-                                                </div>
-                                                <div class="min-w-0">
-                                                    <div class="item-title">@(string.IsNullOrWhiteSpace(user.FullName) ? user.Username : user.FullName)</div>
-                                                    <div class="fg-mono small text-muted-fg">@@@user.Username</div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <span class="fg-stamp @(user.Role == "Admin" ? "fg-stamp-accent" : "fg-stamp-ok")">
-                                                @user.Role
-                                            </span>
-                                        </td>
-                                        <td>
-                                            @if (user.Role == "Admin")
-                                            {
-                                                <span class="text-muted-fg small">Toàn quyền hệ thống</span>
-                                            }
-                                            else
-                                            {
-                                                <span>
-                                                    <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>
-                                                    @(pois?.FirstOrDefault(p => p.Id == user.PoiId)?.Name ?? "Chưa gán")
-                                                </span>
-                                            }
-                                        </td>
-                                        <td>
-                                            @if (user.IsActive)
-                                            {
-                                                <span class="fg-stamp fg-stamp-ok">Hoạt động</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="fg-stamp fg-stamp-warn">Đã khóa</span>
-                                            }
-                                        </td>
-                                        <td class="text-end">
-                                            <button type="button"
-                                                    class="fg-btn"
-                                                    disabled="@(user.Username == Session.Username)"
-                                                    @onclick="() => ToggleUser(user.Id)">
-                                                @if (user.IsActive)
-                                                {
-                                                    <i class="bi bi-lock" aria-hidden="true"></i>
-                                                    <span>Khóa</span>
-                                                }
-                                                else
-                                                {
-                                                    <i class="bi bi-unlock" aria-hidden="true"></i>
-                                                    <span>Mở khóa</span>
-                                                }
+                    <ul class="area-rows">
+                        @foreach (var area in filteredAreas)
+                        {
+                            var isSelected = area.Id == selectedAreaId;
+                            var isOpen = expanded.Contains(area.Id);
+                            <li class="area-row-wrap" @key="area.Id">
+                                <div class="area-row @(isSelected ? "is-selected" : "")">
+                                    <div class="area-name">
+                                        @if (area.Shops.Count > 0)
+                                        {
+                                            <button type="button" class="toggle" aria-expanded="@(isOpen ? "true" : "false")"
+                                                    aria-label="@(isOpen ? "Thu gọn" : "Mở") các quán của @area.Name"
+                                                    @onclick="() => ToggleExpand(area.Id)">
+                                                <i class="bi @(isOpen ? "bi-chevron-down" : "bi-chevron-right")" aria-hidden="true"></i>
                                             </button>
-                                        </td>
-                                    </tr>
+                                        }
+                                        else
+                                        {
+                                            <span class="toggle-spacer" aria-hidden="true"></span>
+                                        }
+                                        <button type="button" class="area-pick" aria-pressed="@(isSelected ? "true" : "false")" @onclick="() => SelectArea(area.Id)">
+                                            <strong>@area.Name</strong>
+                                            <span class="meta">@(area.Shops.Count == 0 ? "chưa có quán" : $"{area.Shops.Count} quán")</span>
+                                        </button>
+                                    </div>
+                                    <div class="area-people">
+                                        @foreach (var person in area.Staff)
+                                        {
+                                            <span class="person-pill @(person.IsActive ? "" : "is-locked")" title="@(ScopeBadge(person) + (person.IsActive ? "" : " · đã khóa"))">
+                                                <span class="person-ini" aria-hidden="true">@Initials(person)</span>
+                                                @(DisplayName(person) + (person.Scope == ScopeShop ? $" · {person.ShopName}" : ""))
+                                            </span>
+                                        }
+                                        @if (area.Staff.Count == 0)
+                                        {
+                                            <span class="none-text">Chưa có ai</span>
+                                        }
+                                    </div>
+                                    <button type="button" class="fg-btn @(area.Staff.Count == 0 ? "fg-btn-primary" : "")" @onclick="() => SelectArea(area.Id)"
+                                            aria-label="@(area.Staff.Count == 0 ? "Giao người cho" : "Đổi người của") @area.Name">
+                                        @(area.Staff.Count == 0 ? "+ Giao người" : "Đổi người")
+                                    </button>
+                                </div>
+                                @if (isOpen)
+                                {
+                                    @foreach (var shop in area.Shops)
+                                    {
+                                        var owners = area.Staff.Where(s => s.ShopId == shop.Id).ToList();
+                                        <div class="area-row is-shop">
+                                            <div class="area-name">
+                                                <span class="toggle-spacer" aria-hidden="true"></span>
+                                                <span class="shop-name"><strong>@shop.Name</strong><span class="meta">quán</span></span>
+                                            </div>
+                                            <div class="area-people">
+                                                @foreach (var person in owners)
+                                                {
+                                                    <span class="person-pill"><span class="person-ini" aria-hidden="true">@Initials(person)</span>@DisplayName(person)</span>
+                                                }
+                                                @if (owners.Count == 0)
+                                                {
+                                                    <span class="meta">theo người phụ trách khu</span>
+                                                }
+                                            </div>
+                                            <button type="button" class="fg-btn" @onclick="() => AssignShopDraft(area.Id, shop.Id)"
+                                                    aria-label="Giao riêng quán @shop.Name">+ Giao riêng</button>
+                                        </div>
+                                    }
                                 }
-                            </tbody>
-                        </table>
-                    </div>
+                            </li>
+                        }
+                    </ul>
                 }
             </section>
+
+            @if (SelectedArea is { } selected)
+            {
+                <section class="fg-card area-detail" aria-labelledby="khu-detail">
+                    <p class="eyebrow-text">Khu đang chọn</p>
+                    <h2 id="khu-detail">@selected.Name</h2>
+
+                    @if (selected.Staff.Count == 0)
+                    {
+                        <div class="callout"><strong>Chưa có ai phụ trách.</strong> Chỉ Admin sửa được khu này.</div>
+                    }
+                    else
+                    {
+                        <ul class="staff-list" aria-label="Người phụ trách @selected.Name">
+                            @foreach (var person in selected.Staff)
+                            {
+                                <li class="staff-item" @key="person.Id">
+                                    <div class="min-w-0">
+                                        <div class="item-title">@DisplayName(person)</div>
+                                        <div class="fg-mono small text-muted-fg">@@@(person.Username + (person.IsActive ? "" : " · đã khóa"))</div>
+                                    </div>
+                                    <span class="scope-badge @(person.Scope == "area" ? "is-area" : "is-shop")">@ScopeBadge(person)</span>
+                                    <button type="button" class="fg-btn" disabled="@isBusy"
+                                            aria-label="Gỡ @person.Username khỏi khu @selected.Name"
+                                            @onclick="() => UnassignAsync(person)">Gỡ</button>
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                    <div class="detail-block">
+                        <label class="detail-label" for="assign-staff">Giao cho người đã có tài khoản</label>
+                        <select id="assign-staff" class="form-select" @bind="assignStaffId">
+                            <option value="0">Chọn Staff…</option>
+                            @foreach (var staff in people!.Where(p => p.Role == "Staff"))
+                            {
+                                <option value="@staff.Id">@DisplayName(staff) (@@@staff.Username) — @ScopeShort(staff)</option>
+                            }
+                        </select>
+                        @ScopePicker(assignChoice, selected, "assign")
+                        <button type="button" class="fg-btn" @onclick="AssignAsync" disabled="@isBusy">Giao phụ trách</button>
+                    </div>
+
+                    <div class="or-divider" aria-hidden="true"><span></span>hoặc<span></span></div>
+
+                    <div class="detail-block">
+                        <h3 class="detail-label">Tạo tài khoản Staff mới cho khu này</h3>
+                        <div>
+                            <label class="form-label" for="area-fullname">Họ và tên</label>
+                            <input id="area-fullname" class="form-control" @bind="areaForm.FullName" placeholder="vd: Ban quản lý chợ Bến Thành" autocomplete="off" />
+                        </div>
+                        <div>
+                            <label class="form-label" for="area-username">Tên đăng nhập</label>
+                            <input id="area-username" class="form-control" @bind="areaForm.Username" placeholder="vd: benthanh" autocomplete="off" />
+                        </div>
+                        <div>
+                            <label class="form-label" for="area-password">Mật khẩu tạm</label>
+                            <input id="area-password" class="form-control" type="password" @bind="areaForm.Password" placeholder="Ít nhất 8 ký tự" autocomplete="new-password" />
+                        </div>
+                        @ScopePicker(areaForm.Choice, selected, "create")
+                        <button type="button" class="fg-btn fg-btn-primary" @onclick="() => CreateAsync(areaForm, closeAfter: false)" disabled="@isBusy">
+                            @(isBusy ? "Đang tạo..." : "Tạo và giao khu")
+                        </button>
+                    </div>
+                </section>
+            }
         </div>
-    }
-</div>
+    </div>;
 
-<style>
-    .user-avatar {
-        align-items: center;
-        background: var(--fg-primary-tint);
-        border: var(--fg-border);
-        border-radius: var(--fg-radius);
-        color: var(--fg-primary);
-        display: inline-flex;
-        flex: none;
-        font-size: var(--text-md);
-        font-weight: 800;
-        height: 40px;
-        justify-content: center;
-        width: 40px;
-    }
+    // Chọn phạm vi: "Cả khu" hoặc "Một quán" (kèm danh sách quán của khu).
+    private RenderFragment ScopePicker(ScopeChoice choice, AreaDto? area, string prefix) => @<div class="detail-field">
+        <span class="form-label" id="@(prefix)-scope-label">Phạm vi</span>
+        <div class="seg seg-wide" role="radiogroup" aria-labelledby="@(prefix)-scope-label">
+            <button type="button" role="radio" class="seg-btn" aria-checked="@(choice.Scope == "area" ? "true" : "false")"
+                    @onclick="() => choice.Scope = ScopeArea">Cả khu</button>
+            <button type="button" role="radio" class="seg-btn" aria-checked="@(choice.Scope == "shop" ? "true" : "false")"
+                    @onclick="() => choice.Scope = ScopeShop">Một quán</button>
+        </div>
+        @if (choice.Scope == "shop")
+        {
+            <label class="form-label mt-2" for="@(prefix)-shop">Quán</label>
+            <select id="@(prefix)-shop" class="form-select" @bind="choice.ShopId">
+                <option value="0">-- Chọn quán --</option>
+                @foreach (var shop in area?.Shops ?? [])
+                {
+                    <option value="@shop.Id">@shop.Name</option>
+                }
+            </select>
+        }
+    </div>;
 
-    .text-muted-fg {
-        color: var(--fg-muted);
-    }
-</style>
+    private const string ScopeArea = "area";
+    private const string ScopeShop = "shop";
 
-@code {
-    private List<UserDto>? users;
-    private List<PoiDto>? pois;
-    private string? message;
-    private bool isSuccessMessage;
-    private string? loadError;
+    private static readonly (string Key, string Label)[] Chips =
+    [
+        ("all", "Tất cả"),
+        ("none", "Chưa có ai"),
+        ("has", "Đã có người"),
+    ];
+
+    private List<PersonDto>? people;
+    private List<AreaDto>? areas;
+    private List<RegionBrowserEntry> entries = [];
+    private List<AreaDto> filteredAreas = [];
+    private readonly HashSet<int> expanded = [];
+    private RegionSelection selection = RegionSelection.All;
+    private string chip = "all";
+    private int selectedAreaId;
+    private int assignStaffId;
+    private readonly ScopeChoice assignChoice = new();
+    private readonly CreateForm areaForm = new();
+    private readonly CreateForm topForm = new();
+    private bool byPerson;
+    private bool showCreate;
     private bool isLoading;
-    private bool isSubmitting;
-    private RegisterForm form = new();
+    private bool isBusy;
+    private bool isSuccess;
+    private string? message;
+    private string? loadError;
+
+    [SupplyParameterFromQuery(Name = "xem")] public string? Xem { get; set; }
+    [SupplyParameterFromQuery(Name = RegionSelection.RegionQuery)] public string? Mien { get; set; }
+    [SupplyParameterFromQuery(Name = RegionSelection.ProvinceQuery)] public string? Tinh { get; set; }
+
+    private int AdminCount => people?.Count(p => p.Role == "Admin") ?? 0;
+    private int StaffCount => people?.Count(p => p.Role == "Staff") ?? 0;
+    private int AreasWithStaff => areas?.Count(a => a.Staff.Count > 0) ?? 0;
+    private int LockedCount => people?.Count(p => !p.IsActive) ?? 0;
+    private AreaDto? SelectedArea => areas?.FirstOrDefault(a => a.Id == selectedAreaId);
+
+    private string ScopeTitle => RegionCatalog.FindByKey(selection.ProvinceKey)?.Name
+        ?? (selection.Region is { } region ? RegionCatalog.RegionName(region) : "Toàn quốc");
+
+    protected override void OnParametersSet()
+    {
+        byPerson = Xem == "nguoi";
+        var fromQuery = RegionSelection.FromQuery(Mien, Tinh);
+        if (fromQuery != selection)
+        {
+            selection = fromQuery;
+            Refilter();
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -260,16 +528,22 @@
     {
         isLoading = true;
         loadError = null;
-
         try
         {
             var http = Api.Client;
-            pois = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi");
-            await LoadUsers();
+            var areaTask = http.GetFromJsonAsync<List<AreaDto>>("/api/accounts/areas");
+            var peopleTask = http.GetFromJsonAsync<List<PersonDto>>("/api/accounts/people");
+            await Task.WhenAll(areaTask, peopleTask);
+            areas = await areaTask ?? [];
+            people = await peopleTask ?? [];
+            entries = areas
+                .Select(a => new RegionBrowserEntry(a.Province, a.Staff.Count > 0 ? RegionMetric.First : RegionMetric.Second))
+                .ToList();
+            Refilter();
         }
         catch
         {
-            loadError = "Không thể kết nối đến máy chủ!";
+            loadError = "Không thể tải danh sách tài khoản. Kiểm tra kết nối đến máy chủ rồi thử lại.";
         }
         finally
         {
@@ -277,117 +551,278 @@
         }
     }
 
-    private async Task LoadUsers()
+    private void Refilter()
     {
-        var http = Api.Client;
-        users = await http.GetFromJsonAsync<List<UserDto>>("/api/Auth/users");
+        filteredAreas = (areas ?? [])
+            .Where(a =>
+            {
+                var province = RegionCatalog.Resolve(a.Province);
+                if (selection.Region != null && province.Region != selection.Region) return false;
+                if (selection.ProvinceKey != null && province.Key != selection.ProvinceKey) return false;
+                return chip switch
+                {
+                    "none" => a.Staff.Count == 0,
+                    "has" => a.Staff.Count > 0,
+                    _ => true
+                };
+            })
+            .ToList();
+
+        if (filteredAreas.All(a => a.Id != selectedAreaId))
+        {
+            selectedAreaId = filteredAreas.FirstOrDefault()?.Id ?? 0;
+            ResetDrafts();
+        }
     }
 
-    private async Task CreateUser()
+    private void ResetDrafts()
     {
+        assignStaffId = 0;
+        assignChoice.Scope = "area";
+        assignChoice.ShopId = 0;
+        areaForm.Reset();
+    }
+
+    private void SetView(bool person)
+    {
+        byPerson = person;
+        Nav.NavigateTo(Nav.GetUriWithQueryParameter("xem", person ? "nguoi" : null), replace: true);
+    }
+
+    private void ToggleCreate()
+    {
+        showCreate = !showCreate;
+        message = null;
+    }
+
+    private void SetChip(string key)
+    {
+        chip = key;
+        Refilter();
+    }
+
+    private void OnSelectionChanged(RegionSelection next)
+    {
+        selection = next;
+        Refilter();
+    }
+
+    private void SelectArea(int id)
+    {
+        if (selectedAreaId != id)
+        {
+            selectedAreaId = id;
+            ResetDrafts();
+        }
+    }
+
+    private void ToggleExpand(int id)
+    {
+        if (!expanded.Remove(id)) expanded.Add(id);
+    }
+
+    private void AssignShopDraft(int areaId, int shopId)
+    {
+        SelectArea(areaId);
+        assignChoice.Scope = "shop";
+        assignChoice.ShopId = shopId;
+    }
+
+    private string SummarizeProvince(RegionStats stats) =>
+        $"{stats.First} khu có người · {stats.Second} khu chưa có ai";
+
+    // ----- Hành động -----
+
+    private async Task AssignAsync()
+    {
+        if (SelectedArea is not { } area) return;
+        if (assignStaffId == 0)
+        {
+            Fail("Hãy chọn một Staff để giao phụ trách.");
+            return;
+        }
+
+        if (!TryScopePoiId(assignChoice, area.Id, out var poiId)) return;
+        var staff = people!.FirstOrDefault(p => p.Id == assignStaffId);
+        await RunAsync(
+            http => http.PutAsJsonAsync($"/api/accounts/{assignStaffId}/assignment", new { poiId }),
+            $"Đã giao {(staff == null ? "Staff" : DisplayName(staff))} phụ trách {ScopeWords(assignChoice, area)}.");
+    }
+
+    private async Task UnassignAsync(PersonDto person) =>
+        await RunAsync(http => http.DeleteAsync($"/api/accounts/{person.Id}/assignment"),
+            $"Đã gỡ phân công của {DisplayName(person)}.");
+
+    private async Task SetActiveAsync(PersonDto person, bool active) =>
+        await RunAsync(http => http.PutAsJsonAsync($"/api/accounts/{person.Id}/active", new { isActive = active }),
+            active ? $"Đã mở khóa {person.Username}." : $"Đã khóa {person.Username}.");
+
+    private async Task CreateAsync(CreateForm form, bool closeAfter)
+    {
+        var admin = form.Role == "Admin";
         if (string.IsNullOrWhiteSpace(form.Username) || string.IsNullOrWhiteSpace(form.Password))
         {
-            isSuccessMessage = false;
-            message = "Vui lòng nhập đầy đủ Tài khoản và Mật khẩu!";
+            Fail("Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.");
             return;
         }
 
-        if (form.Role == "Staff" && (pois is null || !pois.Any(p => p.Id == form.PoiId)))
+        var area = areas?.FirstOrDefault(a => a.Id == (form == areaForm ? selectedAreaId : form.AreaId));
+        int poiId = 0;
+        if (!admin)
         {
-            isSuccessMessage = false;
-            message = "Vui lòng chọn một địa điểm đang hoạt động cho tài khoản Staff.";
-            return;
-        }
-
-        isSubmitting = true;
-        message = null;
-
-        try
-        {
-            var http = Api.Client;
-            using var response = await http.PostAsJsonAsync("/api/Auth/register", new
+            if (area is null)
             {
-                form.Username,
-                form.Password,
-                form.FullName,
-                form.Role,
-                PoiId = form.Role == "Staff" ? form.PoiId : (int?)null
-            });
-
-            if (response.IsSuccessStatusCode)
-            {
-                isSuccessMessage = true;
-                message = "Tạo tài khoản thành công!";
-                form = new RegisterForm();
-                await LoadUsers();
-            }
-            else
-            {
-                // API trả về lý do cụ thể (trùng tên, mật khẩu quá ngắn, ...)
-                string? reason = null;
-                try { reason = (await response.Content.ReadFromJsonAsync<ErrorResult>())?.Message; }
-                catch (System.Text.Json.JsonException) { }
-                isSuccessMessage = false;
-                message = $"Lỗi: {reason ?? "Dữ liệu không hợp lệ!"}";
-            }
-        }
-        catch
-        {
-            isSuccessMessage = false;
-            message = "Không thể kết nối đến máy chủ!";
-        }
-        finally
-        {
-            isSubmitting = false;
-        }
-    }
-
-    private sealed record ErrorResult(string? Message);
-
-    private async Task ToggleUser(int id)
-    {
-        loadError = null;
-        try
-        {
-            var http = Api.Client;
-            using var response = await http.PutAsJsonAsync($"/api/Auth/users/{id}/toggle", new { });
-            if (!response.IsSuccessStatusCode)
-            {
-                var reason = (await response.Content.ReadFromJsonAsync<ErrorResult>())?.Message;
-                loadError = reason ?? "Không thể cập nhật trạng thái tài khoản.";
+                Fail("Hãy chọn khu mà Staff này phụ trách.");
                 return;
             }
 
-            await LoadUsers();
+            if (!TryScopePoiId(form.Choice, area.Id, out poiId)) return;
         }
-        catch
+
+        var ok = await RunAsync(
+            http => admin
+                ? http.PostAsJsonAsync("/api/Auth/register", new { form.Username, form.Password, form.FullName, Role = "Admin", PoiId = (int?)null })
+                : http.PostAsJsonAsync("/api/accounts/staff", new { form.Username, form.Password, form.FullName, PoiId = poiId }),
+            admin ? $"Đã tạo tài khoản Admin {form.Username}." : $"Đã tạo tài khoản {form.Username} và giao phụ trách {ScopeWords(form.Choice, area!)}.");
+        if (ok)
         {
-            loadError = "Không thể cập nhật trạng thái tài khoản.";
+            form.Reset();
+            if (closeAfter) showCreate = false;
         }
     }
 
-    public class UserDto
+    // Gửi một yêu cầu, báo kết quả bằng tiếng Việt rồi tải lại dữ liệu.
+    private async Task<bool> RunAsync(Func<HttpClient, Task<HttpResponseMessage>> send, string success)
+    {
+        isBusy = true;
+        message = null;
+        try
+        {
+            using var response = await send(Api.Client);
+            if (!response.IsSuccessStatusCode)
+            {
+                string? reason = null;
+                try { reason = (await response.Content.ReadFromJsonAsync<ErrorResult>())?.Message; }
+                catch (System.Text.Json.JsonException) { }
+                Fail(reason ?? "Không thể thực hiện thao tác này.");
+                return false;
+            }
+
+            isSuccess = true;
+            message = success;
+            await LoadAllAsync();
+            return true;
+        }
+        catch
+        {
+            Fail("Không thể kết nối đến máy chủ.");
+            return false;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private void Fail(string text)
+    {
+        isSuccess = false;
+        message = text;
+    }
+
+    private bool TryScopePoiId(ScopeChoice choice, int areaId, out int poiId)
+    {
+        poiId = areaId;
+        if (choice.Scope != "shop") return true;
+        poiId = choice.ShopId;
+        if (poiId != 0) return true;
+        Fail("Hãy chọn quán mà Staff này phụ trách.");
+        return false;
+    }
+
+    // ----- Hiển thị -----
+
+    private static string DisplayName(PersonDto p) => string.IsNullOrWhiteSpace(p.FullName) ? p.Username : p.FullName;
+
+    private static string Initials(PersonDto p)
+    {
+        var words = DisplayName(p).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var text = words.Length >= 2 ? $"{words[0][0]}{words[^1][0]}" : words.FirstOrDefault()?[..Math.Min(2, words[0].Length)] ?? "?";
+        return text.ToUpperInvariant();
+    }
+
+    private static string ScopeBadge(PersonDto p) => p.Scope switch
+    {
+        "area" => "Cả khu",
+        "shop" => $"Một quán · {p.ShopName}",
+        _ => "Chưa gán"
+    };
+
+    private static string ScopeShort(PersonDto p) => p.Scope switch
+    {
+        "area" => $"cả khu {p.AreaName}",
+        "shop" => $"quán {p.ShopName}",
+        _ => "chưa gán"
+    };
+
+    private static string ScopeWords(ScopeChoice choice, AreaDto area) => choice.Scope == "shop"
+        ? $"quán {area.Shops.FirstOrDefault(s => s.Id == choice.ShopId)?.Name}"
+        : $"cả khu {area.Name}";
+
+    private sealed record ErrorResult(string? Message);
+
+    public class ScopeChoice
+    {
+        public string Scope { get; set; } = "area";
+        public int ShopId { get; set; }
+    }
+
+    public class CreateForm
+    {
+        public string Role { get; set; } = "Staff";
+        public string FullName { get; set; } = "";
+        public string Username { get; set; } = "";
+        public string Password { get; set; } = "";
+        public int AreaId { get; set; }
+        public ScopeChoice Choice { get; } = new();
+
+        public void Reset()
+        {
+            Role = "Staff";
+            FullName = Username = Password = "";
+            AreaId = 0;
+            Choice.Scope = "area";
+            Choice.ShopId = 0;
+        }
+    }
+
+    public class PersonDto
     {
         public int Id { get; set; }
         public string Username { get; set; } = "";
         public string FullName { get; set; } = "";
         public string Role { get; set; } = "";
-        public int? PoiId { get; set; }
         public bool IsActive { get; set; }
+        public int? PoiId { get; set; }
+        public string? Scope { get; set; }
+        public int? AreaId { get; set; }
+        public string? AreaName { get; set; }
+        public int? ShopId { get; set; }
+        public string? ShopName { get; set; }
     }
 
-    public class PoiDto
+    public class ShopDto
     {
         public int Id { get; set; }
         public string Name { get; set; } = "";
     }
 
-    public class RegisterForm
+    public class AreaDto
     {
-        public string Username { get; set; } = "";
-        public string Password { get; set; } = "";
-        public string FullName { get; set; } = "";
-        public string Role { get; set; } = "Staff";
-        public int PoiId { get; set; } = 0;
+        public int Id { get; set; }
+        public string Name { get; set; } = "";
+        public string? Province { get; set; }
+        public List<ShopDto> Shops { get; set; } = [];
+        public List<PersonDto> Staff { get; set; } = [];
     }
 }
