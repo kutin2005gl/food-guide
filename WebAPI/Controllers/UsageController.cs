@@ -31,12 +31,17 @@ public class UsageController : ControllerBase
             return BadRequest("eventType is required.");
         }
 
+        var eventType = request.EventType.Trim().ToLowerInvariant();
+        var eventValue = request.EventValue?.Trim();
+        if (eventType == "qr_scan" && int.TryParse(eventValue, out var poiId) && await _db.IsUnverifiedPoiAsync(poiId))
+            return Ok(new { skipped = true, reason = "poi_unavailable" });
+
         var sessionId = ResolveGuestSessionId();
         var usageEvent = new AppUsageEvent
         {
             GuestSessionId = sessionId,
-            EventType = request.EventType.Trim().ToLowerInvariant(),
-            EventValue = request.EventValue?.Trim(),
+            EventType = eventType,
+            EventValue = eventValue,
             CreatedAtUtc = DateTime.UtcNow
         };
 

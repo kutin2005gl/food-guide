@@ -1,0 +1,7 @@
+## Report: 54-food-street-import
+
+- **Summary** — Added migration `20261206000000_AddPoiVerification`, admin-only review, verify, and reject endpoints, and a food-street importer with dry-run mode and a pre-write SQLite backup. Visitors cannot access unverified POIs, and audio requests for them return 404 before calling TTS.
+- **Files changed** — WebAPI model, migration, and routes, plus the importer, PowerShell wrapper, xUnit tests, and fixture. The full file list is in the [task report](D:/DoAnTMAT/feature_update/wt-codex-food-street-import/.lead/reports/54-food-street-import.md). All changes are uncommitted.
+- **Commands run + result** — Both `dotnet build --no-restore` runs passed with zero warnings and errors. `dotnet test FoodGuide.Tests.slnx --no-restore` passed **97 tests**.
+- **Dry run** — The migrated temporary copy showed 65 inserts and zero updates. Cần Thơ 11, Đà Nẵng 15, Hà Nội 13, Hồ Chí Minh 14, and Huế 12. One Huế point was skipped as `not_found`. The database hash stayed the same.
+- **Open issues for lead** — Task 53’s tour detail and distance APIs are absent from this branch. The sandbox denied access to `NuGet.Config` on both restore attempts. Existing assets supported all builds and tests.

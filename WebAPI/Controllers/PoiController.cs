@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using WebAPI.Authentication;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Data;
@@ -34,10 +35,11 @@ public class PoiController : ControllerBase
     public async Task<IActionResult> GetAll()
     {
         var baseUrl = $"{Request.Scheme}://{Request.Host}";
+        var canViewUnverified = User.CanViewUnverifiedPois();
         var poiEntities = await _db.Pois
             .AsNoTracking()
             .Include(p => p.Translations)
-            .Where(p => p.IsActive)
+            .Where(p => p.IsActive && (p.IsVerified || canViewUnverified))
             .ToListAsync();
         var pois = poiEntities.Select(p => ToPoiDto(p, baseUrl)).ToList();
 
@@ -49,13 +51,71 @@ public class PoiController : ControllerBase
     public async Task<IActionResult> GetById(int id)
     {
         var baseUrl = $"{Request.Scheme}://{Request.Host}";
+        var canViewUnverified = User.CanViewUnverifiedPois();
         var poi = await _db.Pois
             .AsNoTracking()
             .Include(p => p.Translations)
-            .FirstOrDefaultAsync(p => p.Id == id);
+            .FirstOrDefaultAsync(p => p.Id == id && (p.IsVerified || canViewUnverified));
 
         if (poi == null) return NotFound();
         return Ok(ToPoiDto(poi, baseUrl));
+    }
+
+    [HttpGet("review")]
+    [Authorize(Roles = DashboardAuthentication.Admin)]
+    public async Task<IActionResult> GetReviewList(string? province, string? status, CancellationToken cancellationToken)
+    {
+        var query = _db.Pois.AsNoTracking().Where(p => !p.IsVerified);
+        if (!string.IsNullOrWhiteSpace(province))
+            query = query.Where(p => p.Province == province.Trim());
+
+        switch (status?.Trim().ToLowerInvariant())
+        {
+            case null or "" or "all":
+                break;
+            case "pending":
+                query = query.Where(p => p.IsActive);
+                break;
+            case "rejected":
+                query = query.Where(p => !p.IsActive);
+                break;
+            default:
+                return BadRequest(new { message = "Trạng thái duyệt không hợp lệ." });
+        }
+
+        return Ok(await query.OrderBy(p => p.Province).ThenBy(p => p.Name).ThenBy(p => p.Id)
+            .ToListAsync(cancellationToken));
+    }
+
+    [HttpPost("{id}/verify")]
+    [Authorize(Roles = DashboardAuthentication.Admin)]
+    public async Task<IActionResult> Verify(int id,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] PoiVerifyDto? corrections, CancellationToken cancellationToken)
+    {
+        var verifiedAt = DateTime.UtcNow;
+        var verifiedBy = User.Identity!.Name;
+        var latitude = corrections?.Latitude;
+        var longitude = corrections?.Longitude;
+        var radius = corrections?.RadiusMeters;
+        var updated = await _db.Pois.Where(p => p.Id == id && !p.IsVerified)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(p => p.IsVerified, true)
+                .SetProperty(p => p.VerifiedAt, verifiedAt)
+                .SetProperty(p => p.VerifiedBy, verifiedBy)
+                .SetProperty(p => p.Latitude, p => latitude ?? p.Latitude)
+                .SetProperty(p => p.Longitude, p => longitude ?? p.Longitude)
+                .SetProperty(p => p.RadiusMeters, p => radius ?? p.RadiusMeters),
+                cancellationToken);
+        return updated == 0 ? NotFound() : NoContent();
+    }
+
+    [HttpPost("{id}/reject")]
+    [Authorize(Roles = DashboardAuthentication.Admin)]
+    public async Task<IActionResult> Reject(int id, CancellationToken cancellationToken)
+    {
+        var updated = await _db.Pois.Where(p => p.Id == id && !p.IsVerified)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.IsActive, false), cancellationToken);
+        return updated == 0 ? NotFound() : NoContent();
     }
 
     [HttpPost]
@@ -70,6 +130,7 @@ public class PoiController : ControllerBase
             Longitude = dto.Longitude,
             RadiusMeters = dto.RadiusMeters,
             IsActive = true,
+            IsVerified = true,
             CreatedAt = DateTime.UtcNow
         };
         _db.Pois.Add(poi);
@@ -296,6 +357,12 @@ public class PoiController : ControllerBase
         [Range(-90d, 90d, ErrorMessage = LatitudeError)] double Latitude,
         [Range(-180d, 180d, ErrorMessage = LongitudeError)] double Longitude,
         [Range(0d, double.MaxValue, ErrorMessage = RadiusError)] double RadiusMeters
+    );
+
+    public record PoiVerifyDto(
+        [Range(-90d, 90d, ErrorMessage = LatitudeError)] double? Latitude,
+        [Range(-180d, 180d, ErrorMessage = LongitudeError)] double? Longitude,
+        [Range(0d, double.MaxValue, ErrorMessage = RadiusError)] double? RadiusMeters
     );
 
     public class PoiDto

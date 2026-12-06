@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using QRCoder;
+using WebAPI.Authentication;
 using WebAPI.Data;
 
 namespace WebAPI.Controllers;
@@ -37,8 +38,7 @@ public class QrController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> GenerateQr(int poiId)
     {
-        var poi = await _db.Pois.FindAsync(poiId);
-        if (poi == null) return NotFound();
+        if (!await CanViewPoiAsync(poiId)) return NotFound();
 
         var qrData = BuildLandingUrl(poiId);
 
@@ -51,8 +51,7 @@ public class QrController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> GenerateDeepLinkQr(int poiId)
     {
-        var poi = await _db.Pois.FindAsync(poiId);
-        if (poi == null) return NotFound();
+        if (!await CanViewPoiAsync(poiId)) return NotFound();
 
         // Công dụng: tạo QR chỉ chứa deep link để mở trực tiếp app FoodGuide nếu thiết bị đã cài app.
         var qrBytes = GenerateQrPng(BuildDeepLink(poiId));
@@ -64,8 +63,7 @@ public class QrController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> GetPoiQrMetadata(int poiId)
     {
-        var poi = await _db.Pois.FindAsync(poiId);
-        if (poi == null) return NotFound();
+        if (!await CanViewPoiAsync(poiId)) return NotFound();
 
         // Công dụng: trả đủ link QR/landing/deep link cho các client mà không đổi endpoint QR cũ.
         return Ok(new
@@ -76,6 +74,12 @@ public class QrController : ControllerBase
             qrImageUrl = $"{GetPublicBaseUrl()}/api/Qr/{poiId}",
             deepLinkQrImageUrl = $"{GetPublicBaseUrl()}/api/Qr/{poiId}/deep-link"
         });
+    }
+
+    private Task<bool> CanViewPoiAsync(int poiId)
+    {
+        var canViewUnverified = User.CanViewUnverifiedPois();
+        return _db.Pois.AnyAsync(p => p.Id == poiId && (p.IsVerified || canViewUnverified));
     }
 
     private string BuildLandingUrl(int poiId)

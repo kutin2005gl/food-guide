@@ -37,6 +37,9 @@ internal static class DashboardAuthentication
         user.IsInRole(Admin) ||
         (user.IsInRole(Staff) && user.HasClaim(AssignedPoi, poiId.ToString(CultureInfo.InvariantCulture)));
 
+    public static bool CanViewUnverifiedPois(this ClaimsPrincipal user) =>
+        user.IsInRole(Admin) || user.IsInRole(Staff);
+
     private static async Task LoadCurrentUserAsync(TokenValidatedContext context)
     {
         if (!int.TryParse(context.Principal?.FindFirstValue(JwtRegisteredClaimNames.Sub),

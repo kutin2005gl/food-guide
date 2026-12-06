@@ -87,6 +87,7 @@ app.UseSwagger();
 app.UseSwaggerUI();
 app.Use(async (context, next) =>
 {
+    int? staticPoiId = null;
     if (context.Request.Path.StartsWithSegments("/images/pois", out var imagePath))
     {
         if (!PoiController.IsServableImageExtension(Path.GetExtension(imagePath.Value)))
@@ -95,7 +96,26 @@ app.Use(async (context, next) =>
             return;
         }
 
+        var imageName = Path.GetFileNameWithoutExtension(imagePath.Value);
+        if (imageName is not null && imageName.StartsWith("poi_", StringComparison.OrdinalIgnoreCase) &&
+            int.TryParse(imageName.AsSpan(4), out var imagePoiId))
+            staticPoiId = imagePoiId;
+
         context.Response.Headers.XContentTypeOptions = "nosniff";
+    }
+    else if (context.Request.Path.StartsWithSegments("/audio", out var audioPath))
+    {
+        var parts = Path.GetFileNameWithoutExtension(audioPath.Value)?.Split('_', 3);
+        if (parts is [var prefix, var id, _] && prefix.Equals("tts", StringComparison.OrdinalIgnoreCase) &&
+            int.TryParse(id, out var audioPoiId))
+            staticPoiId = audioPoiId;
+    }
+
+    if (staticPoiId is int poiId && await context.RequestServices.GetRequiredService<AppDbContext>()
+            .IsUnverifiedPoiAsync(poiId, context.RequestAborted))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
     }
 
     await next(context);

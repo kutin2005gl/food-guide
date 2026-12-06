@@ -16,6 +16,8 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
     <ProjectReference Include="../../WebAPI/WebAPI.csproj" />
     <ProjectReference Include="../../tools/update-real-db/UpdateRealDb.csproj" />
+    <ProjectReference Include="../../tools/import-food-streets/ImportFoodStreets.csproj" />
+    <None Update="Fixtures/food-streets/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

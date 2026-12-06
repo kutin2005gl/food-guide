@@ -69,6 +69,40 @@ public sealed class TourTests
         }
     }
 
+    [Fact]
+    public async Task AnonymousTourRankingIgnoresUnverifiedStops()
+    {
+        await using var factory = new ApiFactory();
+        using var visitor = factory.CreateClient();
+        await using var db = factory.OpenDatabaseContext();
+        (await db.Tours.SingleAsync()).IsActive = false;
+
+        var hidden = new Poi { Name = "Unverified nearby stop", Longitude = 0.001, IsVerified = false };
+        var visible = new Poi { Name = "Verified regional stop", Longitude = 1 };
+        var hiddenOnly = new Tour
+        {
+            Name = "Unverified stops only",
+            TourPois = [new TourPoi { Poi = hidden, Order = 1 }]
+        };
+        var mixed = new Tour
+        {
+            Name = "Mixed stops",
+            TourPois = [new TourPoi { Poi = hidden, Order = 1 }, new TourPoi { Poi = visible, Order = 2 }]
+        };
+        db.Tours.AddRange(hiddenOnly, mixed);
+        await db.SaveChangesAsync();
+
+        var ranked = (await visitor.GetFromJsonAsync<JsonElement[]>($"{Route}?lat=0&lng=0"))!;
+        Assert.Equal(new[] { mixed.Id, hiddenOnly.Id }, ranked.Select(tour => tour.GetProperty("id").GetInt32()));
+        Assert.Equal("region", ranked[0].GetProperty("distanceGroup").GetString());
+        Assert.InRange(ranked[0].GetProperty("distanceMeters").GetDouble(), 111_000, 112_000);
+        var stop = Assert.Single(ranked[0].GetProperty("pois").EnumerateArray());
+        Assert.Equal(visible.Id, stop.GetProperty("poiId").GetInt32());
+        Assert.Equal("far", ranked[1].GetProperty("distanceGroup").GetString());
+        Assert.False(ranked[1].TryGetProperty("distanceMeters", out _));
+        Assert.Empty(ranked[1].GetProperty("pois").EnumerateArray());
+    }
+
     [Theory]
     [InlineData("lat=10")]
     [InlineData("lng=106")]
