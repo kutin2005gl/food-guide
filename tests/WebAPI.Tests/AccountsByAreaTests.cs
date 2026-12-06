@@ -155,8 +155,12 @@ public sealed class AccountsByAreaTests
         await factory.AuthenticateAsAdminAsync(admin);
 
         var areas = (await admin.GetFromJsonAsync<JsonElement[]>("/api/accounts/areas"))!;
-        Assert.Equal(2, areas.Length);
-        var a = Assert.Single(areas, x => x.GetProperty("id").GetInt32() == seed.AreaA);
+        // Hai khu của test cộng khu Vĩnh Khánh có sẵn trong database mới.
+        Assert.Equal(3, areas.Length);
+        var seeded = Assert.Single(areas, x => x.GetProperty("name").GetString() == "Phố ẩm thực Vĩnh Khánh");
+        Assert.Equal(7, seeded.GetProperty("shops").GetArrayLength());
+        Assert.Equal(0, seeded.GetProperty("staff").GetArrayLength());
+        var a= Assert.Single(areas, x => x.GetProperty("id").GetInt32() == seed.AreaA);
         Assert.Equal(2, a.GetProperty("shops").GetArrayLength());
         var staff = a.GetProperty("staff").EnumerateArray().ToList();
         Assert.Equal(2, staff.Count);

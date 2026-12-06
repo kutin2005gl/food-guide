@@ -219,7 +219,7 @@ Once signed in as an Admin on the dashboard (`/users`) or with a bearer token on
 
 #### Using a new database
 
-The database is not included in the repository. On first run (or if you delete `WebAPI/FoodGuide.db`), the API creates a new one with seven food stalls on Vĩnh Khánh street (District 4, Ho Chi Minh City), each with a 25 m geofence and narration in all six supported languages (`vi`, `en`, `zh`, `ko`, `ja`, `fr`), plus a walking tour of about 740 m that visits them in order. Stall coordinates are approximate.
+The database is not included in the repository. On first run (or if you delete `WebAPI/FoodGuide.db`), the API creates a new one with the "Phố ẩm thực Vĩnh Khánh" food area (District 4, Ho Chi Minh City; 80 m geofence) and its seven food stalls, each stall with a 25 m geofence. The area and the stalls have narration in all six supported languages (`vi`, `en`, `zh`, `ko`, `ja`, `fr`), plus a walking tour of about 740 m that visits them in order. Stall coordinates are approximate.
 
 ### Step 3: Expose the API with ngrok
 
@@ -375,12 +375,12 @@ The full product description, with feature acceptance criteria and a field test 
 
 ### Screenshots
 
-Admin dashboard (Blazor Server). The screenshots use the seeded Vĩnh Khánh data; the map tiles are blank because the capture machine was offline.
+Admin dashboard (Blazor Server). The screenshots use the seeded Vĩnh Khánh data (Duyệt dữ liệu, Thống kê and Tài khoản also show a few demo places added by the capture script); the map tiles are blank because the capture machine was offline.
 
 | | |
 | --- | --- |
-| ![Tổng quan](docs/images/screenshots/admin-home.png)<br>**Tổng quan** — entry point to every module | ![Điểm đến](docs/images/screenshots/admin-pois-laptop.png)<br>**Điểm đến** — POIs grouped by food area, with map |
-| ![Nội dung thuyết minh](docs/images/screenshots/admin-translations.png)<br>**Nội dung thuyết minh** — narration text in 6 languages | ![Audio](docs/images/screenshots/admin-audio.png)<br>**Audio** — generated MP3 per POI and language |
+| ![Tổng quan](docs/images/screenshots/admin-home.png)<br>**Tổng quan** — entry point to every module | ![Điểm đến](docs/images/screenshots/admin-pois-laptop.png)<br>**Điểm đến** — a food area and its seven stalls, with map |
+| ![Nội dung thuyết minh](docs/images/screenshots/admin-translations.png)<br>**Nội dung thuyết minh** — narration text in 6 languages | ![Audio](docs/images/screenshots/admin-audio.png)<br>**Audio** — playback and server MP3 state per POI and language |
 | ![Tour](docs/images/screenshots/admin-tours-laptop.png)<br>**Tour** — ordered stops and route preview | ![Mã QR](docs/images/screenshots/admin-qr.png)<br>**Mã QR** — printable code per POI |
 | ![Duyệt dữ liệu](docs/images/screenshots/admin-review.png)<br>**Duyệt dữ liệu** — review imported POIs | ![Thống kê](docs/images/screenshots/admin-analytics.png)<br>**Thống kê** — listens by province and hour |
 | ![Giám sát](docs/images/screenshots/admin-monitoring.png)<br>**Giám sát** — service health and API latency | ![Tài khoản](docs/images/screenshots/admin-users.png)<br>**Tài khoản** — who manages which area |

@@ -229,7 +229,10 @@ public sealed class PoiHierarchyTests
     [Fact]
     public async Task SeederLinksTheSevenShopsToAnExistingAreaAndNeverCreatesIt()
     {
+        // An existing database (already migrated, never seeded), unlike a new one that is seeded with the area.
         await using var factory = new ApiFactory();
+        await using (var existing = factory.OpenDatabaseContext())
+            await existing.Database.MigrateAsync();
         using var client = factory.CreateClient();
         await using (var db = factory.OpenDatabaseContext())
         {

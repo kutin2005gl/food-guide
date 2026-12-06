@@ -23,7 +23,7 @@ public sealed class VinhKhanhSeedTests(ITestOutputHelper output)
         using var client = factory.CreateClient();
         await using var db = factory.OpenDatabaseContext();
 
-        var pois = await db.Pois.Include(poi => poi.Translations).ToListAsync();
+        var pois = await db.Pois.Include(poi => poi.Translations).Where(poi => poi.ParentPoiId != null).ToListAsync();
         Assert.Equal(TourOrder.Order(), pois.Select(poi => poi.Name).Order());
         var languageCodes = (await db.SupportedLanguages.Select(language => language.Code).ToListAsync()).Order();
         Assert.All(pois, poi =>
@@ -45,13 +45,43 @@ public sealed class VinhKhanhSeedTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task NewApiDatabaseHasTheFoodStreetAreaWithTheSevenShopsInItsProvince()
+    {
+        await using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        await using var db = factory.OpenDatabaseContext();
+
+        var pois = await db.Pois.Include(poi => poi.Translations).ToListAsync();
+        Assert.Equal(8, pois.Count);
+        var area = Assert.Single(pois, poi => poi.ParentPoiId == null);
+        Assert.Equal("Phố ẩm thực Vĩnh Khánh", area.Name);
+        Assert.Equal("Thành phố Hồ Chí Minh", area.Province);
+        Assert.Equal("pho_am_thuc", area.Category);
+        Assert.True(area.IsActive);
+        Assert.True(area.IsVerified);
+        Assert.False(string.IsNullOrWhiteSpace(area.Description));
+        Assert.Equal(80, area.RadiusMeters);
+        var languageCodes = (await db.SupportedLanguages.Select(language => language.Code).ToListAsync()).Order();
+        Assert.Equal(languageCodes, area.Translations.Select(translation => translation.Language).Order());
+        Assert.All(area.Translations, translation => Assert.False(string.IsNullOrWhiteSpace(translation.Text)));
+
+        var shops = pois.Where(poi => poi.ParentPoiId == area.Id).ToList();
+        Assert.Equal(TourOrder.Order(), shops.Select(shop => shop.Name).Order());
+        Assert.All(shops, shop => Assert.Equal(area.Province, shop.Province));
+        Assert.Equal(shops.Average(shop => shop.Latitude), area.Latitude, 5);
+        Assert.Equal(shops.Average(shop => shop.Longitude), area.Longitude, 5);
+        Assert.DoesNotContain(await db.TourPois.ToListAsync(), stop => stop.PoiId == area.Id);
+    }
+
+    [Fact]
     public async Task SeededGeofencesDoNotOverlap()
     {
         await using var factory = new ApiFactory();
         using var client = factory.CreateClient();
         await using var db = factory.OpenDatabaseContext();
 
-        var pois = (await db.Pois.ToListAsync()).OrderBy(poi => Array.IndexOf(TourOrder, poi.Name)).ToArray();
+        // The area geofence contains shops by design, so only the shops are compared.
+        var pois = (await db.Pois.Where(poi => poi.ParentPoiId != null).ToListAsync()).OrderBy(poi => Array.IndexOf(TourOrder, poi.Name)).ToArray();
         Assert.Equal(7, pois.Length);
         for (var first = 0; first < pois.Length; first++)
         {

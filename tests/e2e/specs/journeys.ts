@@ -11,7 +11,7 @@ export async function createAndEditPoi(
   await expect(map.locator('.leaflet-overlay-pane path.leaflet-interactive:visible').first()).toBeVisible();
   await expect(map.locator('.leaflet-tile-loaded').first()).toBeAttached();
   await show?.('poi-list');
-  // The seeded POI has no province, so it sits at the end of the nationwide list: find it by search.
+  // The seeded shop is folded under its area in the nationwide list: find it by search.
   const search = page.getByLabel('Tìm khắp cả nước');
   await search.fill(seededPoi);
   await expect(page.locator('.poi-row-name', { hasText: seededPoi }).first()).toBeVisible();
