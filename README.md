@@ -167,7 +167,7 @@ flowchart LR
 │   ├── Components/            # Blazor layout and pages
 │   ├── Services/              # User session
 │   └── wwwroot/
-├── Shared/                    # Data transfer objects
+├── Shared/                    # Class library used by the API and dashboard (province/region catalog)
 ├── tests/
 │   ├── WebAPI.Tests/          # API integration tests
 │   └── e2e/                   # Playwright dashboard tests

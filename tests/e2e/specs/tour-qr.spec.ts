@@ -99,6 +99,32 @@ test('Tour: API từ chối tour lẫn tỉnh, giao diện không cho thêm đi�
   expect(tourSeed(legacyName).shops).toEqual(seed.shops);
 });
 
+test('Tour: số trên tab miền và thẻ tỉnh là số tour, không phải số điểm @flow', async ({ page, request }, info) => {
+  const tag = `${info.project.name} ${info.repeatEachIndex}.${info.retry}`;
+  // Four approved points in Lạng Sơn and one in Sơn La: point counts and tour counts cannot be mistaken for each other.
+  seedTourPois(`Đếm tour (${tag})`);
+  const { api, headers } = await adminHeaders(request);
+  const response = await request.get(`${api}/api/Tour`, { headers });
+  await expect(response).toBeOK();
+  const total = ((await response.json()) as unknown[]).length;
+
+  await login(page);
+  await navigate(page, 'Tour', '/tours');
+  const tabs = page.getByRole('tablist', { name: 'Miền' });
+  await expect(tabs.getByRole('tab', { name: /^Toàn quốc/ }).locator('.region-tab-count')).toHaveText(String(total));
+  await tabs.getByRole('tab', { name: /^Miền Bắc/ }).click();
+  const cards = page.getByRole('tabpanel').locator('.region-card');
+  await expect(cards.filter({ hasText: 'Sơn La' })).toBeVisible();
+  // Every card's big number equals the tour count in its summary line, and the cards add up to the tab.
+  let sum = 0;
+  for (const card of await cards.all()) {
+    const tours = Number((await card.locator('.region-card-sub').innerText()).match(/^(\d+) tour/)?.[1] ?? 0);
+    await expect(card.locator('.region-card-total')).toHaveText(String(tours));
+    sum += tours;
+  }
+  await expect(tabs.getByRole('tab', { name: /^Miền Bắc/ }).locator('.region-tab-count')).toHaveText(String(sum));
+});
+
 test('Tour: bấm Tạo tour khi chưa chọn tỉnh thì nhắc chọn tỉnh @flow', async ({ page }) => {
   await login(page);
   await navigate(page, 'Tour', '/tours');

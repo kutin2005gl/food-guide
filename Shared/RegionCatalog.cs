@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace WebAdmin.Services;
+namespace FoodGuide.Shared;
 
 public enum Region
 {
@@ -15,7 +15,7 @@ public enum Region
 public sealed record ProvinceInfo(string Key, string Name, Region Region);
 
 /// <summary>
-/// Danh mục miền → tỉnh dùng chung cho các trang quản trị. Tên tỉnh trong DB được so khớp
+/// Danh mục miền → tỉnh dùng chung cho API và trang quản trị. Tên tỉnh trong DB được so khớp
 /// khoan dung: bỏ khoảng trắng thừa, bỏ tiền tố "Thành phố"/"Tỉnh", không phân biệt hoa thường và dấu.
 /// </summary>
 public static class RegionCatalog
@@ -70,6 +70,7 @@ public static class RegionCatalog
     private static readonly Dictionary<string, string> Aliases = new()
     {
         ["hoi an"] = "da-nang",
+        ["da nang hoi an"] = "da-nang",
         ["quang nam"] = "da-nang",
         ["thua thien hue"] = "hue",
         ["sai gon"] = "ho-chi-minh",
@@ -131,6 +132,16 @@ public static class RegionCatalog
             : Unknown;
     }
 
+    /// <summary>
+    /// Khóa để so xem hai tên có cùng một tỉnh không: khóa danh mục nếu nhận ra, ngược lại là tên đã gấp dấu
+    /// (hai tên lạ khác nhau vẫn khác nhau). Chuỗi rỗng nghĩa là chưa rõ tỉnh.
+    /// </summary>
+    public static string ComparisonKey(string? province)
+    {
+        var info = Resolve(province);
+        return info == Unknown ? StripPrefix(province) : info.Key;
+    }
+
     public static ProvinceInfo? FindByKey(string? key) =>
         string.IsNullOrWhiteSpace(key)
             ? null
@@ -160,7 +171,7 @@ public static class RegionCatalog
             var c = ch switch
             {
                 'đ' or 'Đ' => 'd',
-                '.' or ',' or '-' => ' ',
+                '.' or ',' or '-' or '·' => ' ',
                 _ => char.ToLowerInvariant(ch)
             };
             if (char.IsWhiteSpace(c))
@@ -205,34 +216,5 @@ public static class RegionCatalog
         }
 
         return lookup;
-    }
-}
-
-/// <summary>Nhãn tiếng Việt cho mã loại địa điểm do công cụ nhập dữ liệu ghi.</summary>
-public static class PoiCategories
-{
-    public const string Unclassified = "Chưa phân loại";
-
-    private static readonly (string Code, string Label)[] Known =
-    [
-        ("pho_am_thuc", "Phố ẩm thực"),
-        ("cho", "Chợ"),
-        ("cho_dem", "Chợ đêm"),
-        ("khu_am_thuc", "Khu ẩm thực"),
-    ];
-
-    public static IReadOnlyList<(string Code, string Label)> All => Known;
-
-    public static string Label(string? category)
-    {
-        foreach (var (code, label) in Known)
-        {
-            if (code == category)
-            {
-                return label;
-            }
-        }
-
-        return Unclassified;
     }
 }

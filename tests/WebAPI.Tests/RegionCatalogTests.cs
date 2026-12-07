@@ -1,4 +1,4 @@
-using WebAdmin.Services;
+using FoodGuide.Shared;
 using Xunit;
 
 namespace WebAPI.Tests;
@@ -46,6 +46,7 @@ public sealed class RegionCatalogTests
     [InlineData("Hội An")]
     [InlineData("Quảng Nam")]
     [InlineData("Thành phố Hội An")]
+    [InlineData("Đà Nẵng · Hội An")]
     public void HoiAnBelongsToDaNang(string stored)
     {
         Assert.Equal("da-nang", RegionCatalog.Resolve(stored).Key);

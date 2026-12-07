@@ -1,3 +1,4 @@
+using FoodGuide.Shared;
 using System.Net.Http.Json;
 using WebAdmin.Services;
 

@@ -1,4 +1,4 @@
-using WebAdmin.Services;
+using FoodGuide.Shared;
 
 namespace WebAdmin.Components.Shared;
 
