@@ -92,8 +92,8 @@ test('Nội dung thuyết minh: tìm quán, sửa bản gốc tiếng Việt và
   await capture(page, info, 'content-saved');
 
   // The language tabs show a state in words; a language without text explains what to do.
-  await page.getByRole('button', { name: /^Mỹ/ }).click();
-  await expect(page.getByText('Chưa có bản dịch Mỹ.')).toBeVisible();
+  await page.getByRole('button', { name: /^English/ }).click();
+  await expect(page.getByText('Chưa có bản dịch English.')).toBeVisible();
 
   // Status chips: the shop with text is "Thiếu bản dịch", the others have no text yet.
   await searchNationwide(page, area);
@@ -134,12 +134,12 @@ test('Audio: duyệt khu ▸ quán, trạng thái từng ngôn ngữ và xác nh
   // Server MP3 state is read-only: nothing was generated, and tracks without text show no MP3 label.
   await expect(tracks.first().locator('.audio-server')).toHaveText('Chưa tạo MP3');
   await expect(tracks.nth(1).locator('.audio-server')).toHaveCount(0);
-  await expect(tracks.first().getByRole('button', { name: 'Nghe thử Việt' })).toBeEnabled();
+  await expect(tracks.first().getByRole('button', { name: 'Nghe thử Tiếng Việt' })).toBeEnabled();
   await capture(page, info, 'audio-ready');
 
   // "Tạo lại" asks first (Azure costs money); cancelling does nothing.
-  await tracks.first().getByRole('button', { name: 'Tạo lại audio Việt' }).click();
-  const confirm = page.getByRole('group', { name: 'Xác nhận tạo lại audio Việt' });
+  await tracks.first().getByRole('button', { name: 'Tạo lại audio Tiếng Việt' }).click();
+  const confirm = page.getByRole('group', { name: 'Xác nhận tạo lại audio Tiếng Việt' });
   await expect(confirm).toContainText('Azure');
   await expect(confirm.getByRole('button', { name: 'Xác nhận tạo lại' })).toBeVisible();
   await capture(page, info, 'audio-confirm');
@@ -150,7 +150,7 @@ test('Audio: duyệt khu ▸ quán, trạng thái từng ngôn ngữ và xác nh
   await page.locator('.cb-row-main').filter({ hasText: bun }).click();
   await expect(page.locator('#audio-detail-title')).toHaveText(bun);
   await expect(tracks.locator('.audio-state')).toHaveText(Array(6).fill('Chưa có'));
-  await expect(tracks.first().getByRole('button', { name: 'Tạo lại audio Việt' })).toBeDisabled();
+  await expect(tracks.first().getByRole('button', { name: 'Tạo lại audio Tiếng Việt' })).toBeDisabled();
   await expect(page.getByText('Điểm chưa có bài thuyết minh sẽ không có audio.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Nội dung thuyết minh', exact: true }).last()).toHaveAttribute('href', '/translations');
 

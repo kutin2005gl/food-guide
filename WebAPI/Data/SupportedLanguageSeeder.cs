@@ -12,12 +12,12 @@ internal static class SupportedLanguageSeeder
             return;
 
         db.SupportedLanguages.AddRange(
-            new SupportedLanguage { Code = "vi", Name = "Việt", VoiceName = "vi-VN-Standard-A" },
-            new SupportedLanguage { Code = "en", Name = "Mỹ", VoiceName = "en-US-Wavenet-A" },
-            new SupportedLanguage { Code = "zh", Name = "Trung", VoiceName = "cmn-CN-Wavenet-B" },
-            new SupportedLanguage { Code = "ko", Name = "Hàn", VoiceName = "ko-KR-Wavenet-A" },
-            new SupportedLanguage { Code = "ja", Name = "Nhật", VoiceName = "ja-JP-Wavenet-A" },
-            new SupportedLanguage { Code = "fr", Name = "Pháp", VoiceName = "fr-FR-Wavenet-D" });
+            new SupportedLanguage { Code = "vi", Name = "Tiếng Việt", VoiceName = "vi-VN-Standard-A" },
+            new SupportedLanguage { Code = "en", Name = "English", VoiceName = "en-US-Wavenet-A" },
+            new SupportedLanguage { Code = "zh", Name = "中文", VoiceName = "cmn-CN-Wavenet-B" },
+            new SupportedLanguage { Code = "ko", Name = "한국어", VoiceName = "ko-KR-Wavenet-A" },
+            new SupportedLanguage { Code = "ja", Name = "日本語", VoiceName = "ja-JP-Wavenet-A" },
+            new SupportedLanguage { Code = "fr", Name = "Français", VoiceName = "fr-FR-Wavenet-D" });
 
         db.SaveChanges();
         transaction.Commit();
