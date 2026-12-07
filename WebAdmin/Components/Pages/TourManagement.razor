@@ -66,6 +66,7 @@
         {
             <RegionBrowser Id="tour-region"
                            Entries="entries"
+                           Counts="tourCounts"
                            Selection="selection"
                            SelectionChanged="OnSelectionChanged"
                            Summary="Summarise" />
@@ -401,6 +402,7 @@
     private readonly Dictionary<int, ElementReference> upRefs = [];
     private readonly Dictionary<int, ElementReference> downRefs = [];
     private List<RegionBrowserEntry> entries = [];
+    private Dictionary<string, int> tourCounts = [];
     private List<int> stopIds = [];
     private RegionSelection selection = RegionSelection.All;
     private TourForm form = new();
@@ -608,14 +610,16 @@
                 .Select(g => g.First().ProvinceInfo)
                 .FirstOrDefault() ?? RegionCatalog.Unknown;
         }
+
+        tourCounts = ProvinceCounts.From(tours.Select(ProvinceOfTour));
     }
 
     private ProvinceInfo ProvinceOfTour(TourDto tour) => tourProvince.GetValueOrDefault(tour.Id, RegionCatalog.Unknown);
 
-    // Dòng tóm tắt dưới mỗi thẻ tỉnh: số tour và số điểm đã duyệt có thể đưa vào tour.
+    // Số lớn trên tab/thẻ là số tour (Counts); dòng tóm tắt dưới mỗi thẻ tỉnh: số tour và số điểm đã duyệt có thể đưa vào tour.
     private string Summarise(RegionStats stats)
     {
-        var count = (tours ?? []).Count(t => ProvinceOfTour(t).Key == stats.ProvinceKey);
+        var count = tourCounts.GetValueOrDefault(stats.ProvinceKey ?? RegionCatalog.UnknownProvinceKey);
         return count > 0
             ? $"{count} tour · {stats.Total} điểm đã duyệt"
             : $"{stats.Total} điểm đã duyệt · chưa có tour nào";

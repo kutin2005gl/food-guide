@@ -34,7 +34,7 @@
                     @onclick="() => SelectProvince(card.Province.Key)">
                 <span class="region-card-head">
                     <span class="region-card-name">@card.Province.Name</span>
-                    <span class="region-card-total fg-mono">@card.Stats.Total</span>
+                    <span class="region-card-total fg-mono">@card.Count</span>
                 </span>
                 <span class="region-bar" aria-hidden="true">
                     <span class="region-bar-first" style="width: @Percent(card.Stats.First, card.Stats.Total)"></span>
@@ -56,10 +56,16 @@
 
 @code {
     private sealed record Tab(Region? Region, string Label, int Count);
-    private sealed record Card(ProvinceInfo Province, RegionStats Stats);
+    private sealed record Card(ProvinceInfo Province, RegionStats Stats, int Count);
 
     /// <summary>Các mục cần gom nhóm (đã được trang lọc quyền). Tỉnh không có mục nào sẽ không hiện.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<RegionBrowserEntry> Entries { get; set; } = [];
+
+    /// <summary>
+    /// Số hiện trên tab miền và thẻ tỉnh, theo khóa tỉnh. null = đếm số mục trong <see cref="Entries"/>.
+    /// Tỉnh có số ở đây mà không có mục nào vẫn hiện thẻ; tỉnh có mục mà không có số thì hiện 0.
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<string, int>? Counts { get; set; }
 
     /// <summary>Lựa chọn hiện tại; trang giữ trạng thái và truyền xuống.</summary>
     [Parameter] public RegionSelection Selection { get; set; } = RegionSelection.All;
@@ -83,36 +89,51 @@
 
     private string TabId(Region? region) => $"{Id}-tab-{RegionCatalog.RegionSlug(region ?? Region.Unknown) ?? "all"}";
 
+    // Số mặc định: mỗi mục trong Entries tính một.
+    private IReadOnlyDictionary<string, int> EffectiveCounts =>
+        Counts ?? ProvinceCounts.From(Entries.Select(e => RegionCatalog.Resolve(e.Province)));
+
     private IReadOnlyList<Tab> Tabs
     {
         get
         {
-            var counts = Entries.GroupBy(e => RegionCatalog.Resolve(e.Province).Region)
-                .ToDictionary(g => g.Key, g => g.Count());
-            int Count(Region r) => counts.GetValueOrDefault(r);
-            var tabs = new List<Tab>
-            {
-                new(null, "Toàn quốc", Entries.Count),
-                new(Region.North, RegionCatalog.RegionName(Region.North), Count(Region.North)),
-                new(Region.Central, RegionCatalog.RegionName(Region.Central), Count(Region.Central)),
-                new(Region.South, RegionCatalog.RegionName(Region.South), Count(Region.South)),
-            };
-            return tabs;
+            var counts = EffectiveCounts;
+            Tab Make(Region? region, string label) => new(region, label, ProvinceCounts.InRegion(counts, region));
+            return
+            [
+                Make(null, "Toàn quốc"),
+                Make(Region.North, RegionCatalog.RegionName(Region.North)),
+                Make(Region.Central, RegionCatalog.RegionName(Region.Central)),
+                Make(Region.South, RegionCatalog.RegionName(Region.South)),
+            ];
         }
     }
 
-    // Thẻ tỉnh của tab đang chọn, tỉnh nhiều điểm nhất lên trước; "Chưa rõ tỉnh" luôn ở cuối.
-    private IReadOnlyList<Card> Cards => Entries
-        .Select(e => (Province: RegionCatalog.Resolve(e.Province), e.Metric))
-        .Where(x => Selection.Region == null || x.Province.Region == Selection.Region)
-        .GroupBy(x => x.Province.Key)
-        .Select(g => new Card(
-            g.First().Province,
-            new RegionStats(g.Count(), g.Count(x => x.Metric == RegionMetric.First), g.Count(x => x.Metric == RegionMetric.Second), g.Key)))
-        .OrderBy(c => c.Province.Key == RegionCatalog.UnknownProvinceKey)
-        .ThenByDescending(c => c.Stats.Total)
-        .ThenBy(c => c.Province.Name, StringComparer.CurrentCulture)
-        .ToList();
+    // Thẻ tỉnh của tab đang chọn, tỉnh có số lớn nhất lên trước; "Chưa rõ tỉnh" luôn ở cuối.
+    private IReadOnlyList<Card> Cards
+    {
+        get
+        {
+            var counts = EffectiveCounts;
+            var entries = Entries.ToLookup(e => RegionCatalog.Resolve(e.Province).Key, e => e.Metric);
+            return entries.Select(g => g.Key)
+                .Union(counts.Keys)
+                .Select(key => RegionCatalog.FindByKey(key)!)
+                .Where(province => Selection.Region == null || province.Region == Selection.Region)
+                .Select(province =>
+                {
+                    var metrics = entries[province.Key];
+                    var stats = new RegionStats(metrics.Count(), metrics.Count(m => m == RegionMetric.First),
+                        metrics.Count(m => m == RegionMetric.Second), province.Key);
+                    return new Card(province, stats, counts.GetValueOrDefault(province.Key));
+                })
+                .OrderBy(c => c.Province.Key == RegionCatalog.UnknownProvinceKey)
+                .ThenByDescending(c => c.Count)
+                .ThenByDescending(c => c.Stats.Total)
+                .ThenBy(c => c.Province.Name, StringComparer.CurrentCulture)
+                .ToList();
+        }
+    }
 
     private static string Percent(int part, int total) =>
         total == 0 ? "0%" : $"{part * 100.0 / total:0.#}%".Replace(',', '.');

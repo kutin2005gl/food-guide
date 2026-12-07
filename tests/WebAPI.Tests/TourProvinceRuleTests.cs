@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using FoodGuide.Shared;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Models.Entities;
-using WebAPI.Services;
 using Xunit;
 
 namespace WebAPI.Tests;
@@ -145,7 +145,16 @@ public sealed class TourProvinceRuleTests
     [InlineData("Hà Nội", "Hải Phòng", false)]
     [InlineData("", "TP. Hồ Chí Minh", false)]
     public void ProvinceNamesAreComparedAfterNormalization(string first, string second, bool same) =>
-        Assert.Equal(same, ProvinceName.Key(first) == ProvinceName.Key(second));
+        Assert.Equal(same, RegionCatalog.ComparisonKey(first) == RegionCatalog.ComparisonKey(second));
+
+    // Tên không có trong danh mục không được gộp chung thành một "Chưa rõ tỉnh".
+    [Theory]
+    [InlineData("Atlantis", "El Dorado", false)]
+    [InlineData("Tỉnh Atlantis", "  ATLANTIS ", true)]
+    [InlineData(null, "", true)]
+    [InlineData(null, "Atlantis", false)]
+    public void UnrecognisedProvinceNamesStayDistinct(string? first, string? second, bool same) =>
+        Assert.Equal(same, RegionCatalog.ComparisonKey(first) == RegionCatalog.ComparisonKey(second));
 
     private static async Task<(int[] Hcm, int[] DaNang)> SeedAsync(ApiFactory factory)
     {

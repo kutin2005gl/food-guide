@@ -1,4 +1,5 @@
 using System.Globalization;
+using FoodGuide.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WebAPI.Authentication;
@@ -306,7 +307,7 @@ public class TourController(AppDbContext db, TourTranslationService translationS
         var provinces = distinctIds
             .Select(id => stops.First(stop => stop.Id == id))
             .Select(stop => string.IsNullOrWhiteSpace(stop.ParentProvince) ? stop.Province : stop.ParentProvince)
-            .GroupBy(ProvinceName.Key)
+            .GroupBy(RegionCatalog.ComparisonKey)
             .Select(group => group.Select(name => name?.Trim()).FirstOrDefault(name => !string.IsNullOrEmpty(name)) ?? "Chưa rõ tỉnh")
             .ToList();
         return provinces.Count > 1
