@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -18,7 +18,10 @@ public class PoiController : ControllerBase
     private const string LongitudeError = "Kinh độ phải nằm trong khoảng -180 đến 180.";
     private const string RadiusError = "Bán kính không được là số âm.";
     private const double NearRadiusPaddingMeters = 50;
-    private const int DefaultPoiPriority = 1;
+    // The app picks, among the POIs whose radius the visitor is inside, the highest Priority first.
+    // A shop (or a standalone POI) outranks the area that contains it, so standing at a shop plays the shop.
+    private const int AreaPoiPriority = 1;
+    private const int DefaultPoiPriority = 2;
     private const long MaxPoiImageBytes = 2 * 1024 * 1024;
 
     private readonly AppDbContext _db;
@@ -422,7 +425,7 @@ public class PoiController : ControllerBase
             Longitude = poi.Longitude,
             RadiusMeters = poi.RadiusMeters,
             NearRadiusMeters = CalculateNearRadiusMeters(poi.RadiusMeters),
-            Priority = DefaultPoiPriority,
+            Priority = hierarchy.ChildCounts.GetValueOrDefault(poi.Id) > 0 ? AreaPoiPriority : DefaultPoiPriority,
             ImagePath = poi.ImagePath,
             ImageUrl = BuildImageUrl(poi.ImagePath, baseUrl),
             Province = poi.Province,
