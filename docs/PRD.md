@@ -20,7 +20,7 @@ Mục lục: [1. Tổng quan](#1-tổng-quan-và-vấn-đề) · [2. Người d�
 - **WebAdmin** (Blazor Server): Admin và chủ quán (Staff) quản lý quán, nội dung thuyết minh (tự dịch sang 6 thứ tiếng), tour, mã QR, tài khoản, thống kê.
 - **Web API** (ASP.NET Core + SQLite): nguồn dữ liệu chung, có trang landing `/p/{id}` cho người quét QR bằng camera thường.
 
-**Dữ liệu mẫu** (tạo khi DB mới): 7 quán thật trên phố Vĩnh Khánh (toạ độ gần đúng), bán kính 25 m, thuyết minh sẵn 6 ngôn ngữ, 1 tour "Food Tour Vĩnh Khánh – Từ đầu phố đến cuối phố" (khoảng 740 m theo đường đi bộ).
+**Dữ liệu mẫu** (tạo khi DB mới): khu "Phố ẩm thực Vĩnh Khánh" (bán kính 80 m) và 7 quán thật trong khu (toạ độ gần đúng, bán kính 25 m), thuyết minh sẵn 6 ngôn ngữ, 1 tour "Food Tour Vĩnh Khánh – Từ đầu phố đến cuối phố" qua 7 quán (khoảng 740 m theo đường đi bộ khi app định tuyến; trang Tour của WebAdmin chỉ ước lượng đường thẳng giữa các điểm nên hiện ≈ 550 m).
 
 **Mục tiêu đo được** (dùng số liệu sẵn có trong trang Thống kê/Giám sát):
 
@@ -51,7 +51,7 @@ Role lấy theo code: tài khoản chỉ có `Admin` và `Staff`; khách không 
 - Landing page **không đọc thành tiếng** (chỉ hiện chữ).
 - Bản đồ offline: tile bản đồ và thư viện Leaflet tải từ internet; mất mạng thì bản đồ trống (danh sách POI vẫn có từ cache).
 - Cache tour offline: tour chỉ tải từ API.
-- Trường `Priority` của POI: API luôn trả `1`, chưa có chỗ nhập.
+- Trường `Priority` của POI do API tự tính (khu ẩm thực `1`, quán/điểm lẻ `2` để quán thắng khu khi khách đứng trong bán kính quán), chưa có chỗ nhập tay.
 - Deploy demo công khai, Docker.
 
 ## 4. Danh sách chức năng
@@ -253,7 +253,7 @@ Mỗi chức năng có user story và tiêu chí đạt kiểm được. Số li
 - [ ] Báo cáo: `summary`, `active-users`, `top-pois`, `avg-duration`, `heatmap`, `routes`, `trend`, `events`; `Usage` và `Monitoring` cho trang Giám sát.
 
 #### F-45 Khởi tạo dữ liệu
-- [ ] Khởi động: tự migrate DB; DB mới thì seed 7 quán Vĩnh Khánh + 6 ngôn ngữ + 1 tour; tạo tài khoản admin nếu có `SeedAdmin:Password`.
+- [ ] Khởi động: tự migrate DB; DB mới thì seed khu Vĩnh Khánh + 7 quán + 6 ngôn ngữ + 1 tour; tạo tài khoản admin nếu có `SeedAdmin:Password`.
 
 ## 5. User flow chính
 
@@ -312,7 +312,7 @@ Thiết bị: iPhone + 4G, API chạy trên laptop, mở ra ngoài bằng ngrok.
 
 **Tại chỗ**
 
-- [ ] Mở app trên 4G: "Đã tải 7 POI" (không có chữ "(cache)").
+- [ ] Mở app trên 4G: "Đã tải 8 POI" (khu + 7 quán) (không có chữ "(cache)").
 - [ ] Bản đồ hiện đúng phố Vĩnh Khánh, 7 marker và vòng tròn.
 - [ ] Bấm "Bắt đầu theo dõi" → cấp quyền "Khi dùng app" → tem LIVE, vị trí chấm xanh gần đúng chỗ đứng (lệch ≤ ~15 m).
 - [ ] Đi từ đầu phố (Quán Ốc Vũ) tới cuối phố (Ớt Xiêm Quán). Với **mỗi quán** ghi: có báo "đang đến gần" không; tự đọc ở khoảng cách bao nhiêu mét; có đọc nhầm quán bên cạnh không.
@@ -325,7 +325,7 @@ Thiết bị: iPhone + 4G, API chạy trên laptop, mở ra ngoài bằng ngrok.
 - [ ] Quét QR in sẵn bằng **app**: mở đúng quán, "Nghe lại" đọc được.
 - [ ] Quét QR bằng **camera iPhone**: mở landing qua ngrok; đổi ngôn ngữ; "Mở trong ứng dụng" mở app đúng quán.
 - [ ] Bật chế độ máy bay → mở lại app: vẫn có danh sách POI "(cache)", bản đồ ra sao (ghi lại).
-- [ ] Tab Tour: thấy tour Vĩnh Khánh với 7 điểm đúng thứ tự, lộ trình đi bộ khoảng 740 m khi định tuyến thành công và quãng đường từng chặng. Nếu dịch vụ định tuyến lỗi, kiểm tra nhãn ước lượng và nút "Thử lại".
+- [ ] Tab Tour: thấy tour Vĩnh Khánh với 7 điểm đúng thứ tự, lộ trình đi bộ khoảng 740 m khi định tuyến thành công (khác con số ≈ 550 m đường thẳng trên trang Tour của WebAdmin) và quãng đường từng chặng. Nếu dịch vụ định tuyến lỗi, kiểm tra nhãn ước lượng và nút "Thử lại".
 - [ ] Sau buổi test: WebAdmin → Thống kê/Giám sát thấy lượt mở app, quét QR, lượt nghe, heatmap đúng khu phố.
 - [ ] Ghi lại: pin tụt bao nhiêu % sau ~30 phút theo dõi.
 

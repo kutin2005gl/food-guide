@@ -311,7 +311,7 @@
   <li><strong>Web API</strong> (ASP.NET Core + SQLite): nguồn dữ liệu chung, có trang landing <code>/p/{id}</code> cho người quét QR bằng camera thường.</li>
 </ul>
 
-<p><strong>Dữ liệu mẫu</strong> (tạo khi DB mới): 7 quán thật trên phố Vĩnh Khánh (toạ độ gần đúng), bán kính 25 m, thuyết minh sẵn 6 ngôn ngữ, 1 tour &quot;Food Tour Vĩnh Khánh – Từ đầu phố đến cuối phố&quot; (khoảng 740 m theo đường đi bộ).</p>
+<p><strong>Dữ liệu mẫu</strong> (tạo khi DB mới): khu &quot;Phố ẩm thực Vĩnh Khánh&quot; (bán kính 80 m) và 7 quán thật trong khu (toạ độ gần đúng, bán kính 25 m), thuyết minh sẵn 6 ngôn ngữ, 1 tour &quot;Food Tour Vĩnh Khánh – Từ đầu phố đến cuối phố&quot; qua 7 quán (khoảng 740 m theo đường đi bộ khi app định tuyến; trang Tour của WebAdmin chỉ ước lượng đường thẳng giữa các điểm nên hiện ≈ 550 m).</p>
 
 <p><strong>Mục tiêu đo được</strong> (dùng số liệu sẵn có trong trang Thống kê/Giám sát):</p>
 
@@ -354,7 +354,7 @@
   <li>Landing page <strong>không đọc thành tiếng</strong> (chỉ hiện chữ).</li>
   <li>Bản đồ offline: tile bản đồ và thư viện Leaflet tải từ internet; mất mạng thì bản đồ trống (danh sách POI vẫn có từ cache).</li>
   <li>Cache tour offline: tour chỉ tải từ API.</li>
-  <li>Trường <code>Priority</code> của POI: API luôn trả <code>1</code>, chưa có chỗ nhập.</li>
+  <li>Trường <code>Priority</code> của POI do API tự tính (khu ẩm thực <code>1</code>, quán/điểm lẻ <code>2</code> để quán thắng khu khi khách đứng trong bán kính quán), chưa có chỗ nhập tay.</li>
   <li>Deploy demo công khai, Docker.</li>
 </ul>
 
@@ -653,7 +653,7 @@
 <h4 id="f-45">F-45 Khởi tạo dữ liệu</h4>
 
 <ul>
-  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Khởi động: tự migrate DB; DB mới thì seed 7 quán Vĩnh Khánh + 6 ngôn ngữ + 1 tour; tạo tài khoản admin nếu có <code>SeedAdmin:Password</code>.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Khởi động: tự migrate DB; DB mới thì seed khu Vĩnh Khánh + 7 quán + 6 ngôn ngữ + 1 tour; tạo tài khoản admin nếu có <code>SeedAdmin:Password</code>.</li>
 </ul>
 
 <h2 id="5-user-flow-chính">5. User flow chính</h2>
@@ -727,7 +727,7 @@
 <p><strong>Tại chỗ</strong></p>
 
 <ul>
-  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Mở app trên 4G: &quot;Đã tải 7 POI&quot; (không có chữ &quot;(cache)&quot;).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Mở app trên 4G: &quot;Đã tải 8 POI&quot; (khu + 7 quán) (không có chữ &quot;(cache)&quot;).</li>
   <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Bản đồ hiện đúng phố Vĩnh Khánh, 7 marker và vòng tròn.</li>
   <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Bấm &quot;Bắt đầu theo dõi&quot; → cấp quyền &quot;Khi dùng app&quot; → tem LIVE, vị trí chấm xanh gần đúng chỗ đứng (lệch ≤ ~15 m).</li>
   <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Đi từ đầu phố (Quán Ốc Vũ) tới cuối phố (Ớt Xiêm Quán). Với <strong>mỗi quán</strong> ghi: có báo &quot;đang đến gần&quot; không; tự đọc ở khoảng cách bao nhiêu mét; có đọc nhầm quán bên cạnh không.</li>
@@ -740,7 +740,7 @@
   <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Quét QR in sẵn bằng <strong>app</strong>: mở đúng quán, &quot;Nghe lại&quot; đọc được.</li>
   <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Quét QR bằng <strong>camera iPhone</strong>: mở landing qua ngrok; đổi ngôn ngữ; &quot;Mở trong ứng dụng&quot; mở app đúng quán.</li>
   <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Bật chế độ máy bay → mở lại app: vẫn có danh sách POI &quot;(cache)&quot;, bản đồ ra sao (ghi lại).</li>
-  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Tab Tour: thấy tour Vĩnh Khánh với 7 điểm đúng thứ tự, lộ trình đi bộ khoảng 740 m khi định tuyến thành công và quãng đường từng chặng. Nếu dịch vụ định tuyến lỗi, kiểm tra nhãn ước lượng và nút &quot;Thử lại&quot;.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Tab Tour: thấy tour Vĩnh Khánh với 7 điểm đúng thứ tự, lộ trình đi bộ khoảng 740 m khi định tuyến thành công (khác con số ≈ 550 m đường thẳng trên trang Tour của WebAdmin) và quãng đường từng chặng. Nếu dịch vụ định tuyến lỗi, kiểm tra nhãn ước lượng và nút &quot;Thử lại&quot;.</li>
   <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Sau buổi test: WebAdmin → Thống kê/Giám sát thấy lượt mở app, quét QR, lượt nghe, heatmap đúng khu phố.</li>
   <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Ghi lại: pin tụt bao nhiêu % sau ~30 phút theo dõi.</li>
 </ul>

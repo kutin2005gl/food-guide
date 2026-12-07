@@ -219,7 +219,7 @@ Once signed in as an Admin on the dashboard (`/users`) or with a bearer token on
 
 #### Using a new database
 
-The database is not included in the repository. On first run (or if you delete `WebAPI/FoodGuide.db`), the API creates a new one with the "Phố ẩm thực Vĩnh Khánh" food area (District 4, Ho Chi Minh City; 80 m geofence) and its seven food stalls, each stall with a 25 m geofence. The area and the stalls have narration in all six supported languages (`vi`, `en`, `zh`, `ko`, `ja`, `fr`), plus a walking tour of about 740 m that visits them in order. Stall coordinates are approximate.
+The database is not included in the repository. On first run (or if you delete `WebAPI/FoodGuide.db`), the API creates a new one with the "Phố ẩm thực Vĩnh Khánh" food area (District 4, Ho Chi Minh City; 80 m geofence) and its seven food stalls, each stall with a 25 m geofence. The area and the stalls have narration in all six supported languages (`vi`, `en`, `zh`, `ko`, `ja`, `fr`), plus a tour that visits the seven stalls in order: about 740 m on the walking route the app draws (the admin Tour page shows a straight-line estimate of about 550 m). Stall coordinates are approximate.
 
 ### Step 3: Expose the API with ngrok
 
