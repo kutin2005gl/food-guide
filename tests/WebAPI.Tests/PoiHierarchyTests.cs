@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -84,6 +84,13 @@ public sealed class PoiHierarchyTests
         var areaJson = await admin.GetFromJsonAsync<JsonElement>($"/api/poi/{area}");
         Assert.Equal(1, areaJson.GetProperty("childCount").GetInt32());
         Assert.Equal(JsonValueKind.Null, areaJson.GetProperty("parentPoiId").ValueKind);
+
+        // The app plays the highest Priority among the POIs it is inside: the shop must beat its area.
+        Assert.True(shopJson.GetProperty("priority").GetInt32() > areaJson.GetProperty("priority").GetInt32());
+        var list = await admin.GetFromJsonAsync<JsonElement>("/api/poi");
+        int PriorityOf(int id) => list.EnumerateArray().Single(p => p.GetProperty("id").GetInt32() == id)
+            .GetProperty("priority").GetInt32();
+        Assert.True(PriorityOf(shop) > PriorityOf(area));
     }
 
     [Fact]
