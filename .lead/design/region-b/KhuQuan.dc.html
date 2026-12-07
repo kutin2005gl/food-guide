@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Điểm đến – Khu ẩm thực → Quán</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#faf6ee}
+a{color:#00704a}a:hover{color:#00573a}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1c1a16; background: #faf6ee; min-height: 1320px; box-sizing: border-box; padding: 28px 32px 40px">
+<div style="max-width: 1376px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<p style="margin: 0; font-size: 13px; font-weight: 600; color: #5d574c; letter-spacing: .04em; text-transform: uppercase">Quản lý nội dung</p>
+<h1 style="margin: 0; font-size: 32px; font-weight: 800; line-height: 1.15">Điểm đến</h1>
+<p style="margin: 0; font-size: 15px; color: #5d574c">Mỗi khu ẩm thực (phố, chợ, chợ đêm) chứa các quán bên trong.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="global-search" style="font-size: 13px; font-weight: 700">Tìm khắp cả nước</label>
+<input id="global-search" type="search" placeholder="Tên khu, tên quán, đường, tỉnh…" style="width: 320px; max-width: 100%; height: 44px; padding: 0 12px; border: 2px solid #1c1a16; border-radius: 6px; font: inherit; font-size: 14px">
+</div>
+<button type="button" style="height: 44px; padding: 0 16px; border: 2px solid #1c1a16; border-radius: 6px; background: #fff; font-size: 14px; font-weight: 700">+ Thêm quán</button>
+<button type="button" style="height: 44px; padding: 0 18px; border: 2px solid #1c1a16; border-radius: 6px; background: #00704a; color: #fff; font-size: 14px; font-weight: 700; box-shadow: 3px 3px 0 #1c1a16">+ Thêm khu ẩm thực</button>
+</div>
+</header>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px">
+<sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+<div style="background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 700; color: {{s.c}}">{{s.n}}</span>
+<span style="font-size: 14px; font-weight: 700">{{s.label}}</span>
+<span style="font-size: 12px; color: #5d574c">{{s.sub}}</span>
+</div>
+</sc-for>
+</div>
+
+<div role="tablist" aria-label="Miền" style="display: flex; flex-wrap: wrap; border-bottom: 2px solid #1c1a16">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+<button type="button" role="tab" aria-selected="{{t.on}}" style="{{t.style}}">{{t.label}} <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">{{t.n}}</span></button>
+</sc-for>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="2">
+<button type="button" aria-pressed="{{c.on}}" style="{{c.style}}">
+<span style="display: flex; justify-content: space-between; align-items: baseline; width: 100%"><span style="font-size: 18px; font-weight: 800">{{c.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700">{{c.total}}</span></span>
+<span style="font-size: 13px; color: #3b3730; text-align: left">{{c.sub}}</span>
+</button>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<div style="flex: 1 1 400px; display: flex; flex-direction: column; gap: 20px; min-width: 0">
+<section aria-label="Bản đồ TP. Hồ Chí Minh" style="position: relative; height: 460px; border: 2px solid #1c1a16; border-radius: 6px; overflow: hidden; background: #e8efe6; box-shadow: 3px 3px 0 #1c1a16">
+<div aria-hidden="true" style="position: absolute; inset: 0; background-image: linear-gradient(#d6dfd3 1px, transparent 1px), linear-gradient(90deg, #d6dfd3 1px, transparent 1px); background-size: 48px 48px"></div>
+<div aria-hidden="true" style="position: absolute; left: 52%; top: -40px; width: 70px; height: 600px; background: #c9dcea; transform: rotate(-24deg)"></div>
+<div aria-hidden="true" style="position: absolute; left: 44%; top: 56%; width: 120px; height: 120px; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed #00704a; background: rgba(0,112,74,.08)"></div>
+<sc-for list="{{pins}}" as="pin" hint-placeholder-count="10">
+<span aria-hidden="true" style="position: absolute; left: {{pin.x}}; top: {{pin.y}}; width: {{pin.s}}; height: {{pin.s}}; border-radius: {{pin.r}}; transform: {{pin.t}}; border: 2px solid #1c1a16; background: {{pin.c}}"></span>
+</sc-for>
+<div style="position: absolute; left: 44%; top: 56%; transform: translate(-50%, -175%); background: #fff; border: 2px solid #1c1a16; border-radius: 6px; padding: 8px 10px; font-size: 13px; box-shadow: 3px 3px 0 #1c1a16; display: flex; flex-direction: column; gap: 2px; white-space: nowrap"><strong>Phố ẩm thực Vĩnh Khánh</strong><span style="color: #5d574c">7 quán · bán kính khu 150 m</span></div>
+<div style="position: absolute; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 600">
+<span style="background: #fff; border: 2px solid #1c1a16; border-radius: 6px; padding: 6px 10px; display: flex; gap: 6px; align-items: center"><span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #00704a; border: 1.5px solid #1c1a16"></span>Khu ẩm thực</span>
+<span style="background: #fff; border: 2px solid #1c1a16; border-radius: 6px; padding: 6px 10px; display: flex; gap: 6px; align-items: center"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid #00704a"></span>Quán</span>
+<span style="background: #fff; border: 2px solid #1c1a16; border-radius: 6px; padding: 6px 10px; display: flex; gap: 6px; align-items: center"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #e08a5c; border: 1.5px solid #1c1a16"></span>Chờ duyệt</span>
+</div>
+</section>
+
+<section aria-labelledby="prov-info" style="background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<h2 id="prov-info" style="margin: 0; font-size: 18px; font-weight: 800">TP. Hồ Chí Minh</h2>
+<sc-for list="{{info}}" as="i" hint-placeholder-count="4">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; border-bottom: 1px solid #e6e1d7; padding-bottom: 8px"><span style="color: #5d574c">{{i.k}}</span><strong>{{i.v}}</strong></div>
+</sc-for>
+</section>
+</div>
+
+<section aria-labelledby="list-title" style="flex: 1.3 1 520px; min-width: 0; background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16; display: flex; flex-direction: column">
+<div style="padding: 16px; border-bottom: 2px solid #1c1a16; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap">
+<h2 id="list-title" style="margin: 0; font-size: 20px; font-weight: 800">TP. Hồ Chí Minh · 11 khu · 7 quán</h2>
+<a href="#" style="font-size: 13px; font-weight: 600">Bỏ chọn tỉnh</a>
+</div>
+<div role="group" aria-label="Lọc" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="7">
+<button type="button" aria-pressed="{{f.on}}" style="{{f.style}}">{{f.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 96px 40px; gap: 12px; padding: 8px 16px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #5d574c; border-bottom: 1px solid #d9d4ca">
+<span>Khu ẩm thực / quán</span><span>Bản dịch</span><span></span>
+</div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="12">
+<div style="{{r.style}}">
+<div style="display: flex; gap: 12px; align-items: center; min-width: 0; padding-left: {{r.indent}}">
+<span aria-hidden="true" style="{{r.toggleStyle}}">{{r.toggle}}</span>
+<span aria-hidden="true" style="{{r.thumbStyle}}"></span>
+<span style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: {{r.fs}}; font-weight: 700; display: flex; gap: 8px; align-items: center; flex-wrap: wrap">{{r.name}}<span style="{{r.badgeStyle}}">{{r.badge}}</span></span>
+<span style="font-size: 13px; color: #5d574c">{{r.meta}}</span>
+</span>
+</div>
+<span style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600"><span>{{r.lang}}</span><span aria-hidden="true" style="display: flex; height: 6px; border-radius: 3px; overflow: hidden; border: 1.5px solid #1c1a16"><span style="width: {{r.langW}}; background: #00704a"></span><span style="flex: 1; background: #e6e1d7"></span></span></span>
+<button type="button" aria-label="Thao tác cho {{r.name}}" style="width: 40px; height: 40px; border: 2px solid #1c1a16; border-radius: 6px; background: #fff; font-size: 18px; font-weight: 800; line-height: 1">⋯</button>
+</div>
+</sc-for>
+<div style="padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #5d574c">Hiện 6 / 11 khu<button type="button" style="height: 40px; padding: 0 14px; border: 2px solid #1c1a16; border-radius: 6px; background: #fff; font-size: 13px; font-weight: 600; color: #1c1a16">Xem thêm</button></div>
+</section>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ok = '#00704a', wait = '#e08a5c';
+    const stats = [
+      { n: 52, label: 'Khu ẩm thực', sub: 'phố · chợ · chợ đêm · khu', c: '#1c1a16' },
+      { n: 7, label: 'Quán', sub: 'nằm trong 1 khu (Vĩnh Khánh)', c: '#1c1a16' },
+      { n: 4, label: 'Chờ duyệt', sub: 'chưa có ghim chính xác', c: '#b4541f' },
+      { n: 52, label: 'Thiếu bản dịch', sub: 'mới có 7 / 59 điểm đủ 6 thứ tiếng', c: '#b4541f' }
+    ];
+    const tab = 'height:48px;padding:0 20px;margin-bottom:-2px;font-size:15px;font-weight:700;display:flex;gap:8px;align-items:center;border-radius:6px 6px 0 0;';
+    const tabs = [
+      { label: 'Toàn quốc', n: 52, on: 'false' }, { label: 'Miền Bắc', n: 11, on: 'false' },
+      { label: 'Miền Trung', n: 22, on: 'false' }, { label: 'Miền Nam', n: 19, on: 'true' }
+    ].map(t => ({ ...t, style: tab + (t.on === 'true' ? 'background:#fff;border:2px solid #1c1a16;border-bottom-color:#fff;color:#1c1a16;' : 'background:transparent;border:2px solid transparent;color:#5d574c;') }));
+    const card = 'display:flex;flex-direction:column;gap:10px;align-items:flex-start;padding:16px;border-radius:6px;border:2px solid #1c1a16;color:#1c1a16;cursor:pointer;';
+    const cards = [
+      { name: 'TP. Hồ Chí Minh', total: 11, sub: '11 khu · 7 quán · 0 chờ duyệt', on: 'true', style: card + 'background:#e0eee7;box-shadow:3px 3px 0 #1c1a16;' },
+      { name: 'Cần Thơ', total: 8, sub: '8 khu · chưa có quán', on: 'false', style: card + 'background:#fff;' }
+    ];
+    const chip = 'height:36px;padding:0 12px;border-radius:999px;border:2px solid #1c1a16;font-size:13px;font-weight:600;';
+    const filters = ['Tất cả', 'Đã duyệt', 'Chờ duyệt', 'Phố ẩm thực', 'Chợ', 'Chợ đêm', 'Khu có quán'].map((label, i) => ({ label, on: i === 0 ? 'true' : 'false', style: chip + (i === 0 ? 'background:#1c1a16;color:#fff;' : 'background:#fff;color:#1c1a16;') }));
+    const thumb = (big, hue) => `flex:none;width:${big ? 44 : 32}px;height:${big ? 44 : 32}px;border-radius:6px;border:2px solid #1c1a16;background:repeating-linear-gradient(135deg, ${hue}, ${hue} 6px, #fff 6px, #fff 10px);`;
+    const badgeOn = 'font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;border:1.5px solid #1c1a16;background:#e0eee7;';
+    const khu = (name, meta, quan, open, sel) => ({
+      name, meta, fs: '15px', indent: '0px', lang: '0 / 6', langW: '0%',
+      toggle: quan ? (open ? '▾' : '▸') : '', toggleStyle: 'width:18px;flex:none;font-size:14px;font-weight:800;',
+      thumbStyle: thumb(true, '#d6e6dc'), badge: quan ? `${quan} quán` : '', badgeStyle: quan ? badgeOn : 'display:none;',
+      style: 'display:grid;grid-template-columns:1fr 96px 40px;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid #d9d4ca;' + (sel ? 'background:#e0eee7;' : 'background:#fff;')
+    });
+    const quan = (name, meta) => ({
+      name, meta, fs: '14px', indent: '30px', lang: '6 / 6', langW: '100%', toggle: '', toggleStyle: 'display:none;',
+      thumbStyle: thumb(false, '#f0dccd'), badge: '', badgeStyle: 'display:none;',
+      style: 'display:grid;grid-template-columns:1fr 96px 40px;gap:12px;align-items:center;padding:8px 16px;border-bottom:1px solid #eee9df;background:#f6faf7;border-left:4px solid #00704a;'
+    });
+    const rows = [
+      khu('Phố ẩm thực Vĩnh Khánh', 'Phố ẩm thực · Vĩnh Khánh, Phường Khánh Hội', 7, true, true),
+      quan('Quán Ốc Vũ', '37 Vĩnh Khánh'), quan('Chilli – Lẩu Nướng Tự Chọn', 'Vĩnh Khánh'), quan('Ốc Đào II', 'Vĩnh Khánh'),
+      quan('Quán Ốc Thảo', 'Vĩnh Khánh'), quan('Quán Hỏa', 'Vĩnh Khánh'), quan('Ốc Oanh', '534 Vĩnh Khánh'), quan('Ớt Xiêm Quán', 'Vĩnh Khánh'),
+      khu('Phố ẩm thực Hồ Thị Kỷ', 'Phố ẩm thực · Hồ Thị Kỷ, Phường Bàn Cờ', 0),
+      khu('Khu ẩm thực Chợ Bến Thành', 'Chợ · Lê Lợi, Phường Bến Thành', 0),
+      khu('Phố đi bộ Bùi Viện', 'Phố ẩm thực · Bùi Viện, Phường Bến Thành', 0),
+      khu('Hẻm 200 Xóm Chiếu (Chợ 200)', 'Khu ẩm thực · Xóm Chiếu, Phường Xóm Chiếu', 0),
+      khu('Chợ đêm Hạnh Thông Tây', 'Chợ đêm · Quang Trung, Phường An Hội Tây', 0)
+    ];
+    const pins = [
+      { x: '44%', y: '56%', s: '26px', c: ok, r: '50% 50% 50% 0', t: 'translate(-50%,-50%) rotate(-45deg)' },
+      { x: '40%', y: '52%', s: '12px', c: '#fff', r: '50%', t: 'none' }, { x: '43%', y: '50%', s: '12px', c: '#fff', r: '50%', t: 'none' },
+      { x: '47%', y: '52%', s: '12px', c: '#fff', r: '50%', t: 'none' }, { x: '39%', y: '58%', s: '12px', c: '#fff', r: '50%', t: 'none' },
+      { x: '48%', y: '59%', s: '12px', c: '#fff', r: '50%', t: 'none' }, { x: '42%', y: '62%', s: '12px', c: '#fff', r: '50%', t: 'none' },
+      { x: '46%', y: '63%', s: '12px', c: '#fff', r: '50%', t: 'none' },
+      { x: '30%', y: '28%', s: '20px', c: ok, r: '50% 50% 50% 0', t: 'rotate(-45deg)' }, { x: '24%', y: '40%', s: '20px', c: ok, r: '50% 50% 50% 0', t: 'rotate(-45deg)' },
+      { x: '62%', y: '20%', s: '20px', c: ok, r: '50% 50% 50% 0', t: 'rotate(-45deg)' }, { x: '70%', y: '42%', s: '20px', c: ok, r: '50% 50% 50% 0', t: 'rotate(-45deg)' },
+      { x: '18%', y: '70%', s: '20px', c: ok, r: '50% 50% 50% 0', t: 'rotate(-45deg)' }, { x: '76%', y: '74%', s: '20px', c: ok, r: '50% 50% 50% 0', t: 'rotate(-45deg)' }
+    ];
+    const info = [
+      { k: 'Khu ẩm thực', v: '11 (6 phố · 3 chợ · 2 chợ đêm)' }, { k: 'Quán', v: '7, đều ở Vĩnh Khánh' },
+      { k: 'Bản dịch đủ 6 thứ tiếng', v: '7 / 18 điểm' }, { k: 'Tour', v: '1 (Food Tour Vĩnh Khánh)' }
+    ];
+    return { stats, tabs, cards, filters, rows, pins, info };
+  }
+}
+</script>
+</body>
+</html>

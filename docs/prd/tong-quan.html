@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PRD: Food Guide (Thuyết Minh Ẩm Thực)</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #faf6ee;
+      --surface: #fff;
+      --ink: #1c1a16;
+      --muted: #5d574c;
+      --green: #00704a;
+      --tint: #edf5ef;
+      --line: #d8d2c7;
+      --focus: #c8431f;
+      --radius: 6px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 1rem/1.65 system-ui, "Segoe UI", sans-serif;
+    }
+
+    a { color: var(--green); text-underline-offset: .18em; }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    h1, h2, h3, h4 { line-height: 1.24; scroll-margin-block-start: 1rem; }
+    h1 { margin: 0 0 1rem; font-size: clamp(1.9rem, 3.5vw, 2.65rem); }
+    h2 {
+      margin: 2.4rem 0 .85rem;
+      padding-bottom: .5rem;
+      border-bottom: 2px solid var(--line);
+      color: var(--green);
+      font-size: clamp(1.35rem, 2.25vw, 1.7rem);
+    }
+
+    h3 { margin: 1.65rem 0 .55rem; font-size: 1.2rem; }
+    h4 { margin: 1.35rem 0 .5rem; font-size: 1.04rem; }
+    p, main ul, main ol { margin: 0 0 1rem; }
+    main ul, main ol { padding-inline-start: 1.5rem; }
+    main li + li { margin-top: .35rem; }
+    main { min-width: 0; overflow-wrap: anywhere; }
+    main :target { text-decoration: underline; text-underline-offset: .2em; }
+
+    .shell { width: min(76rem, calc(100% - 3rem)); margin-inline: auto; }
+    .site-header { background: var(--green); border-bottom: 2px solid var(--ink); }
+    .top-nav { display: flex; flex-wrap: wrap; gap: .25rem .55rem; padding-block: .6rem; }
+    .top-nav a {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      padding: .35rem .8rem;
+      border-radius: var(--radius);
+      color: var(--surface);
+      font-weight: 650;
+    }
+    .top-nav a[aria-current="page"] { background: var(--surface); color: var(--green); }
+    .top-nav a:focus-visible { outline-color: var(--surface); }
+    .skip-link {
+      position: fixed;
+      z-index: 2;
+      inset: .5rem auto auto .5rem;
+      padding: .65rem 1rem;
+      border: 2px solid var(--ink);
+      background: var(--surface);
+      transform: translateY(-150%);
+    }
+    .skip-link:focus { transform: none; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+      gap: clamp(1.5rem, 3vw, 3rem);
+      padding-block: 2rem 4rem;
+    }
+    .sidebar { align-self: start; position: sticky; top: 1rem; min-width: 0; }
+    .toc {
+      margin-inline-end: 3px;
+      border: 2px solid var(--ink);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: 3px 3px var(--ink);
+    }
+    .toc-title { margin: 0; }
+    .toc-title, .toc summary { padding: .65rem .85rem; font-weight: 750; }
+    .toc summary { cursor: pointer; }
+    .toc nav { padding: .15rem .75rem .6rem; overflow-wrap: anywhere; }
+    .toc ul { margin: 0; padding: 0; list-style: none; }
+    .toc li ul { margin-inline-start: .55rem; padding-inline-start: .55rem; border-inline-start: 1px solid var(--line); }
+    .toc a { display: block; padding: .35rem .15rem; font-size: .925rem; line-height: 1.4; }
+    @media (min-width: 800px) {
+      .toc-mobile { display: none; }
+      .toc nav { max-height: calc(100dvh - 10rem); overflow: auto; scrollbar-gutter: stable; }
+    }
+
+    .table-scroll {
+      margin-block: 1rem 1.45rem;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: .955rem; }
+    .table-wide table { min-width: 40rem; }
+    .table-extra-wide table { min-width: 46rem; }
+    th, td { padding: .65rem .8rem; text-align: left; vertical-align: top; }
+    .align-center { text-align: center; }
+    th { background: var(--tint); }
+    th[scope="row"] { width: 1%; min-width: 7rem; }
+    tr + tr > *, thead + tbody tr:first-child > * { border-top: 1px solid var(--line); }
+    tbody tr:nth-child(even) td { background: #fdfbf6; }
+    code { font: .9em ui-monospace, Consolas, monospace; background: var(--tint); padding: .08em .25em; border-radius: 3px; }
+    pre { padding: .85rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--tint); white-space: pre-wrap; }
+    pre code { padding: 0; }
+    .checklist-item { list-style: none; position: relative; }
+    .checklist-item input { position: absolute; inset: .35em auto auto -1.45rem; margin: 0; accent-color: var(--green); }
+
+    .intro { max-width: 58ch; color: var(--muted); }
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.15rem; margin-inline-end: 3px; }
+    .card {
+      display: block;
+      padding: 1.15rem 1.25rem;
+      border: 2px solid var(--ink);
+      border-radius: var(--radius);
+      box-shadow: 3px 3px var(--ink);
+      background: var(--surface);
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .card:hover { background: var(--tint); }
+    .card h3 { margin: 0 0 .55rem; color: var(--green); text-decoration: underline; text-underline-offset: .18em; }
+    .card p { margin: 0; color: var(--muted); }
+
+    @media (max-width: 799px) {
+      .shell { width: calc(100% - 2rem); }
+      .layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding-block-start: 1.25rem; }
+      .sidebar { position: static; }
+      .toc-desktop { display: none; }
+      .toc nav { padding-bottom: .75rem; }
+      .toc a { display: flex; align-items: center; min-height: 44px; }
+      .top-nav a { padding-inline: .55rem; }
+      .cards { grid-template-columns: minmax(0, 1fr); }
+      .table-wide table { min-width: 35rem; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#noi-dung">Chuyển đến nội dung</a>
+  <header class="site-header">
+    <nav class="shell top-nav" aria-label="Tài liệu PRD">
+      <a href="index.html">Mục lục</a>
+      <a href="web.html">PRD web</a>
+      <a href="tong-quan.html" aria-current="page">PRD tổng</a>
+    </nav>
+  </header>
+  <div class="shell layout">
+    <aside class="sidebar">
+      <div class="toc toc-desktop">
+        <p class="toc-title">Mục lục trang</p>
+        <nav aria-label="Mục lục trang">
+          <ul>
+            <li><a href="#1-tổng-quan-và-vấn-đề">1. Tổng quan và vấn đề</a></li>
+            <li><a href="#2-người-dùng">2. Người dùng</a></li>
+            <li><a href="#3-phạm-vi">3. Phạm vi</a></li>
+            <li><a href="#4-danh-sách-chức-năng">4. Danh sách chức năng</a>
+              <ul>
+                <li><a href="#41-app-khách">4.1. App khách</a>
+                  <ul>
+                    <li><a href="#f-01">F-01 Tải danh sách POI, dùng cache khi mất mạng</a></li>
+                    <li><a href="#f-02">F-02 Bản đồ</a></li>
+                    <li><a href="#f-03">F-03 Theo dõi GPS</a></li>
+                    <li><a href="#f-04">F-04 Báo &quot;đang đến gần&quot;</a></li>
+                    <li><a href="#f-05">F-05 Tự thuyết minh khi vào geofence</a></li>
+                    <li><a href="#f-06">F-06 Hàng chờ audio và TTS</a></li>
+                    <li><a href="#f-07">F-07 Danh sách POI (tab POI)</a></li>
+                    <li><a href="#f-08">F-08 Chi tiết POI và nghe lại</a></li>
+                    <li><a href="#f-09">F-09 Quét QR trong app</a></li>
+                    <li><a href="#f-10">F-10 Deep link <code>foodguide://poi/{id}</code></a></li>
+                    <li><a href="#f-11">F-11 Tour</a></li>
+                    <li><a href="#f-12">F-12 Cài đặt: ngôn ngữ và bán kính</a></li>
+                    <li><a href="#f-13">F-13 Analytics ẩn danh</a></li>
+                  </ul>
+                </li>
+                <li><a href="#42-webadmin">4.2. WebAdmin</a>
+                  <ul>
+                    <li><a href="#f-20">F-20 Đăng nhập, đăng xuất, chặn trang</a></li>
+                    <li><a href="#f-21">F-21 Tổng quan</a></li>
+                    <li><a href="#f-22">F-22 Quản lý điểm đến (POI)</a></li>
+                    <li><a href="#f-23">F-23 Nội dung thuyết minh và tự dịch</a></li>
+                    <li><a href="#f-24">F-24 Quản lý Audio</a></li>
+                    <li><a href="#f-25">F-25 Quản lý tour</a></li>
+                    <li><a href="#f-26">F-26 Mã QR</a></li>
+                    <li><a href="#f-27">F-27 Ngôn ngữ</a></li>
+                    <li><a href="#f-28">F-28 Tài khoản</a></li>
+                    <li><a href="#f-29">F-29 Thống kê</a></li>
+                    <li><a href="#f-30">F-30 Giám sát</a></li>
+                  </ul>
+                </li>
+                <li><a href="#43-api-và-web-công-khai">4.3. API và web công khai</a>
+                  <ul>
+                    <li><a href="#f-40">F-40 Xác thực và phân quyền</a></li>
+                    <li><a href="#f-41">F-41 Landing page <code>/p/{id}?lang=</code></a></li>
+                    <li><a href="#f-42">F-42 Ảnh QR</a></li>
+                    <li><a href="#f-43">F-43 TTS server (Azure, tuỳ chọn)</a></li>
+                    <li><a href="#f-44">F-44 Analytics</a></li>
+                    <li><a href="#f-45">F-45 Khởi tạo dữ liệu</a></li>
+                  </ul>
+                </li>
+              </ul>
+            </li>
+            <li><a href="#5-user-flow-chính">5. User flow chính</a></li>
+            <li><a href="#6-yêu-cầu-phi-chức-năng">6. Yêu cầu phi chức năng</a></li>
+            <li><a href="#7-checklist-test-thực-địa-vĩnh-khánh">7. Checklist test thực địa Vĩnh Khánh</a></li>
+            <li><a href="#8-màn-hình-app-cho-figma">8. Màn hình app cho Figma</a></li>
+            <li><a href="#9-rủi-ro-và-câu-hỏi-mở">9. Rủi ro và câu hỏi mở</a></li>
+          </ul>
+        </nav>
+      </div>
+      <details class="toc toc-mobile">
+        <summary>Mục lục trang</summary>
+        <nav aria-label="Mục lục trang">
+          <ul>
+            <li><a href="#1-tổng-quan-và-vấn-đề">1. Tổng quan và vấn đề</a></li>
+            <li><a href="#2-người-dùng">2. Người dùng</a></li>
+            <li><a href="#3-phạm-vi">3. Phạm vi</a></li>
+            <li><a href="#4-danh-sách-chức-năng">4. Danh sách chức năng</a>
+              <ul>
+                <li><a href="#41-app-khách">4.1. App khách</a>
+                  <ul>
+                    <li><a href="#f-01">F-01 Tải danh sách POI, dùng cache khi mất mạng</a></li>
+                    <li><a href="#f-02">F-02 Bản đồ</a></li>
+                    <li><a href="#f-03">F-03 Theo dõi GPS</a></li>
+                    <li><a href="#f-04">F-04 Báo &quot;đang đến gần&quot;</a></li>
+                    <li><a href="#f-05">F-05 Tự thuyết minh khi vào geofence</a></li>
+                    <li><a href="#f-06">F-06 Hàng chờ audio và TTS</a></li>
+                    <li><a href="#f-07">F-07 Danh sách POI (tab POI)</a></li>
+                    <li><a href="#f-08">F-08 Chi tiết POI và nghe lại</a></li>
+                    <li><a href="#f-09">F-09 Quét QR trong app</a></li>
+                    <li><a href="#f-10">F-10 Deep link <code>foodguide://poi/{id}</code></a></li>
+                    <li><a href="#f-11">F-11 Tour</a></li>
+                    <li><a href="#f-12">F-12 Cài đặt: ngôn ngữ và bán kính</a></li>
+                    <li><a href="#f-13">F-13 Analytics ẩn danh</a></li>
+                  </ul>
+                </li>
+                <li><a href="#42-webadmin">4.2. WebAdmin</a>
+                  <ul>
+                    <li><a href="#f-20">F-20 Đăng nhập, đăng xuất, chặn trang</a></li>
+                    <li><a href="#f-21">F-21 Tổng quan</a></li>
+                    <li><a href="#f-22">F-22 Quản lý điểm đến (POI)</a></li>
+                    <li><a href="#f-23">F-23 Nội dung thuyết minh và tự dịch</a></li>
+                    <li><a href="#f-24">F-24 Quản lý Audio</a></li>
+                    <li><a href="#f-25">F-25 Quản lý tour</a></li>
+                    <li><a href="#f-26">F-26 Mã QR</a></li>
+                    <li><a href="#f-27">F-27 Ngôn ngữ</a></li>
+                    <li><a href="#f-28">F-28 Tài khoản</a></li>
+                    <li><a href="#f-29">F-29 Thống kê</a></li>
+                    <li><a href="#f-30">F-30 Giám sát</a></li>
+                  </ul>
+                </li>
+                <li><a href="#43-api-và-web-công-khai">4.3. API và web công khai</a>
+                  <ul>
+                    <li><a href="#f-40">F-40 Xác thực và phân quyền</a></li>
+                    <li><a href="#f-41">F-41 Landing page <code>/p/{id}?lang=</code></a></li>
+                    <li><a href="#f-42">F-42 Ảnh QR</a></li>
+                    <li><a href="#f-43">F-43 TTS server (Azure, tuỳ chọn)</a></li>
+                    <li><a href="#f-44">F-44 Analytics</a></li>
+                    <li><a href="#f-45">F-45 Khởi tạo dữ liệu</a></li>
+                  </ul>
+                </li>
+              </ul>
+            </li>
+            <li><a href="#5-user-flow-chính">5. User flow chính</a></li>
+            <li><a href="#6-yêu-cầu-phi-chức-năng">6. Yêu cầu phi chức năng</a></li>
+            <li><a href="#7-checklist-test-thực-địa-vĩnh-khánh">7. Checklist test thực địa Vĩnh Khánh</a></li>
+            <li><a href="#8-màn-hình-app-cho-figma">8. Màn hình app cho Figma</a></li>
+            <li><a href="#9-rủi-ro-và-câu-hỏi-mở">9. Rủi ro và câu hỏi mở</a></li>
+          </ul>
+        </nav>
+      </details>
+    </aside>
+    <main>
+<h1 id="noi-dung" tabindex="-1">PRD: Food Guide (Thuyết Minh Ẩm Thực)</h1>
+
+<div class="table-scroll" tabindex="0" role="region" aria-labelledby="noi-dung">
+<table>
+  <tbody>
+    <tr><th scope="row">Phiên bản</th><td>1.0, viết lại từ code ngày 2026-12-03</td></tr>
+    <tr><th scope="row">Trạng thái</th><td>Mô tả <strong>sản phẩm hiện có</strong>. Mục nào chưa làm thì ghi rõ &quot;chưa làm&quot;.</td></tr>
+    <tr><th scope="row">Sơ đồ</th><td><a href="../diagrams.md">diagrams.md</a> (kiến trúc, use case, activity, sequence, ERD)</td></tr>
+    <tr><th scope="row">PRD web</th><td><a href="../prd/index.html">WebAdmin, trang QR công khai và API</a></td></tr>
+    <tr><th scope="row">Dùng cho</th><td>(1) thiết kế lại UI app trên Figma, (2) checklist khi test thật ở phố Vĩnh Khánh</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Mục lục: <a href="#1-tổng-quan-và-vấn-đề">1. Tổng quan</a> · <a href="#2-người-dùng">2. Người dùng</a> · <a href="#3-phạm-vi">3. Phạm vi</a> · <a href="#4-danh-sách-chức-năng">4. Chức năng</a> · <a href="#5-user-flow-chính">5. User flow</a> · <a href="#6-yêu-cầu-phi-chức-năng">6. Phi chức năng</a> · <a href="#7-checklist-test-thực-địa-vĩnh-khánh">7. Checklist thực địa</a> · <a href="#8-màn-hình-app-cho-figma">8. Màn hình cho Figma</a> · <a href="#9-rủi-ro-và-câu-hỏi-mở">9. Rủi ro và câu hỏi</a></p>
+
+<h2 id="1-tổng-quan-và-vấn-đề">1. Tổng quan và vấn đề</h2>
+
+<p><strong>Vấn đề.</strong> Khách đi phố ẩm thực (ví dụ phố Vĩnh Khánh, Quận 4, TP.HCM) không biết câu chuyện và món nổi bật của từng quán, nhất là khách nước ngoài. Biển hiệu chỉ có tiếng Việt, chủ quán không có thời gian giới thiệu.</p>
+
+<p><strong>Giải pháp.</strong> Một hệ thống thuyết minh âm thanh theo vị trí:</p>
+
+<ul>
+  <li><strong>App khách</strong> (.NET MAUI, Android/iOS/Windows): bản đồ các quán (POI); khi khách đi vào bán kính (geofence) của một quán, app <strong>tự phát thuyết minh</strong> theo ngôn ngữ khách chọn. App ưu tiên MP3 từ server và dùng giọng đọc (TTS) của thiết bị khi không tải hoặc không phát được MP3. Khách cũng có thể quét QR ở quán, xem danh sách quán, xem tour.</li>
+  <li><strong>WebAdmin</strong> (Blazor Server): Admin và chủ quán (Staff) quản lý quán, nội dung thuyết minh (tự dịch sang 6 thứ tiếng), tour, mã QR, tài khoản, thống kê.</li>
+  <li><strong>Web API</strong> (ASP.NET Core + SQLite): nguồn dữ liệu chung, có trang landing <code>/p/{id}</code> cho người quét QR bằng camera thường.</li>
+</ul>
+
+<p><strong>Dữ liệu mẫu</strong> (tạo khi DB mới): khu &quot;Phố ẩm thực Vĩnh Khánh&quot; (bán kính 80 m) và 7 quán thật trong khu (toạ độ gần đúng, bán kính 25 m), thuyết minh sẵn 6 ngôn ngữ, 1 tour &quot;Food Tour Vĩnh Khánh – Từ đầu phố đến cuối phố&quot; qua 7 quán (khoảng 740 m theo đường đi bộ khi app định tuyến; trang Tour của WebAdmin chỉ ước lượng đường thẳng giữa các điểm nên hiện ≈ 550 m).</p>
+
+<p><strong>Mục tiêu đo được</strong> (dùng số liệu sẵn có trong trang Thống kê/Giám sát):</p>
+
+<ul>
+  <li>Số thiết bị (guest session) dùng app, số lượt mở app, quét QR, nghe thuyết minh.</li>
+  <li>Top 5 quán được nghe nhiều nhất, thời gian nghe trung bình mỗi quán.</li>
+</ul>
+
+<h2 id="2-người-dùng">2. Người dùng</h2>
+
+<p>Role lấy theo code: tài khoản chỉ có <code>Admin</code> và <code>Staff</code>; khách không có tài khoản.</p>
+
+<div class="table-scroll table-wide" tabindex="0" role="region" aria-labelledby="2-người-dùng">
+<table>
+  <thead>
+    <tr><th scope="col">Persona</th><th scope="col">Mô tả</th><th scope="col">Cần gì</th><th scope="col">Dùng</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Khách tham quan</strong> (Việt hoặc nước ngoài)</td><td>Đi bộ dọc phố, cầm điện thoại, có thể mạng 4G yếu</td><td>Nghe giới thiệu quán bằng tiếng của mình mà không phải thao tác nhiều</td><td>App khách, landing page</td></tr>
+    <tr><td><strong>Staff</strong> (chủ quầy)</td><td>Được Admin tạo tài khoản và <strong>gán đúng 1 quán</strong> (<code>PoiId</code>)</td><td>Sửa thông tin, ảnh, nội dung thuyết minh, in QR của quán mình</td><td>WebAdmin (trang Điểm đến, Nội dung thuyết minh, Audio, Tour (chỉ xem), Mã QR)</td></tr>
+    <tr><td><strong>Admin</strong></td><td>Người vận hành hệ thống</td><td>Toàn quyền: quán, tour, ngôn ngữ, tài khoản, thống kê, giám sát</td><td>WebAdmin, Swagger</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="3-phạm-vi">3. Phạm vi</h2>
+
+<p><strong>Trong phạm vi (đã có trong code):</strong></p>
+
+<ul>
+  <li>App: bản đồ, theo dõi GPS (có hỗ trợ chạy nền trên Android/iOS), tự thuyết minh khi vào geofence và nghe lại (MP3 từ server, TTS thiết bị dự phòng), danh sách/chi tiết quán, quét QR, deep link <code>foodguide://poi/{id}</code>, bản đồ lộ trình đi bộ của tour, 6 ngôn ngữ, cache POI khi mất mạng, analytics ẩn danh.</li>
+  <li>WebAdmin: đăng nhập, POI + ảnh, thuyết minh + tự dịch, nghe thử, tour, QR, ngôn ngữ, tài khoản, thống kê, giám sát.</li>
+  <li>API: JWT + phân quyền theo role và POI được gán, landing page QR, ảnh QR, TTS server qua Azure (tuỳ chọn), seed dữ liệu Vĩnh Khánh.</li>
+</ul>
+
+<p><strong>Ngoài phạm vi / chưa làm:</strong></p>
+
+<ul>
+  <li>Tài khoản khách, đăng nhập khách, đánh giá/bình luận, đặt món, thanh toán.</li>
+  <li>Landing page <strong>không đọc thành tiếng</strong> (chỉ hiện chữ).</li>
+  <li>Bản đồ offline: tile bản đồ và thư viện Leaflet tải từ internet; mất mạng thì bản đồ trống (danh sách POI vẫn có từ cache).</li>
+  <li>Cache tour offline: tour chỉ tải từ API.</li>
+  <li>Trường <code>Priority</code> của POI do API tự tính (khu ẩm thực <code>1</code>, quán/điểm lẻ <code>2</code> để quán thắng khu khi khách đứng trong bán kính quán), chưa có chỗ nhập tay.</li>
+  <li>Deploy demo công khai, Docker.</li>
+</ul>
+
+<h2 id="4-danh-sách-chức-năng">4. Danh sách chức năng</h2>
+
+<p>Mỗi chức năng có user story và tiêu chí đạt kiểm được. Số liệu (giây, mét) là hằng số trong code tại thời điểm viết.</p>
+
+<h3 id="41-app-khách">4.1. App khách</h3>
+
+<h4 id="f-01">F-01 Tải danh sách POI, dùng cache khi mất mạng</h4>
+
+<p><em>Là khách, tôi muốn app có danh sách quán ngay cả khi mạng chập chờn.</em></p>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Given có mạng, When mở app, Then app gọi <code>GET /api/poi</code>, chỉ nhận quán <code>IsActive</code>, lưu bản sao vào <code>poi-cache.json</code>, dòng trạng thái ghi &quot;Đã tải N POI&quot;.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Given không có mạng hoặc API lỗi (timeout 12 s), When mở app, Then app đọc cache và dòng trạng thái ghi &quot;Đã tải N POI (cache)&quot;.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Given chưa từng có cache và không có mạng, Then danh sách rỗng (không crash).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> POI có toạ độ sai (ngoài -90..90 / -180..180) bị bỏ qua.</li>
+</ul>
+
+<h4 id="f-02">F-02 Bản đồ</h4>
+
+<p><em>Là khách, tôi muốn thấy mình và các quán trên bản đồ.</em></p>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Bản đồ Leaflet (tile OpenStreetMap) hiện marker đỏ cho mỗi quán và vòng geofence (vẽ tối thiểu 80 m để dễ thấy).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Quán gần nhất có marker cam to hơn, popup &quot;POI gần nhất&quot;.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Khi đang theo dõi, chấm xanh là vị trí khách; bản đồ đi theo vị trí mỗi ~4 s.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Chạm một quán ở tab POI rồi quay về Trang chủ: bản đồ nhảy tới quán đó.</li>
+</ul>
+
+<h4 id="f-03">F-03 Theo dõi GPS</h4>
+
+<p><em>Là khách, tôi muốn bật/tắt việc app theo dõi vị trí của mình.</em></p>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Bấm &quot;Bắt đầu theo dõi&quot;: nếu chưa cấp quyền vị trí thì hiện &quot;Bạn chưa cấp quyền vị trí&quot; và không bắt đầu.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Khi đã bắt đầu: hiện tem <strong>LIVE</strong>. Android theo dõi nền qua foreground service có thông báo. iOS bật cập nhật vị trí nền và xin quyền &quot;Luôn luôn&quot; nếu hiện có quyền &quot;Khi dùng app&quot;; app khai báo chế độ nền cho vị trí và audio (chưa kiểm trên iPhone thật).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Android/iOS lấy vị trí mới nhất từ dịch vụ theo dõi khi dịch vụ đang chạy. Khi dùng GPS trực tiếp, app thử 2 lần (mỗi lần tối đa 6 s) rồi dùng vị trí cũ nếu dưới 2 phút. Sau 3 lần liên tiếp không có vị trí, app báo &quot;Tín hiệu GPS chưa ổn định...&quot;.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Thẻ &quot;POI gần nhất&quot; hiện tên quán + &quot;Cách bạn khoảng X m&quot;, tem <strong>GẦN NHẤT</strong>; khi chưa có thì tem <strong>ĐANG CHỜ</strong>, nút xem chi tiết bị tắt.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Bấm &quot;Dừng theo dõi&quot;: tắt LIVE, dừng audio, xoá hàng chờ, tắt dịch vụ theo dõi vị trí, hiện &quot;Đã dừng theo dõi&quot;.</li>
+</ul>
+
+<h4 id="f-04">F-04 Báo &quot;đang đến gần&quot;</h4>
+
+<p><em>Là khách, tôi muốn biết mình sắp tới một quán.</em></p>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Khi còn ngoài geofence nhưng đã vào vùng báo gần, app hiện &quot;Bạn đang đến gần: {tên} ({m}m)&quot;. Vùng báo gần dùng <code>NearRadiusMeters</code> nếu lớn hơn 0, nếu không thì dùng bán kính geofence đang áp dụng + 50 m.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Cùng một quán không báo lại trong 20 s.</li>
+</ul>
+
+<h4 id="f-05">F-05 Tự thuyết minh khi vào geofence</h4>
+
+<p><em>Là khách, tôi muốn app tự đọc giới thiệu khi tôi bước tới quán, không cần bấm gì.</em></p>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Given đang theo dõi, When khoảng cách tới quán ≤ bán kính đang áp dụng (F-12), Then app chọn <strong>một</strong> quán: Priority cao hơn trước, rồi gần hơn (lệch ≤ 3 m coi như bằng, giữ quán đang chọn).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Khi đang ở quán A mà quán B trở nên tốt hơn, app chỉ đổi sang B nếu B dẫn đầu liên tục ≥ 2 s (chống nhảy do GPS rung).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Chỉ phát khi <strong>vừa bước vào</strong> vùng và đã qua <strong>30 s</strong> từ lần phát trước của quán đó; đứng yên trong vùng không phát lặp.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Text dự phòng cho TTS: ngôn ngữ đang chọn → tiếng Việt → bản dịch bất kỳ → <code>Description</code>. Nếu thiếu cả MP3 lẫn text thì không có bài để phát.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Nhãn geofence: &quot;Đã vào vùng geofence: {tên} ({m}m)&quot; (xanh) hoặc &quot;Chưa vào vùng geofence&quot; (cam).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Gửi analytics <code>enter_poi</code> khi kích hoạt thuyết minh và <code>listen</code> với số giây thực nghe nếu đã phát ít nhất 1 s.</li>
+</ul>
+
+<h4 id="f-06">F-06 Hàng chờ audio và TTS</h4>
+
+<p><em>Là khách, tôi muốn nghe từng bài một, không bị đọc chồng hoặc đọc lặp.</em></p>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Chỉ phát một bài tại một thời điểm, theo thứ tự.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Bỏ qua nếu cùng quán + ngôn ngữ đang phát, vừa xếp hàng dưới 10 s, hoặc vừa phát xong dưới 20 s.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Bỏ job đã chờ quá 15 s hoặc không còn là quán hiện tại.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> App tải MP3 qua <code>GET /api/Audio/{poiId}/{lang}</code> (timeout 5 s). Nếu không tải hoặc không phát được MP3, app đọc nội dung bằng TTS của thiết bị khi có text.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Android: xin audio focus trước khi phát; mất focus (vd có cuộc gọi) thì dừng bài đang phát.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Khi audio bắt đầu: hiện thẻ <strong>ĐANG THUYẾT MINH</strong> + tên quán + nút <strong>Dừng</strong> (cao ≥ 48 dp). Khi phát MP3, thẻ hiện thêm tiến độ và thời lượng. Bấm Dừng hoặc rời trang thì dừng phát và ẩn thẻ.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Nếu TTS &quot;xong&quot; quá nhanh so với độ dài text (thiết bị không có giọng), không đánh dấu đã phát để lần sau thử lại.</li>
+</ul>
+
+<h4 id="f-07">F-07 Danh sách POI (tab POI)</h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Mỗi thẻ: ảnh (hoặc ô thay thế khi không có ảnh), tên, mô tả theo ngôn ngữ đang chọn, khoảng cách (&quot;Chưa rõ&quot; nếu không có quyền/vị trí; hiển thị m hoặc km), nhãn ngôn ngữ.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Không có quán: hiện dòng &quot;không có dữ liệu&quot;.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Chạm thẻ: mở trang chi tiết quán.</li>
+</ul>
+
+<h4 id="f-08">F-08 Chi tiết POI và nghe lại</h4>
+
+<p><em>Là khách, tôi muốn đọc và nghe lại giới thiệu của một quán bất kỳ.</em></p>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Hiện tên, ảnh (nếu có), mô tả theo ngôn ngữ, ngôn ngữ đang dùng, khoảng cách (&quot;chưa xác định&quot; nếu không biết).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Mở trang <strong>không tự phát</strong>; trạng thái &quot;SẴN SÀNG&quot;.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> &quot;Nghe lại&quot; ưu tiên MP3 từ server theo ngôn ngữ chọn trên trang chi tiết, dùng TTS thiết bị khi tải hoặc phát MP3 lỗi. Trạng thái chuyển từ &quot;ĐANG TẢI…&quot; sang &quot;ĐANG PHÁT&quot;, rồi &quot;ĐÃ PHÁT XONG&quot;, &quot;ĐÃ DỪNG&quot;, &quot;CHƯA CÓ BÀI ĐỌC&quot; hoặc &quot;LỖI ÂM THANH&quot; tuỳ kết quả.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Nghe ≥ 1 s thì gửi analytics <code>listen</code> kèm số giây thực nghe.</li>
+</ul>
+
+<h4 id="f-09">F-09 Quét QR trong app</h4>
+
+<p><em>Là khách, tôi muốn quét mã ở quán để mở đúng quán đó.</em></p>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Bấm &quot;Quét QR&quot;: xin quyền camera; từ chối thì báo &quot;Bạn chưa cấp quyền camera&quot;.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Nhận các dạng: <code>5</code>, <code>POI:5</code>, đường dẫn hoặc URL có đường dẫn <code>/p/5</code> hoặc <code>/poi/5</code>, và <code>foodguide://poi/5</code>.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Mã sai báo &quot;Mã QR không hợp lệ&quot;. Không tải được quán thì báo lỗi và cho quét lại.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Khi tải được quán, app ghi <code>qr_scan</code>, đóng màn hình quét, chuyển sang tab POI và mở thẳng chi tiết quán.</li>
+</ul>
+
+<h4 id="f-10">F-10 Deep link <code>foodguide://poi/{id}</code></h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Android và iOS đăng ký scheme <code>foodguide</code>. Mở link khi app đang tắt hoặc đang chạy đều mở chi tiết đúng quán.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Link sai định dạng hoặc quán không tồn tại: không làm gì (không crash).</li>
+</ul>
+
+<h4 id="f-11">F-11 Tour</h4>
+
+<p><em>Là khách, tôi muốn đi theo một lộ trình gợi ý.</em></p>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Tab Tour liệt kê tour đang hoạt động; không có tour thì hiện dòng &quot;không có dữ liệu&quot;; lỗi mạng thì hiện hộp thoại lỗi.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Chi tiết tour hiện tên, mô tả, các điểm theo thứ tự, bản đồ lộ trình đi bộ, tổng quãng đường, thời gian dự kiến và độ dài từng chặng khi có dữ liệu.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> App lấy đường đi bộ giữa các điểm từ OSRM. Nếu dịch vụ lỗi hoặc quá 5 s, app nối thẳng các điểm có toạ độ, ghi &quot;LỘ TRÌNH ƯỚC LƯỢNG&quot; và cho thử lại.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Chạm một điểm trong danh sách để đưa bản đồ tới điểm đó. Nút &quot;Chi tiết&quot; mở trang quán.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Chưa làm: đánh dấu điểm đã đi.</li>
+</ul>
+
+<h4 id="f-12">F-12 Cài đặt: ngôn ngữ và bán kính</h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Chọn 1 trong 6 ngôn ngữ: Tiếng Việt, English, 中文, 한국어, 日本語, Français; bấm &quot;Lưu cài đặt&quot; thì chữ trên app, tab và nội dung thuyết minh đổi theo.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> <strong>Theo từng quán</strong> (mặc định) dùng <code>RadiusMeters</code> hợp lệ của quán hoặc 30 m nếu giá trị thiếu hoặc không hợp lệ. <strong>Tuỳ chỉnh</strong> cho nhập hoặc kéo từ 10 đến 200 m và áp dụng bán kính đó cho mọi quán.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Bán kính đã lưu dùng để phát hiện vào geofence và vẽ vòng trên bản đồ. App báo nếu giá trị tuỳ chỉnh nằm ngoài khoảng cho phép, hoặc xác nhận chế độ bán kính sau khi lưu.</li>
+</ul>
+
+<h4 id="f-13">F-13 Analytics ẩn danh</h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Mỗi máy có một <code>guest_session_id</code> (GUID) lưu trong Preferences, gửi qua header <code>X-Guest-Session-Id</code>; không gửi tên, email, số điện thoại.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Sự kiện: <code>app_open</code>, <code>location</code> (mỗi 15 s khi theo dõi; server bỏ nếu dưới 30 s), <code>enter_poi</code>, <code>listen</code>, <code>qr_scan</code>.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Gửi lỗi thì bỏ qua, không làm gián đoạn khách.</li>
+</ul>
+
+<h3 id="42-webadmin">4.2. WebAdmin</h3>
+
+<div class="table-scroll table-wide" tabindex="0" role="region" aria-labelledby="42-webadmin">
+<table>
+  <thead>
+    <tr><th scope="col">Mã</th><th scope="col">Trang</th><th scope="col" class="align-center">Admin</th><th scope="col" class="align-center">Staff</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>F-20</td><td>Đăng nhập <code>/login</code></td><td class="align-center">✓</td><td class="align-center">✓</td></tr>
+    <tr><td>F-21</td><td>Tổng quan <code>/</code></td><td class="align-center">✓</td><td class="align-center">✓</td></tr>
+    <tr><td>F-22</td><td>Điểm đến <code>/pois</code></td><td class="align-center">Tất cả, tạo/xoá</td><td class="align-center">Chỉ quán được gán, sửa</td></tr>
+    <tr><td>F-23</td><td>Nội dung thuyết minh <code>/translations</code></td><td class="align-center">✓</td><td class="align-center">Quán được gán</td></tr>
+    <tr><td>F-24</td><td>Quản lý Audio <code>/audio</code></td><td class="align-center">✓</td><td class="align-center">Quán được gán</td></tr>
+    <tr><td>F-25</td><td>Tour <code>/tours</code></td><td class="align-center">Tạo/sửa/xoá</td><td class="align-center">Chỉ xem</td></tr>
+    <tr><td>F-26</td><td>Mã QR <code>/qr</code></td><td class="align-center">✓</td><td class="align-center">Quán được gán</td></tr>
+    <tr><td>F-27</td><td>Ngôn ngữ <code>/languagesetting</code></td><td class="align-center">✓</td><td class="align-center">✗</td></tr>
+    <tr><td>F-28</td><td>Tài khoản <code>/users</code></td><td class="align-center">✓</td><td class="align-center">✗</td></tr>
+    <tr><td>F-29</td><td>Thống kê <code>/analytics</code></td><td class="align-center">✓</td><td class="align-center">✗</td></tr>
+    <tr><td>F-30</td><td>Giám sát <code>/monitoring</code></td><td class="align-center">✓</td><td class="align-center">✗</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4 id="f-20">F-20 Đăng nhập, đăng xuất, chặn trang</h4>
+
+<p><em>Là Admin/Staff, tôi muốn đăng nhập để quản lý nội dung.</em></p>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Sai tài khoản/mật khẩu: &quot;Tên đăng nhập hoặc mật khẩu không đúng.&quot;; tài khoản bị khoá: &quot;Tài khoản đã bị khóa. Liên hệ Admin để mở khóa.&quot;</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Đúng: nhận JWT (mặc định 480 phút), chuyển tới <code>/pois</code>.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Chưa đăng nhập mà vào trang bất kỳ: chuyển về <code>/login</code>. Staff vào trang chỉ dành cho Admin: &quot;Bạn không có quyền truy cập trang này.&quot;; menu ẩn các mục Admin.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Tải lại trang (F5) thì phải đăng nhập lại (phiên lưu trong bộ nhớ, không có cookie).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Đăng xuất: về <code>/login</code>.</li>
+</ul>
+
+<h4 id="f-21">F-21 Tổng quan</h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Lối tắt tới các trang: Điểm đến, Nội dung thuyết minh, Audio, Mã QR, Tour, Ngôn ngữ, Giám sát, Thống kê.</li>
+</ul>
+
+<h4 id="f-22">F-22 Quản lý điểm đến (POI)</h4>
+
+<p><em>Là Admin, tôi muốn thêm quán mới với toạ độ và bán kính; là Staff, tôi muốn sửa thông tin quán mình.</em></p>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Danh sách + bản đồ Leaflet; Staff chỉ thấy quán được gán.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Tạo/xoá: chỉ Admin. Sửa: Admin hoặc Staff của quán đó; Staff sửa quán khác → API trả 403.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Kiểm tra dữ liệu: vĩ độ -90..90, kinh độ -180..180, bán kính không âm (thông báo tiếng Việt).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Ảnh: JPEG/PNG/WebP, tối đa 2 MB; ảnh cũ bị xoá khi thay.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Xoá quán: xoá luôn bản dịch, file ảnh, các điểm tour chứa quán.</li>
+</ul>
+
+<h4 id="f-23">F-23 Nội dung thuyết minh và tự dịch</h4>
+
+<p><em>Là chủ quán, tôi viết giới thiệu một lần bằng tiếng Việt và có ngay 6 thứ tiếng.</em></p>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Lưu text một ngôn ngữ → API tự dịch (Google Translate qua GTranslate) sang mọi ngôn ngữ khác trong bảng ngôn ngữ, ghi đè bản cũ.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Dịch lỗi một ngôn ngữ thì ngôn ngữ đó nhận <strong>text gốc</strong> (ghi đè bản cũ), các ngôn ngữ khác vẫn dịch bình thường.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Xoá từng bản dịch.</li>
+</ul>
+
+<h4 id="f-24">F-24 Quản lý Audio</h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Chọn quán → liệt kê bản dịch; &quot;Nghe thử&quot; đọc bằng giọng của <strong>trình duyệt</strong>.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> &quot;Đồng bộ&quot; gọi <code>POST /api/Tts/generate</code>: chỉ lưu lại text, <strong>không tạo file audio</strong>; thông báo &quot;Đã đồng bộ nội dung. App Mobile sẽ đọc bản mới nhất!&quot;.</li>
+</ul>
+
+<h4 id="f-25">F-25 Quản lý tour</h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Admin tạo/sửa tour: tên bắt buộc, chọn quán theo thứ tự; quán không tồn tại → &quot;Tour chứa POI không tồn tại.&quot;; sửa tour cần ít nhất 1 quán.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Xoá = xoá mềm (<code>IsActive = false</code>), app không còn thấy.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Staff chỉ xem.</li>
+</ul>
+
+<h4 id="f-26">F-26 Mã QR</h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Mỗi quán có QR trỏ tới landing <code>{PublicBaseUrl}/p/{id}</code>, kèm toạ độ. (API có thêm QR deep link <code>foodguide://poi/{id}</code> nhưng trang này chưa hiển thị.)</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Nút &quot;Tải QR&quot; tải file PNG để in.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> <code>PublicBaseUrl</code> rỗng thì QR dùng địa chỉ của request (phải đặt URL ngrok khi test bằng điện thoại).</li>
+</ul>
+
+<h4 id="f-27">F-27 Ngôn ngữ</h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Admin thêm/xoá ngôn ngữ (mã, tên, tên giọng). Danh sách này quyết định các ngôn ngữ được tự dịch ở F-23.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Chưa làm: app vẫn chỉ có 6 ngôn ngữ cố định; thêm ngôn ngữ mới không tự hiện trong app.</li>
+</ul>
+
+<h4 id="f-28">F-28 Tài khoản</h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Admin tạo tài khoản Admin hoặc Staff; mật khẩu ≥ 8 ký tự; Staff chọn quán được gán; trùng tên → &quot;Tài khoản đã tồn tại&quot;.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Khoá/mở khoá; không thể tự khoá chính mình. Tài khoản bị khoá mất quyền ngay ở request kế tiếp (API kiểm DB mỗi request).</li>
+</ul>
+
+<h4 id="f-29">F-29 Thống kê</h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Hiện: người dùng đang hoạt động (5 phút), tổng thiết bị, hôm nay, tổng lượt nghe, quét QR, mở app; biểu đồ 7 ngày; top 5 quán nghe nhiều; thời gian nghe trung bình; heatmap vị trí (toạ độ làm tròn 4 số lẻ, ~10 m); 30 sự kiện gần nhất.</li>
+</ul>
+
+<h4 id="f-30">F-30 Giám sát</h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Hiện: tổng thiết bị, thiết bị hoạt động trong 10 s gần nhất, hôm nay, tổng mở app, quét QR, lượt nghe; bảng theo ngày trong tuần (Thứ 2 → Chủ nhật).</li>
+</ul>
+
+<h3 id="43-api-và-web-công-khai">4.3. API và web công khai</h3>
+
+<h4 id="f-40">F-40 Xác thực và phân quyền</h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Mặc định mọi endpoint cần đăng nhập; chỉ các endpoint ghi rõ là công khai (đọc POI, tour, ngôn ngữ, bản dịch, audio, QR, landing, gửi sự kiện analytics/usage, login).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Gửi token sai lên endpoint công khai → 401 (không bị coi là khách).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> <code>Jwt:Key</code> bắt buộc ngoài Development; CORS chỉ cho origin cấu hình.</li>
+</ul>
+
+<h4 id="f-41">F-41 Landing page <code>/p/{id}?lang=</code></h4>
+
+<p><em>Là khách không có app, tôi quét QR bằng camera và vẫn đọc được giới thiệu.</em></p>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Trang HTML (vi, en, zh, ja, ko, fr) có tên, ảnh, thuyết minh theo ngôn ngữ (thiếu thì tiếng Việt → <code>Description</code>), toạ độ, bán kính, chọn ngôn ngữ, nút &quot;Mở trong ứng dụng&quot; (<code>foodguide://poi/{id}</code>) và &quot;Tải ứng dụng FoodGuideApp&quot; (<code>AppDownloadUrl</code>, rỗng thì <code>#</code>).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Quán không tồn tại hoặc đã ẩn: trang 404 &quot;Không tìm thấy địa điểm này&quot;.</li>
+</ul>
+
+<h4 id="f-42">F-42 Ảnh QR</h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> <code>GET /api/Qr/{id}</code> (landing), <code>/deep-link</code>, <code>/metadata</code>, <code>/settings</code>.</li>
+</ul>
+
+<h4 id="f-43">F-43 TTS server (Azure, tuỳ chọn)</h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> <code>GET /api/Audio/{poiId}/{lang}</code> trả MP3 tạo bằng Azure AI Speech, cache file theo hash text + giọng; không có key → 503.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Chưa làm: app và landing page chưa phát audio này.</li>
+</ul>
+
+<h4 id="f-44">F-44 Analytics</h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Nhận sự kiện ẩn danh, chuẩn hoá tên cũ/mới (<code>listen</code> → <code>poi_listen</code>, <code>location</code> → <code>location_update</code>...); bỏ tên lạ (400).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Báo cáo: <code>summary</code>, <code>active-users</code>, <code>top-pois</code>, <code>avg-duration</code>, <code>heatmap</code>, <code>routes</code>, <code>trend</code>, <code>events</code>; <code>Usage</code> và <code>Monitoring</code> cho trang Giám sát.</li>
+</ul>
+
+<h4 id="f-45">F-45 Khởi tạo dữ liệu</h4>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Khởi động: tự migrate DB; DB mới thì seed khu Vĩnh Khánh + 7 quán + 6 ngôn ngữ + 1 tour; tạo tài khoản admin nếu có <code>SeedAdmin:Password</code>.</li>
+</ul>
+
+<h2 id="5-user-flow-chính">5. User flow chính</h2>
+
+<p>Sơ đồ chi tiết: <a href="../diagrams.md#3-activity-geofence--tự-thuyết-minh">activity geofence</a>, <a href="../diagrams.md#4-sequence-app-khách">sequence app</a>, <a href="../diagrams.md#5-sequence-quét-qr-và-deep-link">sequence QR</a>.</p>
+
+<p><strong>Flow 1: đi bộ và nghe tự động (flow chính)</strong></p>
+
+<ol>
+  <li>Mở app → Trang chủ: bản đồ + thẻ &quot;POI gần nhất&quot; (ĐANG CHỜ). App tải POI (hoặc cache).</li>
+  <li>Bấm &quot;Bắt đầu theo dõi&quot; → cấp quyền vị trí → tem LIVE, thẻ POI gần nhất cập nhật khoảng cách.</li>
+  <li>Tới vùng báo gần của quán (F-04): &quot;Bạn đang đến gần: ...&quot;.</li>
+  <li>Bước vào bán kính đang áp dụng: app phát MP3 hoặc dùng TTS dự phòng, hiện thẻ <strong>ĐANG THUYẾT MINH</strong> + tên quán.</li>
+  <li>Muốn ngắt: bấm &quot;Dừng&quot; trên thẻ. Đi tiếp sang quán khác: lặp lại bước 3–4.</li>
+  <li>Xong: bấm &quot;Dừng theo dõi&quot;.</li>
+</ol>
+
+<p><strong>Flow 2: quét QR ở quán</strong></p>
+
+<ul>
+  <li>Trong app: Trang chủ → &quot;Quét QR&quot; → quét mã ở quán → mở thẳng chi tiết quán → &quot;Nghe lại&quot;.</li>
+  <li>Camera thường: quét → mở landing <code>/p/{id}</code> trên trình duyệt → đọc chữ, đổi ngôn ngữ → &quot;Mở trong ứng dụng&quot; → app mở chi tiết quán.</li>
+</ul>
+
+<p><strong>Flow 3: đi theo tour</strong></p>
+
+<p>Tab Tour → chọn tour → xem bản đồ lộ trình và danh sách điểm theo thứ tự → bấm &quot;Chi tiết&quot; ở một điểm dừng → &quot;Nghe lại&quot;.</p>
+
+<p><strong>Flow 4: đổi ngôn ngữ</strong></p>
+
+<p>Tab Cài đặt → chọn ngôn ngữ → &quot;Lưu cài đặt&quot; → tên tab và chữ trên app đổi; lần thuyết minh tự động kế tiếp ưu tiên MP3 bằng ngôn ngữ mới. Khi dùng TTS dự phòng, giọng đọc phụ thuộc các giọng có trên máy.</p>
+
+<p><strong>Flow 5: chủ quán cập nhật nội dung (WebAdmin)</strong></p>
+
+<p>Đăng nhập → Nội dung thuyết minh → chọn quán → nhập tiếng Việt → Lưu (tự dịch) → Quản lý Audio → nghe thử → Mã QR → tải QR để in.</p>
+
+<h2 id="6-yêu-cầu-phi-chức-năng">6. Yêu cầu phi chức năng</h2>
+
+<div class="table-scroll table-wide" tabindex="0" role="region" aria-labelledby="6-yêu-cầu-phi-chức-năng">
+<table>
+  <thead>
+    <tr><th scope="col">Nhóm</th><th scope="col">Yêu cầu</th><th scope="col">Hiện trạng</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Hiệu năng</td><td>Vòng GPS ~4 s; phát hiện vào vùng trong ~2–6 s; gọi API POI timeout 12 s; ảnh POI ≤ 2 MB, có cache ảnh 3–7 ngày</td><td>Đã có</td></tr>
+    <tr><td>Mạng yếu / offline</td><td>Danh sách POI và thuyết minh chữ chạy từ cache; TTS chạy offline nếu máy có giọng</td><td>Đã có. Bản đồ, tour, QR, deep link <strong>cần mạng</strong></td></tr>
+    <tr><td>Pin / GPS</td><td>Chỉ theo dõi khi khách bấm bắt đầu; dừng thì tắt hẳn; analytics vị trí tối đa 1 lần / 15 s</td><td>Đã có. Độ chính xác GPS luôn ở mức <code>Best</code> (tốn pin hơn)</td></tr>
+    <tr><td>Bảo mật</td><td>JWT + role + POI được gán, kiểm DB mỗi request; BCrypt; secret ngoài source; CORS allowlist; upload ảnh giới hạn loại và dung lượng</td><td>Đã có. App cho phép HTTP (cần cho test ngrok/LAN)</td></tr>
+    <tr><td>Riêng tư</td><td>Khách ẩn danh (GUID); heatmap làm tròn toạ độ</td><td>Đã có. Chưa có màn hình xin đồng ý/thông báo quyền riêng tư</td></tr>
+    <tr><td>Trợ năng</td><td>WCAG AA: tương phản chữ ≥ 4.5:1, vùng chạm ≥ 44 px (nút Dừng ≥ 48 dp), không chỉ dùng màu để báo trạng thái</td><td>Theo <code>DESIGN.md</code>; cần kiểm lại khi thiết kế Figma</td></tr>
+    <tr><td>Đa ngôn ngữ</td><td>App: 6 ngôn ngữ (UI + nội dung). WebAdmin: tiếng Việt. Landing: 6 ngôn ngữ</td><td>Đã có. Một số thông báo lỗi trong app (QR, quyền vị trí) chỉ có tiếng Việt</td></tr>
+    <tr><td>Nền tảng</td><td>Android (chính), iOS (IPA không ký qua GitHub Actions), Windows</td><td>Có hỗ trợ theo dõi nền trên Android/iOS. Cần kiểm GPS và thuyết minh khi khoá màn hình trên iPhone thật</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="7-checklist-test-thực-địa-vĩnh-khánh">7. Checklist test thực địa Vĩnh Khánh</h2>
+
+<p>Thiết bị: iPhone + 4G, API chạy trên laptop, mở ra ngoài bằng ngrok. Tick từng dòng, ghi lại số mét / giây nếu sai.</p>
+
+<p><strong>Chuẩn bị (ở nhà)</strong></p>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> <code>ngrok http 5000</code> chạy; đặt <code>PublicBaseUrl</code> = URL ngrok, restart API.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Build IPA với <code>api_base_url</code> = URL ngrok, cài lên iPhone (eSign/Sideloadly).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> WebAdmin → Mã QR: in QR landing của 7 quán.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> iPhone: Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói: tải giọng <strong>Tiếng Việt</strong> và <strong>English</strong> (và ngôn ngữ muốn thử).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Laptop sạc đầy, không cho ngủ; iPhone tắt chế độ nguồn điện thấp.</li>
+</ul>
+
+<p><strong>Tại chỗ</strong></p>
+
+<ul>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Mở app trên 4G: &quot;Đã tải 8 POI&quot; (khu + 7 quán) (không có chữ &quot;(cache)&quot;).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Bản đồ hiện đúng phố Vĩnh Khánh, 7 marker và vòng tròn.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Bấm &quot;Bắt đầu theo dõi&quot; → cấp quyền &quot;Khi dùng app&quot; → tem LIVE, vị trí chấm xanh gần đúng chỗ đứng (lệch ≤ ~15 m).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Đi từ đầu phố (Quán Ốc Vũ) tới cuối phố (Ớt Xiêm Quán). Với <strong>mỗi quán</strong> ghi: có báo &quot;đang đến gần&quot; không; tự đọc ở khoảng cách bao nhiêu mét; có đọc nhầm quán bên cạnh không.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Đứng yên trong vùng 1 phút: <strong>không</strong> đọc lặp liên tục.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Bấm &quot;Dừng&quot; khi đang đọc: tắt tiếng ngay, thẻ ĐANG THUYẾT MINH biến mất.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Đổi sang English trong Cài đặt → quay lại quán: đọc tiếng Anh.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Khi đang theo dõi, cấp quyền vị trí &quot;Luôn luôn&quot; nếu iPhone hỏi. Khoá màn hình khi đang phát để kiểm tra audio có tiếp tục không. Sau đó đi vào geofence của quán kế tiếp khi màn hình còn khoá để kiểm tra có tự phát không.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Thử với MP3 có sẵn từ server và khi MP3 không tải được để kiểm tra TTS dự phòng. Ghi lại âm lượng có đủ nghe ngoài phố không.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Trong Cài đặt, lưu một bán kính tuỳ chỉnh khác 25 m, kiểm tra vòng trên bản đồ và khoảng cách kích hoạt, rồi chuyển lại &quot;Theo từng quán&quot;.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Quét QR in sẵn bằng <strong>app</strong>: mở đúng quán, &quot;Nghe lại&quot; đọc được.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Quét QR bằng <strong>camera iPhone</strong>: mở landing qua ngrok; đổi ngôn ngữ; &quot;Mở trong ứng dụng&quot; mở app đúng quán.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Bật chế độ máy bay → mở lại app: vẫn có danh sách POI &quot;(cache)&quot;, bản đồ ra sao (ghi lại).</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Tab Tour: thấy tour Vĩnh Khánh với 7 điểm đúng thứ tự, lộ trình đi bộ khoảng 740 m khi định tuyến thành công (khác con số ≈ 550 m đường thẳng trên trang Tour của WebAdmin) và quãng đường từng chặng. Nếu dịch vụ định tuyến lỗi, kiểm tra nhãn ước lượng và nút &quot;Thử lại&quot;.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Sau buổi test: WebAdmin → Thống kê/Giám sát thấy lượt mở app, quét QR, lượt nghe, heatmap đúng khu phố.</li>
+  <li class="checklist-item"><input type="checkbox" disabled aria-label="Mục kiểm tra"> Ghi lại: pin tụt bao nhiêu % sau ~30 phút theo dõi.</li>
+</ul>
+
+<h2 id="8-màn-hình-app-cho-figma">8. Màn hình app cho Figma</h2>
+
+<p>Theo <code>DESIGN.md</code>: giao diện sáng ấm (không dark mode), viền 2 px đậm, bóng cứng, tem trạng thái chữ mono in hoa, chữ Be Vietnam Pro, màu chính <code>#00704a</code>, nhấn <code>#c8431f</code>. Mọi chữ phải có bản dài nhất (tiếng Pháp) và chữ Trung/Nhật/Hàn. Thanh tab dưới: <strong>Trang chủ · POI · Tour · Cài đặt</strong>.</p>
+
+<div class="table-scroll table-wide" tabindex="0" role="region" aria-labelledby="8-màn-hình-app-cho-figma">
+<table>
+  <thead>
+    <tr><th scope="col">#</th><th scope="col">Màn hình</th><th scope="col">Thành phần</th><th scope="col">Trạng thái cần vẽ</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>S1</td><td><strong>Trang chủ / Bản đồ</strong></td><td>Bản đồ ≥ 55% chiều cao; chú thích (Bạn, Gần nhất); dòng trạng thái; tem LIVE; thẻ POI gần nhất (tên, khoảng cách, tem GẦN NHẤT/ĐANG CHỜ, nhãn geofence, nút &quot;Xem POI gần nhất&quot;); nút &quot;Bắt đầu theo dõi&quot;, &quot;Dừng theo dõi&quot;, &quot;Quét QR&quot;</td><td>Đang tải POI · tải từ cache (offline) · lỗi tải · chưa theo dõi · đang theo dõi (LIVE) · GPS chưa ổn định · đang đến gần · trong geofence · <strong>đang thuyết minh</strong> (thẻ ĐANG THUYẾT MINH + nút Dừng lớn) · quán không có nội dung · bản đồ không tải được</td></tr>
+    <tr><td>S2</td><td><strong>Hỏi quyền</strong> (vị trí, camera)</td><td>Giải thích ngắn vì sao cần; nút cho phép</td><td>Chưa hỏi · bị từ chối (hướng dẫn mở Cài đặt) — hiện chỉ có hộp thoại &quot;Lỗi&quot;</td></tr>
+    <tr><td>S3</td><td><strong>Danh sách POI</strong></td><td>Tiêu đề, phụ đề; thẻ quán: ảnh, tên, mô tả 2–3 dòng, khoảng cách, nhãn ngôn ngữ</td><td>Loading · rỗng · lỗi/offline (cache) · không có ảnh · không rõ khoảng cách</td></tr>
+    <tr><td>S4</td><td><strong>Chi tiết POI</strong></td><td>Ảnh lớn, tên, ngôn ngữ, khoảng cách, mục &quot;Mô tả&quot;, mục &quot;Audio thuyết minh&quot; (trạng thái + &quot;Nghe lại&quot; + &quot;Dừng&quot;)</td><td>Sẵn sàng · đang tải · đang phát · đã phát xong · đã dừng · chưa có bài đọc · lỗi âm thanh · không có ảnh · không có mô tả</td></tr>
+    <tr><td>S5</td><td><strong>Quét QR</strong> (modal)</td><td>Khung camera, hướng dẫn, nút Đèn pin, nút Đóng</td><td>Đang quét · QR không hợp lệ · không tải được quán · thành công (mở chi tiết quán)</td></tr>
+    <tr><td>S6</td><td><strong>Danh sách tour</strong></td><td>Thẻ tour: tên, mô tả, số điểm</td><td>Loading · rỗng · lỗi mạng</td></tr>
+    <tr><td>S7</td><td><strong>Chi tiết tour</strong></td><td>Tên, mô tả, bản đồ lộ trình đi bộ, tổng quãng đường và thời gian, danh sách điểm đánh số kèm độ dài từng chặng</td><td>Đã tải · lộ trình ước lượng (có nút &quot;Thử lại&quot;) · thiếu vị trí điểm dừng · tour chưa có điểm dừng</td></tr>
+    <tr><td>S8</td><td><strong>Cài đặt</strong></td><td>Thẻ chọn ngôn ngữ (6 lựa chọn, có cờ/tên bản địa), chế độ &quot;Theo từng quán&quot; hoặc &quot;Tuỳ chỉnh&quot;, ô + thanh trượt 10–200 m, nút &quot;Lưu cài đặt&quot;, dòng trạng thái</td><td>Theo từng quán · tuỳ chỉnh · đã lưu · số không hợp lệ hoặc ngoài 10–200 m</td></tr>
+    <tr><td>S9</td><td><strong>Thông báo Android</strong> (foreground service)</td><td>Biểu tượng, tiêu đề &quot;đang theo dõi vị trí&quot;</td><td>Đang theo dõi</td></tr>
+    <tr><td>S10</td><td><strong>Landing page web</strong> <code>/p/{id}</code> (không phải app, nhưng cùng bộ nhận diện)</td><td>Thương hiệu, chọn ngôn ngữ, tên quán, ảnh, nội dung, toạ độ/bán kính, nút &quot;Mở trong ứng dụng&quot;, &quot;Tải ứng dụng&quot;</td><td>Bình thường · không có ảnh · không có nội dung · 404</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Gợi ý khi thiết kế (chưa làm trong code): màn hình chào/onboarding 1–2 bước giải thích &quot;bật theo dõi để nghe tự động&quot;; hiển thị rõ khi đang offline.</p>
+
+<h2 id="9-rủi-ro-và-câu-hỏi-mở">9. Rủi ro và câu hỏi mở</h2>
+
+<div class="table-scroll table-wide" tabindex="0" role="region" aria-labelledby="9-rủi-ro-và-câu-hỏi-mở">
+<table>
+  <thead>
+    <tr><th scope="col">#</th><th scope="col">Rủi ro / phát hiện từ code</th><th scope="col">Ảnh hưởng</th><th scope="col">Đề xuất</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>R-01</td><td>Quán liền nhau cách tối thiểu ~55 m (theo toạ độ gần đúng); bán kính seed 25 m nên geofence không chồng, nhưng chỗ sát nhất chỉ hở ~5 m và GPS có thể lệch hơn thế. Bản đồ trong app vẫn vẽ vòng tối thiểu 80 m nên <strong>nhìn</strong> vẫn chồng. DB tạo trước đây giữ bán kính cũ cho đến khi chạy <code>tools/update-real-db</code></td><td>Có thể đọc nhầm quán bên cạnh, hoặc không kích hoạt vì vùng nhỏ</td><td>Đo toạ độ và thử bán kính tại thực địa; sửa cách vẽ vòng trên bản đồ</td></tr>
+    <tr><td>R-02</td><td>iOS đã cấu hình vị trí và audio nền, chưa kiểm trên iPhone thật</td><td>Chưa xác nhận GPS và thuyết minh khi khoá màn hình</td><td>Kiểm tra theo checklist thực địa</td></tr>
+    <tr><td>R-06</td><td><code>app_open</code> ghi 2 lần (bảng Usage + Analytics) và mỗi lần quay lại Trang chủ; Giám sát cộng cả hai bảng</td><td>Số lần mở app bị phóng đại</td><td>Chỉ ghi một nơi, một lần mỗi phiên</td></tr>
+    <tr><td>R-07</td><td>Bản đồ cần internet (Leaflet CDN + tile OSM)</td><td>Mất 4G là bản đồ trống</td><td>Chấp nhận, hoặc đóng gói Leaflet trong app</td></tr>
+    <tr><td>R-08</td><td>Khi MP3 không tải hoặc phát được, app dùng giọng TTS có sẵn trên máy</td><td>Nếu thiếu giọng đúng ngôn ngữ, app có thể dùng giọng khác hoặc báo lỗi âm thanh</td><td>Kiểm tra MP3 từ server (F-43) và giọng TTS dự phòng ở các ngôn ngữ cần thử</td></tr>
+    <tr><td>R-09</td><td>Tự dịch bằng Google Translate không chính thức (GTranslate)</td><td>Dịch sai tên món, có thể bị chặn</td><td>Cho sửa tay từng bản dịch (đã có) và rà lại 6 ngôn ngữ</td></tr>
+    <tr><td>R-10</td><td>Trang Tổng quan WebAdmin chỉ có lối tắt, chưa có số liệu</td><td>Ít giá trị</td><td>Thêm vài chỉ số chính</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p><strong>Câu hỏi mở cho owner</strong></p>
+
+<ul>
+  <li>Tour có cần đánh dấu điểm đã đi trong lần thiết kế Figma này không?</li>
+</ul>
+    </main>
+  </div>
+</body>
+</html>

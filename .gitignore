@@ -44,6 +44,7 @@ bld/
 .vs/
 # Uncomment if you have tasks that create the project's static files in wwwroot
 #wwwroot/
+/WebAPI/wwwroot/audio/tts-cache/
 
 # Visual Studio 2017 auto generated files
 Generated\ Files/
@@ -282,6 +283,12 @@ ServiceFabricBackup/
 *.ldf
 *.ndf
 
+# Local SQLite databases and ngrok executable
+*.db
+*.db-shm
+*.db-wal
+ngrok.exe
+
 # Business Intelligence projects
 *.rdl.data
 *.bim.layout
@@ -416,3 +423,15 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# local evidence (videos not committed)
+.lead/evidence/*
+!.lead/evidence/.gitkeep
+/tests/e2e/playwright-report/
+/tests/e2e/test-results/
+.lead/research/*
+!.lead/research/poi-data.md
+
+# Runtime uploads and generated audio (not source)
+WebAPI/wwwroot/images/pois/
+WebAPI/wwwroot/audio/

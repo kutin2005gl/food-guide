@@ -1,0 +1,51 @@
+[
+  {
+    "name": "Phố Mẫu",
+    "province": "Thành phố Mẫu",
+    "type": "pho_am_thuc",
+    "address": "Đường Mẫu",
+    "opening_hours": "17:00–22:00",
+    "signature_dishes": ["Bánh xèo", "Bún"],
+    "description_vi": "Phố ăn uống buổi tối.",
+    "lat": 10.75,
+    "lng": 106.7,
+    "geocode_status": "approximate",
+    "source_urls": ["https://example.org/pho-mau"],
+    "warnings": ["Cần xác nhận giờ mở cửa."]
+  },
+  {
+    "name": "  PHỐ   MẪU  ",
+    "type": "pho_am_thuc",
+    "lat": 11,
+    "lng": 107,
+    "geocode_status": "ok"
+  },
+  {
+    "name": "Chợ Đêm Mẫu",
+    "type": "cho_dem",
+    "lat": 10.8,
+    "lng": 106.8,
+    "geocode_status": "ok"
+  },
+  {
+    "name": "Chợ do người dùng tạo",
+    "type": "cho",
+    "lat": 11,
+    "lng": 107,
+    "geocode_status": "ok"
+  },
+  {
+    "name": "Chợ chưa định vị",
+    "type": "cho",
+    "lat": 10.9,
+    "lng": 106.9,
+    "geocode_status": "not_found"
+  },
+  {
+    "name": "Chợ thiếu tọa độ",
+    "type": "cho",
+    "lat": null,
+    "lng": 106.9,
+    "geocode_status": "approximate"
+  }
+]

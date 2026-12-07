@@ -1,0 +1,6 @@
+## Report: 44-ios-tab-gps
+
+- **Summary** — Set the four iOS tab icons to a 24×24 base size and verified that `AppShell.xaml.cs` references all four assets. Both iOS and Android now check for the first GPS fix roughly every second during the first eight seconds. The GPS instability warning still appears after about 16 seconds.
+- **Files changed** — [FoodGuideApp.csproj](/D:/DoAnTMAT/feature_update/wt-codex-iosfix/mobile-app/FoodGuideApp/FoodGuideApp.csproj:42) and [MainPage.xaml.cs](/D:/DoAnTMAT/feature_update/wt-codex-iosfix/mobile-app/FoodGuideApp/MainPage.xaml.cs:423). Changes are uncommitted per the brief.
+- **Commands run and results** — `git diff --check` and the static asset check passed. The Android acceptance build stopped twice with `MSB4184` because MSBuild could not access the Windows SDK profile directory. `dotnet test` for `WebAPI.Tests` stopped twice because NuGet could not read the user profile configuration.
+- **Cần hỗ trợ** — Rerun the Android build and WebAPI tests in an environment with access to those profile directories. The 11-warning baseline remains unverified. iOS compilation is pending CI, and tab rendering and GPS timing have yet to be checked on an iPhone.

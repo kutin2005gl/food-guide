@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DOTNET_NOLOGO: true
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build API and tests
+        run: dotnet build FoodGuide.Tests.slnx --configuration Release
+
+      - name: Build admin dashboard
+        run: dotnet build WebAdmin/WebAdmin.csproj --configuration Release
+
+      - name: Test
+        run: dotnet test FoodGuide.Tests.slnx --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory "${{ runner.temp }}/foodguide-test-results"
+
+      - name: Report WebAPI line coverage
+        shell: pwsh
+        run: |
+          $report = Get-ChildItem -Path "$env:RUNNER_TEMP/foodguide-test-results" -Recurse -Filter coverage.cobertura.xml -File
+          if (@($report).Count -ne 1) {
+            throw "Expected one Coverlet Cobertura report."
+          }
+          [xml]$coverage = Get-Content -LiteralPath $report.FullName -Raw
+          $webApi = $coverage.coverage.packages.package | Where-Object { $_.name -eq 'WebAPI' }
+          if (-not $webApi) {
+            throw "The coverage report does not include WebAPI."
+          }
+          $percent = [double]::Parse($webApi.'line-rate', [cultureinfo]::InvariantCulture).ToString('P2', [cultureinfo]::InvariantCulture)
+          "WebAPI line coverage: $percent" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append

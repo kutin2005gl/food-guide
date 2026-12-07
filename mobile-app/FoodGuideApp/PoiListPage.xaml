@@ -1,165 +1,100 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:FoodGuideApp"
              x:Class="FoodGuideApp.PoiListPage"
-             Title="POI"
-             BackgroundColor="#F6F7FB">
-
-    <Grid RowDefinitions="Auto,*" Padding="18,16,18,0" RowSpacing="16">
-
-        <Border BackgroundColor="#0F766E"
-                StrokeThickness="0"
-                StrokeShape="RoundRectangle 26"
-                Padding="18">
-            <Border.Shadow>
-                <Shadow Brush="#0F766E" Offset="0,10" Radius="22" Opacity="0.16" />
-            </Border.Shadow>
-
-            <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="5">
-                <Label x:Name="pageTitleLabel"
-                       Text="Danh sách địa điểm"
-                       FontSize="27"
-                       FontAttributes="Bold"
-                       TextColor="White"
-                       LineBreakMode="WordWrap" />
-
-                <Border Grid.Column="1"
-                        BackgroundColor="#ECFDF5"
-                        Stroke="#A7F3D0"
-                        StrokeShape="RoundRectangle 14"
-                        Padding="10,5"
-                        VerticalOptions="Start">
-                    <Label Text="POI"
-                           FontSize="12"
-                           FontAttributes="Bold"
-                           TextColor="#047857" />
+             Title="Quán ăn"
+             Shell.NavBarIsVisible="False"
+             BackgroundColor="{StaticResource Bg}">
+    <Grid RowDefinitions="Auto,*" Padding="16,16,16,0" RowSpacing="14">
+        <VerticalStackLayout Spacing="12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Label x:Name="pageTitleLabel" Text="Quán ăn" Style="{StaticResource PageHeading}" />
+                <Border x:Name="countBadge" Grid.Column="1" Style="{StaticResource StampBorder}"
+                        BackgroundColor="{StaticResource MapSurface}" VerticalOptions="Center" IsVisible="False">
+                    <Label x:Name="countLabel" Style="{StaticResource StampLabel}" />
                 </Border>
-
-                <Label Grid.Row="1"
-                       Grid.ColumnSpan="2"
-                       Text="Chọn điểm tham quan để xem ảnh, mô tả, khoảng cách và nội dung thuyết minh."
-                       FontSize="14"
-                       TextColor="#CCFBF1"
-                       LineBreakMode="WordWrap" />
             </Grid>
-        </Border>
+            <Label x:Name="poiListSubtitleLabel" Style="{StaticResource SupportingText}" />
+            <Border Style="{StaticResource OutlineBorder}" Padding="10,0">
+                <Grid ColumnDefinitions="24,*" ColumnSpacing="5">
+                    <Label Text="⌕" FontSize="23" VerticalOptions="Center" />
+                    <Entry x:Name="searchEntry" Grid.Column="1" TextChanged="OnSearchChanged"
+                           Placeholder="Tìm quán ăn, món ngon…" ClearButtonVisibility="WhileEditing"
+                           BackgroundColor="Transparent" MinimumHeightRequest="44" ReturnType="Search" />
+                </Grid>
+            </Border>
+            <Grid x:Name="sortBar" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="False">
+                <Label x:Name="sortLabel" Text="Sắp xếp theo" Style="{StaticResource SupportingText}"
+                       VerticalOptions="Center" />
+                <Button x:Name="nearSortButton" Grid.Column="1" Text="Gần nhất"
+                        Style="{StaticResource SecondaryButton}" Padding="10,5" Clicked="OnSortClicked" />
+                <Button x:Name="nameSortButton" Grid.Column="2" Text="Tên A–Z"
+                        Style="{StaticResource SecondaryButton}" Padding="10,5" Clicked="OnSortClicked" />
+            </Grid>
+        </VerticalStackLayout>
 
-        <CollectionView x:Name="poiCollectionView"
-                        Grid.Row="1"
-                        SelectionMode="Single"
-                        SelectionChanged="OnPoiSelected"
-                        ItemsLayout="VerticalList">
-
-            <CollectionView.EmptyView>
-                <Border BackgroundColor="White"
-                        Stroke="#E5E7EB"
-                        StrokeShape="RoundRectangle 22"
-                        Padding="24"
-                        Margin="0,16">
-                    <VerticalStackLayout Spacing="8" HorizontalOptions="Center">
-                        <Label Text="POI"
-                               FontSize="20"
-                               FontAttributes="Bold"
-                               TextColor="#0F766E"
-                               HorizontalTextAlignment="Center" />
-                        <Label Text="Chưa có dữ liệu POI"
-                               FontSize="15"
-                               TextColor="#64748B"
-                               HorizontalTextAlignment="Center" />
-                    </VerticalStackLayout>
-                </Border>
-            </CollectionView.EmptyView>
-
+        <CollectionView x:Name="poiCollectionView" Grid.Row="1" SelectionMode="Single"
+                        SelectionChanged="OnPoiSelected">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="12" />
+            </CollectionView.ItemsLayout>
             <CollectionView.ItemTemplate>
-                <DataTemplate>
-                    <Border Stroke="#E5E7EB"
-                            StrokeThickness="1"
-                            StrokeShape="RoundRectangle 24"
-                            BackgroundColor="White"
-                            Padding="0"
-                            Margin="0,0,0,14">
-                        <Border.Shadow>
-                            <Shadow Brush="#64748B" Offset="0,8" Radius="18" Opacity="0.08" />
-                        </Border.Shadow>
-
-                        <Grid ColumnDefinitions="118,*" ColumnSpacing="14" Padding="12">
-                            <Border StrokeThickness="0"
-                                    StrokeShape="RoundRectangle 18"
-                                    BackgroundColor="#E0F2F1"
-                                    HeightRequest="118"
-                                    WidthRequest="118"
-                                    VerticalOptions="Start">
+                <DataTemplate x:DataType="local:PoiListItemViewModel">
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,3,4" Padding="12">
+                        <Grid ColumnDefinitions="64,*,18" ColumnSpacing="12" MinimumHeightRequest="68">
+                            <Border Style="{StaticResource OutlineBorder}" BackgroundColor="#f2ce83"
+                                    HeightRequest="64" WidthRequest="64" VerticalOptions="Center">
                                 <Grid>
-                                    <Image Source="{Binding ImageSource}"
-                                           Aspect="AspectFill"
+                                    <Image Source="poi_tab.png" HeightRequest="30" WidthRequest="30"
+                                           IsVisible="{Binding HasNoImage}" />
+                                    <Image Source="{Binding ImageSource}" Aspect="AspectFill"
                                            IsVisible="{Binding HasImage}" />
-
-                                    <VerticalStackLayout IsVisible="{Binding HasNoImage}"
-                                                         HorizontalOptions="Center"
-                                                         VerticalOptions="Center"
-                                                         Spacing="4">
-                                        <Label Text="POI"
-                                               FontSize="18"
-                                               FontAttributes="Bold"
-                                               TextColor="#0F766E"
-                                               HorizontalTextAlignment="Center" />
-                                        <Label Text="Ảnh"
-                                               FontSize="12"
-                                               TextColor="#64748B"
-                                               HorizontalTextAlignment="Center" />
-                                    </VerticalStackLayout>
                                 </Grid>
                             </Border>
-
-                            <VerticalStackLayout Grid.Column="1"
-                                                 Spacing="9"
-                                                 VerticalOptions="Center">
-                                <Label Text="{Binding DisplayName}"
-                                       FontSize="18"
-                                       FontAttributes="Bold"
-                                       TextColor="#111827"
-                                       LineBreakMode="TailTruncation"
-                                       MaxLines="2" />
-
-                                <Label Text="{Binding DisplayDescription}"
-                                       FontSize="14"
-                                       TextColor="#64748B"
-                                       LineBreakMode="TailTruncation"
-                                       MaxLines="2" />
-
-                                <HorizontalStackLayout Spacing="8">
-                                    <Border BackgroundColor="#ECFDF5"
-                                            Stroke="#A7F3D0"
-                                            StrokeShape="RoundRectangle 13"
-                                            Padding="8,4">
-                                        <Label Text="{Binding DisplayDistance}"
-                                               FontSize="12"
-                                               FontAttributes="Bold"
-                                               TextColor="#047857" />
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="5">
+                                <Label Text="{Binding DisplayName}" FontAttributes="Bold" FontSize="16"
+                                       MaxLines="2" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding DisplayDescription}" Style="{StaticResource SupportingText}"
+                                       MaxLines="1" LineBreakMode="TailTruncation" />
+                                <FlexLayout Wrap="Wrap" AlignItems="Center">
+                                    <Label Text="{Binding DisplayDistance}" Margin="0,0,8,0"
+                                           Style="{StaticResource MonoLabel}" FontSize="12"
+                                           FontAttributes="Bold" TextColor="{StaticResource Primary}" />
+                                    <Border Style="{StaticResource StampBorder}" Rotation="0"
+                                            IsVisible="{Binding HasLanguages}">
+                                        <Label Text="{Binding DisplayLanguage}" Style="{StaticResource MonoLabel}"
+                                               FontSize="11" />
                                     </Border>
-
-                                    <Border BackgroundColor="#EEF2FF"
-                                            Stroke="#C7D2FE"
-                                            StrokeShape="RoundRectangle 13"
-                                            Padding="8,4">
-                                        <Label Text="{Binding DisplayLanguage}"
-                                               FontSize="12"
-                                               FontAttributes="Bold"
-                                               TextColor="#3730A3" />
-                                    </Border>
-                                </HorizontalStackLayout>
-
-                                <Label Text="Chạm để xem chi tiết"
-                                       FontSize="12"
-                                       FontAttributes="Bold"
-                                       TextColor="#2563EB" />
+                                </FlexLayout>
                             </VerticalStackLayout>
+                            <Label Grid.Column="2" Text="›" FontSize="26" VerticalOptions="Center" />
                         </Grid>
                     </Border>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
-
         </CollectionView>
 
+        <ActivityIndicator x:Name="loadingIndicator" Grid.Row="1" IsVisible="False"
+                           HorizontalOptions="Center" VerticalOptions="Start" Margin="0,32"
+                           SemanticProperties.Description="Đang tải danh sách quán" />
+        <Border x:Name="emptyCard" Grid.Row="1" IsVisible="False" VerticalOptions="Start"
+                Style="{StaticResource CardBorder}" Padding="20,30">
+            <VerticalStackLayout Spacing="12">
+                <Grid WidthRequest="88" HeightRequest="88" HorizontalOptions="Center">
+                    <Ellipse Stroke="{StaticResource InkBrush}" StrokeThickness="3" Fill="{StaticResource BgBrush}" />
+                    <Ellipse Stroke="{StaticResource MutedBrush}" StrokeThickness="2"
+                             StrokeDashArray="2,2" Margin="12" />
+                    <Label Text="?" FontSize="36" FontAttributes="Bold" TextColor="{StaticResource Primary}"
+                           HorizontalOptions="Center" VerticalOptions="Center" />
+                </Grid>
+                <Label x:Name="noPoiDataLabel" Style="{StaticResource SectionHeading}"
+                       HorizontalTextAlignment="Center" />
+                <Label x:Name="emptyHintLabel" Style="{StaticResource SupportingText}"
+                       HorizontalTextAlignment="Center" />
+                <Button x:Name="retryButton" Text="Thử lại" Style="{StaticResource SecondaryButton}"
+                        HorizontalOptions="Center" Clicked="OnRetryClicked" />
+            </VerticalStackLayout>
+        </Border>
     </Grid>
 </ContentPage>

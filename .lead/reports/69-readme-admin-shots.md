@@ -1,0 +1,22 @@
+## Report: 69-readme-admin-shots
+- Summary: `readme-shots.spec.ts` now makes 12 `@readme` screenshots (10 admin pages at 1280x800, plus phone shots for Điểm đến and Tour). They do not wait for map tiles. README §11 has a 2-column gallery with captions. All PNGs were opened and checked (light theme, sidebar and logo visible, no modal, no test-junk names, each under 110 KB).
+- Files changed:
+  - `tests/e2e/specs/readme-shots.spec.ts`
+  - `docs/images/screenshots/admin-{home,pois-laptop,pois-phone,translations,audio,tours-laptop,tours-phone,qr,review,analytics,monitoring,users}.png`
+  - `README.md` (§11 Screenshots only)
+  - `tests/e2e/README.md` (`@readme` command and notes)
+  - `.lead/tasks/69-readme-admin-shots.md` and this report
+- Spec details:
+  - Demo POIs with Vietnamese names are seeded for Duyệt dữ liệu, Thống kê (with listen events) and Tài khoản. Their DataSource is `osm-overpass`, not `e2e-import`.
+  - The runner admin `e2e-admin` is shown as `admin` on the Giám sát page (DOM text swap only).
+  - The Tour shot opens the tour in the editor. The route map there is SVG (`.tour-map-pin`), not Leaflet, so the test waits for the pins.
+  - The shot is skipped if another spec changed the data (POI count is not 7).
+- Commands run + result (from `tests/e2e`, `CI=1`):
+  - `AzureTts__Key=dummy npm test -- --grep @readme` → 12 passed.
+  - `AzureTts__Key=dummy npm test -- --grep-invert @readme` → 59 passed (3.1 min). Log noise: GTranslate 429 from Google on this machine, tests still pass.
+  - `AzureTts__Key= npm test -- --grep "Giám sát @readme"` → 1 passed (final admin-monitoring.png).
+- Open issues / questions for lead:
+  - With `AzureTts__Key=dummy` the Giám sát page shows a red banner "Có sự cố ở 1 dịch vụ" (Azure Speech HTTP 401). The committed `admin-monitoring.png` was regenerated with an empty key, so it shows the amber warning "Hoạt động, có 1 cảnh báo" (Azure Speech/Translator "Chưa bật"). Re-running the whole `@readme` set with `dummy` overwrites it with the red banner; rerun that one test with an empty key afterwards (documented in `tests/e2e/README.md`).
+  - Seeded Vĩnh Khánh POIs have no province, so Điểm đến, Tour, Audio, Nội dung show "Chưa rõ tỉnh" and Miền Bắc/Trung/Nam = 0. That is the seed data, I did not change app code.
+  - The Giám sát shot shows `http://127.0.0.1:5841` (QR public link) and a 777 ms OSM tile check; map tiles on Điểm đến and Duyệt dữ liệu are blank grey/white. Stated in the README caption.
+  - Nothing committed or pushed.

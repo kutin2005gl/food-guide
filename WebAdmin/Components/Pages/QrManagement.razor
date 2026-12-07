@@ -1,108 +1,317 @@
 @page "/qr"
 @rendermode InteractiveServer
-@inject IHttpClientFactory HttpFactory
+@implements IDisposable
+@using System.Collections.Concurrent
+@using WebAdmin.Components.Shared
+@using WebAdmin.Services
+@inject DashboardApiClient Api
 @inject UserSession Session
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<div class="container-fluid px-4 mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4 p-3 bg-white shadow-sm rounded-3">
-        <div>
-            <h3 class="fw-bold text-primary mb-0">
-                <i class="bi bi-qr-code-scan me-2"></i>Quản lý QR Code & Tọa độ
-            </h3>
-            <small class="text-muted">
-                @(Session.IsAdmin ? "Hệ thống quản lý toàn bộ mã QR địa điểm" : "Mã QR định danh cho quầy của bạn")
-            </small>
+<PageTitle>Mã QR</PageTitle>
+
+@if (printing)
+{
+    @* Khi in: ẩn menu và mọi thứ ngoài bản in. Quy tắc nằm ở đây vì menu thuộc layout, ngoài phạm vi CSS của trang. *@
+    <style>
+        @@media print {
+            .sidebar, .bottom-nav, .navbar-toggler, #blazor-error-ui { display: none !important; }
+            .page, .page main, .page .content { display: block !important; padding: 0 !important; margin: 0 !important; }
+        }
+    </style>
+}
+
+<div class="cms-page @(printing ? "is-printing" : "")">
+    <header class="qr-header">
+        <div class="qr-title">
+            <span class="eyebrow">Quản lý nội dung</span>
+            <h1>Mã QR</h1>
+            <p>@(Session.IsAdmin
+                ? "Mỗi điểm đã duyệt có 1 mã QR dẫn tới trang nghe thuyết minh"
+                : "Mã QR dẫn tới trang nghe thuyết minh của điểm bạn phụ trách")</p>
         </div>
-    </div>
+        <div class="qr-tools">
+            @if (Session.IsAdmin)
+            {
+                <div class="qr-search">
+                    <label for="qr-search">Tìm khắp cả nước</label>
+                    <input id="qr-search" type="search" class="form-control" placeholder="Tên POI, tỉnh…"
+                           autocomplete="off" @bind="searchTerm" @bind:event="oninput" @bind:after="OnSearchChanged" />
+                </div>
+            }
+            <button type="button" class="fg-btn fg-btn-primary qr-print-btn" disabled="@(selected.Count == 0 || isPreparingPrint)" @onclick="OpenPrint">
+                <i class="bi bi-printer" aria-hidden="true"></i>
+                @(selected.Count == 0 ? "In mã đã chọn" : $"In {selected.Count} mã đã chọn")
+            </button>
+        </div>
+    </header>
 
-    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    @if (isLoading)
     {
-        <div class="alert alert-danger shadow-sm" role="alert">@errorMessage</div>
+        <div class="qr-grid" role="status" aria-label="Đang tải danh sách mã QR">
+            @for (var i = 0; i < 8; i++)
+            {
+                <div class="fg-card qr-card qr-skeleton-card">
+                    <span class="fg-skeleton fg-skeleton-line" style="width: 70%;"></span>
+                    <div class="qr-skeleton-box fg-skeleton"></div>
+                    <span class="fg-skeleton fg-skeleton-line" style="width: 45%;"></span>
+                </div>
+            }
+        </div>
     }
-
-    @if (pois == null)
+    else if (!string.IsNullOrWhiteSpace(errorMessage))
     {
-        <div class="text-center p-5">
-            <div class="spinner-border text-primary" role="status"></div>
-            <p class="mt-2 text-muted">Đang tải dữ liệu...</p>
+        <div class="fg-error" role="alert">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <div>
+                <strong>Không thể tải dữ liệu QR</strong>
+                <p class="mb-0 mt-1">@errorMessage</p>
+            </div>
+            <button type="button" class="fg-btn" @onclick="LoadPois">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                Thử lại
+            </button>
+        </div>
+    }
+    else if (pois.Count == 0)
+    {
+        <div class="fg-empty">
+            <i class="bi bi-qr-code" aria-hidden="true"></i>
+            <h3>Chưa có điểm nào đã duyệt</h3>
+            <p>Điểm được duyệt sẽ tự có mã QR và trang giới thiệu tương ứng.</p>
+            <button type="button" class="fg-btn" @onclick="LoadPois">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                Tải lại
+            </button>
         </div>
     }
     else
     {
-        <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="bg-primary text-white">
-                        <tr>
-                            <th class="ps-4 py-3">TÊN QUẦY</th>
-                            <th>VỊ TRÍ (LAT/LNG)</th>
-                            <th>BÁN KÍNH</th>
-                            <th class="text-center pe-4">MÃ QR LANDING PAGE</th>
-                        </tr>
-                    </thead>
-                    <tbody class="bg-white">
-                        @foreach (var poi in pois)
-                        {
-                            var landingUrl = GetLandingUrl(poi.Id);
+        @if (Session.IsAdmin)
+        {
+            <RegionBrowser Id="qr-region"
+                           Entries="entries"
+                           Selection="selection"
+                           SelectionChanged="OnSelectionChanged"
+                           Summary="Summarise" />
+        }
 
-                            <tr>
-                                <td class="ps-4">
-                                    <span class="fw-bold text-dark fs-5">@poi.Name</span>
-                                </td>
-                                <td>
-                                    <div class="d-flex flex-column gap-1">
-                                        <code class="text-danger small">LAT: @poi.Latitude</code>
-                                        <code class="text-primary small">LNG: @poi.Longitude</code>
-                                    </div>
-                                </td>
-                                <td>
-                                    <span class="badge bg-light text-dark border">@poi.RadiusMeters m</span>
-                                </td>
-                                <td class="text-center pe-4 py-3">
-                                    <div class="d-inline-block p-2 border rounded bg-white shadow-sm mb-2">
-                                        <img src="@GetQrUrl(poi.Id)"
-                                             alt="QR @poi.Name"
-                                             style="width:100px; height:100px; object-fit:contain" />
-                                    </div>
-                                    <div class="small text-muted mb-2">Link landing page</div>
-                                    <code class="d-inline-block bg-light border rounded px-2 py-1 mb-2 text-break text-start" style="max-width: 360px;">
-                                        @landingUrl
-                                    </code>
-                                    <div class="d-flex flex-wrap justify-content-center gap-2">
-                                        <button type="button"
-                                                class="btn btn-sm btn-outline-secondary rounded-pill px-3 shadow-sm"
-                                                @onclick="() => CopyLandingUrl(landingUrl)">
-                                            <i class="bi bi-clipboard me-1"></i> Copy link
-                                        </button>
-                                        <a href="@landingUrl"
-                                           target="_blank"
-                                           rel="noopener"
-                                           class="btn btn-sm btn-outline-success rounded-pill px-3 shadow-sm">
-                                            <i class="bi bi-box-arrow-up-right me-1"></i> Mở trang
-                                        </a>
-                                        <a href="@GetQrUrl(poi.Id)"
-                                           download="qr_@(poi.Name.Replace(" ", "_")).png"
-                                           class="btn btn-sm btn-outline-primary rounded-pill px-3 shadow-sm">
-                                            <i class="bi bi-download me-1"></i> Tải QR
-                                        </a>
-                                    </div>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
+        <div class="qr-select-row">
+            <label class="qr-select-all">
+                <input type="checkbox"
+                       checked="@AllInViewSelected"
+                       disabled="@(inView.Count == 0)"
+                       @onchange="e => SetAllInView(e.Value is true)" />
+                <span>@SelectAllLabel</span>
+            </label>
+            <p class="qr-count" role="status">
+                @if (selected.Count > 0)
+                {
+                    <span>Đã chọn <strong class="fg-mono">@selected.Count</strong> mã.</span>
+                    <button type="button" class="qr-link-btn" @onclick="ClearSelection">Bỏ chọn tất cả</button>
+                }
+                @if (!string.IsNullOrEmpty(copyNotice))
+                {
+                    <span class="qr-notice">@copyNotice</span>
+                }
+            </p>
         </div>
+
+        @if (inView.Count == 0)
+        {
+            <div class="fg-empty">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <h3>@(IsSearching ? "Không có mã QR nào khớp" : "Chưa có mã QR trong khu vực này")</h3>
+                <p>@(IsSearching ? $"Không tìm thấy điểm nào khớp “{searchTerm.Trim()}”." : "Chọn miền hoặc tỉnh khác để xem các mã QR.")</p>
+                @if (IsSearching)
+                {
+                    <button type="button" class="fg-btn" @onclick="ClearSearch">
+                        <i class="bi bi-x-circle" aria-hidden="true"></i>
+                        Xóa tìm kiếm
+                    </button>
+                }
+            </div>
+        }
+        else
+        {
+            @foreach (var group in visibleGroups)
+            {
+                <section class="qr-group" aria-labelledby="@GroupId(group)">
+                    <h2 id="@GroupId(group)" class="qr-group-title">
+                        <span>@group.Title</span>
+                        @if (selection.ProvinceKey == null || IsSearching)
+                        {
+                            <span class="qr-group-province">@group.Province.Name</span>
+                        }
+                        <span class="qr-group-count fg-mono">@group.Items.Count mã</span>
+                    </h2>
+                    <div class="qr-grid">
+                        @foreach (var poi in group.Items)
+                        {
+                            var image = GetQrImage(poi.Id);
+                            var isOn = selected.Contains(poi.Id);
+                            var landingUrl = GetLandingUrl(poi.Id);
+                            <article class="qr-card @(isOn ? "is-selected" : "")" @key="poi.Id">
+                                <div class="qr-card-top">
+                                    <h3>@poi.Name</h3>
+                                    <label class="qr-check-wrap">
+                                        <input type="checkbox" class="qr-check" aria-label="Chọn @poi.Name"
+                                               checked="@isOn" @onchange="e => ToggleSelected(poi.Id, e.Value is true)" />
+                                    </label>
+                                </div>
+                                <div class="qr-preview">
+                                    @if (image != null)
+                                    {
+                                        <img src="@image" alt="QR @poi.Name" />
+                                    }
+                                    else if (qrFailed.ContainsKey(poi.Id))
+                                    {
+                                        <span class="qr-preview-empty">
+                                            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                                            <span>Không tải được mã</span>
+                                            <button type="button" class="qr-link-btn" @onclick="() => RetryQr(poi.Id)">Thử lại</button>
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="qr-preview-empty fg-skeleton" role="status" aria-label="Đang tải mã QR của @poi.Name"></span>
+                                    }
+                                </div>
+                                <p class="qr-kind">#@poi.Id · @KindLabel(poi)</p>
+                                <div class="qr-actions">
+                                    @if (image != null)
+                                    {
+                                        <a href="@image" download="@FileName(poi)" class="fg-btn" aria-label="Tải PNG mã QR @poi.Name">Tải PNG</a>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="fg-btn" disabled aria-label="Tải PNG mã QR @poi.Name">Tải PNG</button>
+                                    }
+                                    <button type="button" class="fg-btn" aria-label="Sao chép link của @poi.Name" @onclick="() => CopyLandingUrl(poi, landingUrl)">
+                                        @(copiedPoiId == poi.Id ? "Đã chép" : "Sao chép link")
+                                    </button>
+                                </div>
+                                <a href="@landingUrl" target="_blank" rel="noopener" class="qr-open">
+                                    Mở trang giới thiệu <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                                </a>
+                            </article>
+                        }
+                    </div>
+                </section>
+            }
+
+            <div class="qr-more">
+                <span>Hiện <span class="fg-mono">@shownCount</span> / <span class="fg-mono">@inView.Count</span> mã</span>
+                @if (shownCount < inView.Count)
+                {
+                    <button type="button" class="fg-btn" @onclick="ShowMore">Xem thêm</button>
+                }
+            </div>
+        }
+    }
+
+    @if (printing)
+    {
+        <section class="qr-print-view" role="dialog" aria-modal="true" aria-labelledby="qr-print-title" tabindex="-1" @onkeydown="OnPrintKeyDown">
+            <div class="qr-print-toolbar">
+                <h2 id="qr-print-title">Bản in · @printItems.Count mã QR</h2>
+                <div class="qr-print-actions">
+                    <button type="button" class="fg-btn fg-btn-primary" @onclick="PrintNow">
+                        <i class="bi bi-printer" aria-hidden="true"></i>
+                        In ngay
+                    </button>
+                    <button type="button" class="fg-btn" @ref="printCloseButton" @onclick="ClosePrint">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                        Đóng bản in
+                    </button>
+                </div>
+            </div>
+            <ul class="qr-print-grid" aria-label="Các mã QR sẽ in">
+                @foreach (var poi in printItems)
+                {
+                    <li class="qr-print-card">
+                        @if (GetQrImage(poi.Id) is { } image)
+                        {
+                            <img src="@image" alt="QR @poi.Name" />
+                        }
+                        else
+                        {
+                            <span class="qr-print-missing">Chưa tải được mã</span>
+                        }
+                        <span class="qr-print-name">@poi.Name</span>
+                    </li>
+                }
+            </ul>
+        </section>
     }
 </div>
 
 @code {
-    private List<PoiDto>? pois;
+    private const int PageSize = 24;
+
+    private List<PoiNode> pois = [];
+    private List<RegionBrowserEntry> entries = [];
+    private List<PoiNode> inView = [];
+    private List<PoiGroup> visibleGroups = [];
+    private List<PoiNode> printItems = [];
+    private readonly HashSet<int> selected = [];
+    private readonly ConcurrentDictionary<int, string> qrImages = new();
+    private readonly ConcurrentDictionary<int, bool> qrFailed = new();
+    private readonly ConcurrentDictionary<int, bool> qrLoading = new();
+    private readonly CancellationTokenSource disposed = new();
+    private RegionSelection selection = RegionSelection.All;
+    private ElementReference printCloseButton;
     private string? errorMessage;
-    private string apiBaseUrl = "http://localhost:5000";
-    private string publicBaseUrl = "http://localhost:5000";
+    private string? copyNotice;
+    private string searchTerm = "";
+    private string publicBaseUrl = string.Empty;
+    private int? copiedPoiId;
+    private int visibleCount = PageSize;
+    private int shownCount;
+    private bool isLoading = true;
+    private bool isPreparingPrint;
+    private bool printing;
+    private bool focusPrintClose;
+
+    [SupplyParameterFromQuery(Name = RegionSelection.RegionQuery)] public string? Mien { get; set; }
+    [SupplyParameterFromQuery(Name = RegionSelection.ProvinceQuery)] public string? Tinh { get; set; }
+
+    private bool IsSearching => !string.IsNullOrWhiteSpace(searchTerm);
+
+    private bool AllInViewSelected => inView.Count > 0 && inView.All(p => selected.Contains(p.Id));
+
+    // Tên vùng đang xem: tỉnh, miền hoặc toàn quốc.
+    private string ScopeLabel
+    {
+        get
+        {
+            if (RegionCatalog.FindByKey(selection.ProvinceKey) is { } province)
+            {
+                return province.Name;
+            }
+
+            return selection.Region is { } region ? RegionCatalog.RegionName(region) : "Toàn quốc";
+        }
+    }
+
+    private string SelectAllLabel => !Session.IsAdmin
+        ? $"Chọn tất cả {inView.Count} mã"
+        : IsSearching
+            ? $"Chọn tất cả {inView.Count} kết quả"
+            : $"Chọn tất cả {inView.Count} mã của {ScopeLabel}";
+
+    // Công dụng: đọc miền/tỉnh từ query string (?mien=nam&tinh=...) để tải lại trang hoặc nút Back giữ nguyên lựa chọn.
+    protected override void OnParametersSet()
+    {
+        var fromQuery = Session.IsAdmin ? RegionSelection.FromQuery(Mien, Tinh) : RegionSelection.All;
+        if (fromQuery != selection)
+        {
+            selection = fromQuery;
+            visibleCount = PageSize;
+            Refilter();
+        }
+    }
 
     // Công dụng: kiểm tra phiên đăng nhập và tải dữ liệu QR ban đầu.
     protected override async Task OnInitializedAsync()
@@ -116,57 +325,257 @@
         await LoadPois();
     }
 
-    // Công dụng: lấy danh sách POI, cấu hình URL công khai và lọc theo quyền tài khoản hiện tại.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusPrintClose)
+        {
+            focusPrintClose = false;
+            await printCloseButton.FocusAsync();
+        }
+    }
+
+    // Công dụng: lấy cấu hình URL công khai và danh sách POI (API đã tự thu hẹp theo phạm vi Staff).
     private async Task LoadPois()
     {
+        isLoading = true;
+        errorMessage = null;
+
         try
         {
-            errorMessage = null;
-            var http = HttpFactory.CreateClient("WebAPI");
-            apiBaseUrl = http.BaseAddress?.ToString().TrimEnd('/') ?? apiBaseUrl;
+            var http = Api.Client;
+            var apiBaseUrl = http.BaseAddress!.AbsoluteUri.TrimEnd('/');
 
-            var settings = await http.GetFromJsonAsync<QrSettingsDto>("/api/Qr/settings");
+            var settings = await http.GetFromJsonAsync<QrSettingsDto>("/api/Qr/settings", disposed.Token);
             publicBaseUrl = string.IsNullOrWhiteSpace(settings?.PublicBaseUrl)
                 ? apiBaseUrl
                 : settings.PublicBaseUrl.TrimEnd('/');
 
-            var allPois = await http.GetFromJsonAsync<List<PoiDto>>("/api/Poi");
-
-            pois = Session.IsAdmin
-                ? allPois
-                : allPois?.Where(p => p.Id == Session.PoiId).ToList();
+            var all = await http.GetFromJsonAsync<List<PoiNode>>("/api/Poi", disposed.Token) ?? [];
+            // Chỉ điểm đã duyệt mới hiện với khách nên mới cần mã QR.
+            pois = all.Where(p => p.Approved).ToList();
+            entries = pois.Select(p => new RegionBrowserEntry(p.Province, RegionMetric.First)).ToList();
+            selected.RemoveWhere(id => pois.All(p => p.Id != id));
+            qrImages.Clear();
+            qrFailed.Clear();
+            Refilter();
+        }
+        catch (OperationCanceledException) when (disposed.IsCancellationRequested)
+        {
         }
         catch (Exception ex)
         {
             pois = [];
+            entries = [];
             errorMessage = $"Lỗi tải dữ liệu QR: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
         }
     }
 
-    // Công dụng: tạo URL ảnh QR PNG cho từng POI.
-    private string GetQrUrl(int poiId) => $"{apiBaseUrl}/api/Qr/{poiId}";
+    // Công dụng: lọc theo tìm kiếm (cả nước) hoặc miền/tỉnh, gom khu ▸ quán và nạp ảnh QR cho phần đang hiện.
+    private void Refilter()
+    {
+        IEnumerable<PoiNode> view;
+        if (IsSearching)
+        {
+            var needle = RegionCatalog.Fold(searchTerm);
+            view = pois.Where(p => RegionCatalog.Fold($"{p.Name} {p.ProvinceInfo.Name} {p.ParentName} {PoiCategories.Label(p.Category)}").Contains(needle));
+        }
+        else
+        {
+            view = pois.Where(p => (selection.Region == null || p.ProvinceInfo.Region == selection.Region) &&
+                (selection.ProvinceKey == null || p.ProvinceInfo.Key == selection.ProvinceKey));
+        }
 
-    // Công dụng: tạo URL landing page được nhúng vào QR.
+        inView = view.ToList();
+        var groups = PoiGrouping.Build(inView);
+        var shown = 0;
+        var take = new List<PoiGroup>();
+        foreach (var group in groups)
+        {
+            if (shown >= visibleCount)
+            {
+                break;
+            }
+
+            take.Add(group);
+            shown += group.Items.Count;
+        }
+
+        visibleGroups = take;
+        shownCount = shown;
+        _ = LoadQrImagesAsync(take.SelectMany(g => g.Items).Select(p => p.Id).ToList());
+    }
+
+    // Công dụng: tải ảnh QR còn thiếu, tối đa 6 yêu cầu song song, và vẽ lại sau mỗi ảnh.
+    private async Task LoadQrImagesAsync(IReadOnlyCollection<int> ids)
+    {
+        var todo = ids.Where(id => !qrImages.ContainsKey(id) && qrLoading.TryAdd(id, true)).ToList();
+        if (todo.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var http = Api.Client;
+            await Parallel.ForEachAsync(todo,
+                new ParallelOptions { MaxDegreeOfParallelism = 6, CancellationToken = disposed.Token },
+                async (id, ct) =>
+                {
+                    try
+                    {
+                        var bytes = await http.GetByteArrayAsync($"/api/Qr/{id}", ct);
+                        qrImages[id] = $"data:image/png;base64,{Convert.ToBase64String(bytes)}";
+                        qrFailed.TryRemove(id, out _);
+                    }
+                    catch (Exception) when (!ct.IsCancellationRequested)
+                    {
+                        qrFailed[id] = true;
+                    }
+                    finally
+                    {
+                        qrLoading.TryRemove(id, out _);
+                        await InvokeAsync(StateHasChanged);
+                    }
+                });
+        }
+        catch (Exception) when (disposed.IsCancellationRequested)
+        {
+            // Trang đã đóng trong lúc tải ảnh.
+        }
+    }
+
+    private Task OnSelectionChanged(RegionSelection next)
+    {
+        // Đổi miền/tỉnh thì thoát chế độ tìm kiếm để thấy đúng vùng vừa chọn.
+        searchTerm = "";
+        selection = next;
+        visibleCount = PageSize;
+        Refilter();
+        return Task.CompletedTask;
+    }
+
+    private static string Summarise(RegionStats stats) => $"{stats.Total} mã QR";
+
+    private void OnSearchChanged()
+    {
+        visibleCount = PageSize;
+        Refilter();
+    }
+
+    private void ClearSearch()
+    {
+        searchTerm = "";
+        OnSearchChanged();
+    }
+
+    private void ShowMore()
+    {
+        visibleCount += PageSize;
+        Refilter();
+    }
+
+    private void ToggleSelected(int id, bool on)
+    {
+        if (on)
+        {
+            selected.Add(id);
+        }
+        else
+        {
+            selected.Remove(id);
+        }
+    }
+
+    private void SetAllInView(bool on)
+    {
+        foreach (var poi in inView)
+        {
+            ToggleSelected(poi.Id, on);
+        }
+    }
+
+    private void ClearSelection() => selected.Clear();
+
+    private string? GetQrImage(int poiId) => qrImages.TryGetValue(poiId, out var url) ? url : null;
+
+    private void RetryQr(int poiId)
+    {
+        qrFailed.TryRemove(poiId, out _);
+        _ = LoadQrImagesAsync([poiId]);
+    }
+
+    // Công dụng: tạo URL landing page được nhúng vào QR (giữ nguyên định dạng cũ để app quét được).
     private string GetLandingUrl(int poiId) => $"{publicBaseUrl}/p/{poiId}";
 
-    // Công dụng: copy URL landing page vào clipboard để admin dán ra vật phẩm trưng bày.
-    private async Task CopyLandingUrl(string landingUrl)
+    private static string GroupId(PoiGroup group) => $"qr-group-{group.AreaId}";
+
+    private static string KindLabel(PoiNode poi) => poi.IsShop ? "Quán" : poi.IsArea ? PoiCategories.Label(poi.Category) : "Điểm lẻ";
+
+    private static string FileName(PoiNode poi) => $"qr-{poi.Id}-{RegionCatalog.Fold(poi.Name).Replace(' ', '-')}.png";
+
+    // Công dụng: copy URL landing page vào clipboard để dán ra vật phẩm trưng bày.
+    private async Task CopyLandingUrl(PoiNode poi, string landingUrl)
     {
-        await JS.InvokeVoidAsync("navigator.clipboard.writeText", landingUrl);
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", landingUrl);
+            copiedPoiId = poi.Id;
+            copyNotice = $"Đã sao chép link của {poi.Name}.";
+        }
+        catch (Exception)
+        {
+            copiedPoiId = null;
+            copyNotice = "Trình duyệt không cho sao chép tự động. Hãy dùng “Mở trang giới thiệu” rồi sao chép địa chỉ.";
+        }
+    }
+
+    // Công dụng: nạp đủ ảnh QR của các mã đã chọn rồi mở bản xem trước khi in.
+    private async Task OpenPrint()
+    {
+        isPreparingPrint = true;
+        try
+        {
+            printItems = pois.Where(p => selected.Contains(p.Id))
+                .OrderBy(p => p.ProvinceInfo.Name, StringComparer.CurrentCulture)
+                .ThenBy(p => p.ParentName ?? p.Name, StringComparer.CurrentCulture)
+                .ThenBy(p => p.IsShop)
+                .ThenBy(p => p.Name, StringComparer.CurrentCulture)
+                .ToList();
+            printing = true;
+            focusPrintClose = true;
+            await LoadQrImagesAsync(printItems.Select(p => p.Id).ToList());
+        }
+        finally
+        {
+            isPreparingPrint = false;
+        }
+    }
+
+    private void ClosePrint() => printing = false;
+
+    private void OnPrintKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            ClosePrint();
+        }
+    }
+
+    private async Task PrintNow() => await JS.InvokeVoidAsync("window.print");
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
     }
 
     public class QrSettingsDto
     {
         public string PublicBaseUrl { get; set; } = "";
         public string AppDownloadUrl { get; set; } = "";
-    }
-
-    public class PoiDto
-    {
-        public int Id { get; set; }
-        public string Name { get; set; } = "";
-        public double Latitude { get; set; }
-        public double Longitude { get; set; }
-        public double RadiusMeters { get; set; }
     }
 }

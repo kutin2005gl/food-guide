@@ -1,0 +1,6 @@
+## Report: 54b-merge-develop
+
+- **Summary** — Resolved the tour controller conflict. `GET /api/Tour` keeps coordinate validation and distance ranking, and excludes unverified stops from both the stop list and the distance calculation for anonymous visitors. Tours with only unverified stops have no distance and rank last. Added a regression test covering mixed tours and tours with only unverified stops.
+- **Files changed** — [TourController.cs](D:/DoAnTMAT/feature_update/wt-codex-food-street-import/WebAPI/Controllers/TourController.cs:76), [TourTests.cs](D:/DoAnTMAT/feature_update/wt-codex-food-street-import/tests/WebAPI.Tests/TourTests.cs:73), and [task report](D:/DoAnTMAT/feature_update/wt-codex-food-street-import/.lead/reports/54b-merge-develop.md).
+- **Commands run** — `dotnet build WebAPI/WebAPI.csproj --no-restore` passed with 0 warnings and 0 errors. `dotnet test FoodGuide.Tests.slnx --no-restore` passed all 109 tests. `git diff --check` passed.
+- **Open issues for lead** — The controller has no conflict markers. The controller and test edits are ready to stage, and the merge commit remains for the lead.

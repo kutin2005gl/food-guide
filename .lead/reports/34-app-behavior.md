@@ -1,0 +1,7 @@
+## Report: 34-app-behavior
+
+- **Tóm tắt** — Thêm định vị và thuyết minh nền trên Android và cấu hình tương ứng cho iOS. Cài đặt bán kính dùng chung cho geofence và bản đồ. QR hợp lệ mở thẳng trang POI. App ghi một `app_open` mỗi lần khởi động và đo thời lượng TTS khi phát xong hoặc bị dừng. Phần tải và lọc POI chạy ngoài luồng giao diện.
+- **Tệp thay đổi** — `MainPage`, `SettingsPage`, `QrScannerPage`, các dịch vụ MAUI và cấu hình Android/iOS. [Danh sách tệp và bằng chứng](D:/DoAnTMAT/feature_update/wt-codex-app-behavior/.lead/evidence/34/notes.md)
+- **Lệnh và kết quả** — Build `net9.0-android` bằng SDK 9.0.319 đạt 0 lỗi, 25 cảnh báo. WebAPI.Tests đạt 71/71. Kiểm tra logic bán kính đạt 14/14. `git diff --check` đạt.
+- **Kiểm tra trên emulator** — Ốc Oanh phát ở foreground, SQLite ghi 22 giây khi dừng. Sau khi bấm Home và tắt màn hình, app nhận tọa độ Ốc Thảo và TTS báo phát xong. Tắt GPS đã dừng foreground service. Nhập và lưu 25 m thành công, cả 7 vòng tròn Leaflet dùng đúng 25 m. QR hợp lệ mở thẳng Ốc Oanh và ghi một `qr_scan`.
+- **Cần hỗ trợ** — Hai lần mở lại máy quét để thử mã sai đều ở lại Trang chủ, nên thông báo lỗi tiếng Việt chưa được xác minh trên emulator. Lượt nghe nền của Ốc Thảo gặp lỗi kết nối khi gửi analytics. Hai lớp iOS đã biên dịch với thư viện tham chiếu, còn build đầy đủ thuộc job `publish-ios`. Sandbox chặn tạo `index.lock`, nên thay đổi còn trong worktree để lead commit.

@@ -1,10 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAPI.Authentication;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Data;
+using WebAPI.Monitoring;
 
 namespace WebAPI.Controllers;
 
 [ApiController]
+[Authorize(Roles = DashboardAuthentication.Admin)]
 [Route("api/[controller]")]
 public class MonitoringController : ControllerBase
 {
@@ -20,11 +24,44 @@ public class MonitoringController : ControllerBase
     ];
 
     private readonly AppDbContext _db;
+    private readonly RequestMetricsStore _metrics;
+    private readonly HealthChecker _health;
+    private readonly LoginSecurityStore _logins;
+    private readonly ErrorLogStore _errors;
+    private readonly ServerInfoProvider _server;
 
-    public MonitoringController(AppDbContext db)
+    public MonitoringController(AppDbContext db, RequestMetricsStore metrics, HealthChecker health,
+        LoginSecurityStore logins, ErrorLogStore errors, ServerInfoProvider server)
     {
         _db = db;
+        _metrics = metrics;
+        _health = health;
+        _logins = logins;
+        _errors = errors;
+        _server = server;
     }
+
+    [HttpGet("performance")]
+    public ActionResult<PerformanceDto> GetPerformance() => Ok(_metrics.Snapshot());
+
+    // refresh=true skips the 30 s cache (the "Kiểm tra lại ngay" button).
+    [HttpGet("health")]
+    public async Task<ActionResult<HealthReportDto>> GetHealth([FromQuery] bool refresh, CancellationToken cancellationToken)
+        => Ok(await _health.GetAsync(refresh, cancellationToken));
+
+    [HttpGet("logins")]
+    public ActionResult<LoginSummaryDto> GetLogins() => Ok(_logins.Snapshot());
+
+    // level: "error" or "warning". Anything else returns both.
+    [HttpGet("errors")]
+    public ActionResult<List<ErrorGroupDto>> GetErrors([FromQuery] string? level)
+    {
+        var filter = level?.Trim().ToLowerInvariant();
+        return Ok(_errors.Snapshot(filter is ErrorLogStore.ErrorLevel or ErrorLogStore.WarningLevel ? filter : null));
+    }
+
+    [HttpGet("server")]
+    public ActionResult<ServerInfoDto> GetServer() => Ok(_server.Get(_db.Database.GetConnectionString()));
 
     [HttpGet("summary")]
     public async Task<ActionResult<MonitoringSummaryDto>> GetSummary()
@@ -88,7 +125,7 @@ public class MonitoringController : ControllerBase
     private async Task<List<MonitoringEventRow>> LoadEventsAsync(DateTime? startUtc, DateTime endExclusiveUtc)
     {
         // Danh sách các event type chúng ta thực sự quan tâm để đếm
-        var targetEvents = new[] { "app_open", "open_app", "qr_scan", "scan_qr", "qr", "qr_monitoring_increment", "listen", "poi_listen", "audio_play", "tts_play", "play_audio" };
+        var targetEvents = new[] { "app_open", "open_app", "qr_scan", "scan_qr", "qr", "listen", "poi_listen", "audio_play", "tts_play", "play_audio" };
 
         // 1. Lấy từ AppUsageEvents
         var usageQuery = _db.AppUsageEvents.AsNoTracking()

@@ -1,9 +1,33 @@
 ﻿<!DOCTYPE html>
-<html lang="en">
+<html lang="vi" data-theme="light" data-bs-theme="light">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
+
+    <!-- Chỉ dùng giao diện sáng (owner chốt 2026-12-03) -->
+    <script>
+        (function () {
+            window.fgFocusWhenReady = function (id) {
+                var tries = 0;
+                var startedFrom = document.activeElement;
+                (function tick() {
+                    var el = document.getElementById(id);
+                    var active = document.activeElement;
+                    // Never steal focus once the user has moved to another field while the form was rendering.
+                    if (active && active !== startedFrom && active !== document.body && active.matches('input, textarea, select')) {
+                        return;
+                    }
+                    if (el) {
+                        el.focus({ preventScroll: true });
+                        el.scrollIntoView({ block: 'center' });
+                    } else if (++tries < 60) {
+                        setTimeout(tick, 50);
+                    }
+                })();
+            };
+        })();
+    </script>
 
     <HeadOutlet @rendermode="new InteractiveServerRenderMode(prerender: false)" />
 
@@ -15,7 +39,9 @@
     <!-- 🔥 LEAFLET MAP -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
-    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
 </head>
 
 <body>
@@ -25,7 +51,7 @@
 
     <!-- 🔥 JS -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="js/analytics.js"></script>
+    <script src="js/review-map.js"></script>
 
     <script>
         window.speakText = (text, lang) => {

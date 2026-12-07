@@ -1,285 +1,177 @@
+using FoodGuideApp.Models;
 using FoodGuideApp.Services;
-using Microsoft.Maui.Storage;
 
 namespace FoodGuideApp;
 
 public partial class PoiInfoPage : ContentPage
 {
-    private CancellationTokenSource? speechCts;
-    private bool isSpeaking = false;
+    private readonly Poi poi;
+    private readonly double? distanceMeters;
+    private readonly AnalyticsService analytics = new();
+    private CancellationTokenSource? playback;
+    private string narrationLanguage;
+    private bool mapLoaded;
 
-    private readonly PoiService _poiService = new();
-
-    // Công dụng: khởi tạo giao diện chi tiết POI đang được lưu trong Preferences.
-    public PoiInfoPage()
+    public PoiInfoPage(Poi poi, double? distanceMeters = null)
     {
         InitializeComponent();
+        detailMap.Navigating += MapNavigation.OpenExternalLink;
+        this.poi = poi;
+        this.distanceMeters = distanceMeters;
+        narrationLanguage = LanguageManager.CurrentLanguage;
     }
 
-    // Công dụng: nạp lại thông tin POI và chuẩn bị audio, không tự phát khi mở trang.
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        ApplyLanguageToButtons();
-        LoadPoiInfo();
-        SetAudioReadyState();
+        DisplayPlace();
+        if (playback is null)
+            SetReadyStatus();
     }
 
-    // Công dụng: dừng audio khi rời khỏi trang chi tiết POI.
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
-        StopSpeaking();
+        playback?.Cancel();
     }
 
-    // Công dụng: đổi nhãn nút phát lại/dừng theo ngôn ngữ đang chọn.
-    private void ApplyLanguageToButtons()
+    private void DisplayPlace()
     {
-        replayButton.Text = LanguageManager.Get(
-            "Nghe lại",
-            "Replay",
-            "重新播放",
-            "다시 듣기",
-            "再生",
-            "Réécouter"
-        );
+        Title = poiNameLabel.Text = poi.Name;
+        var image = PoiNavigationService.CreateCachedImageSource(poi.ImageUrl);
+        poiImage.Source = image;
+        poiImage.IsVisible = image is not null;
+        placeholderStamp.IsVisible = image is null;
+        photoHintLabel.Text = LanguageManager.Get("ẢNH MINH HOẠ", "ILLUSTRATION", "示意图", "예시 이미지", "イラスト", "ILLUSTRATION");
 
-        stopButton.Text = LanguageManager.Get(
-            "Dừng",
-            "Stop",
-            "停止",
-            "중지",
-            "停止",
-            "Arrêter"
-        );
-    }
-
-    // Công dụng: giữ audio ở trạng thái sẵn sàng, chỉ phát khi người dùng bấm nghe lại.
-    private void SetAudioReadyState()
-    {
-        audioStatusLabel.Text = LanguageManager.Get(
-            "Sẵn sàng phát audio",
-            "Ready to play",
-            "可以播放音频",
-            "오디오 재생 준비 완료",
-            "音声の再生準備完了",
-            "Prêt à lire"
-        );
-    }
-
-    // Công dụng: đọc tên, mô tả, ảnh, khoảng cách và ngôn ngữ của POI từ Preferences để hiển thị.
-    private void LoadPoiInfo()
-    {
-        string name = Preferences.Get("poi_name", "Chưa có POI");
-        string description = Preferences.Get("poi_description", "Mô tả POI sẽ hiển thị ở đây");
-        string imageUrl = Preferences.Get("poi_image_url", "");
-        string distance = Preferences.Get("poi_distance", "--");
-        string language = Preferences.Get("app_language", "vi");
-
-        poiNameLabel.Text = name;
-        poiDescriptionLabel.Text = description;
-        poiLanguageLabel.Text = LanguageManager.Get(
-            $"Ngôn ngữ: {GetLanguageDisplayName(language)}",
-            $"Language: {GetLanguageDisplayName(language)}",
-            $"语言：{GetLanguageDisplayName(language)}",
-            $"언어: {GetLanguageDisplayName(language)}",
-            $"言語: {GetLanguageDisplayName(language)}",
-            $"Langue : {GetLanguageDisplayName(language)}"
-        );
-
-        if (string.IsNullOrWhiteSpace(distance) ||
-            distance == "--" ||
-            distance == "0" ||
-            distance == "0.0" ||
-            distance == "0.00")
+        var radius = GeofenceSettings.Load().EffectiveRadius(poi.RadiusMeters);
+        var hasPosition = PlaceMapPoint.HasCoordinates(poi.Latitude, poi.Longitude);
+        distanceStamp.IsVisible = distanceMeters.HasValue;
+        if (distanceMeters is double distance)
         {
             poiDistanceLabel.Text = LanguageManager.Get(
-                "Khoảng cách: chưa xác định",
-                "Distance: unknown",
-                "距离：未确定",
-                "거리: 확인되지 않음",
-                "距離: 未確認",
-                "Distance : inconnue"
-            );
-        }
-        else
-        {
-            poiDistanceLabel.Text = LanguageManager.Get(
-                $"Khoảng cách: {distance} m",
-                $"Distance: {distance} m",
-                $"距离：{distance} 米",
-                $"거리: {distance} m",
-                $"距離: {distance} m",
-                $"Distance : {distance} m"
-            );
+                $"Cách {distance:0.#} m", $"{distance:0.#} m away", $"距离 {distance:0.#} 米",
+                $"거리 {distance:0.#}m", $"距離 {distance:0.#}m", $"À {distance:0.#} m");
         }
 
-        if (!string.IsNullOrWhiteSpace(imageUrl))
+        radiusStamp.IsVisible = positionSection.IsVisible = hasPosition;
+        rangeStamp.IsVisible = hasPosition && distanceMeters.HasValue;
+        if (hasPosition)
         {
-            var imageSource = CreateCachedImageSource(imageUrl);
-            if (imageSource != null)
+            radiusLabel.Text = $"◌ {radius:0.#} m";
+            coordinatesLabel.Text = FormattableString.Invariant($"{poi.Latitude:0.0000}, {poi.Longitude:0.0000}");
+            rangeLabel.Text = distanceMeters <= radius
+                ? LanguageManager.Get("TRONG BÁN KÍNH", "IN RANGE", "在范围内", "범위 안", "範囲内", "DANS LE RAYON")
+                : LanguageManager.Get("NGOÀI BÁN KÍNH", "OUT OF RANGE", "超出范围", "범위 밖", "範囲外", "HORS DU RAYON");
+            if (!mapLoaded)
             {
-                poiImage.Source = imageSource;
-                poiImage.IsVisible = true;
-            }
-            else
-            {
-                poiImage.Source = null;
-                poiImage.IsVisible = false;
+                mapLoaded = true;
+                detailMap.Source = PlaceMap.Create([new(1, poi.Name, poi.Latitude, poi.Longitude, radius)]);
             }
         }
-        else
-        {
-            poiImage.Source = null;
-            poiImage.IsVisible = false;
-        }
+
+        narrationAudioTitleLabel.Text = UiText.NarrationAudio;
+        descriptionTitleLabel.Text = UiText.Description;
+        positionTitleLabel.Text = LanguageManager.Get("Vị trí và bán kính", "Location and radius", "位置与半径",
+            "위치 및 반경", "位置と半径", "Position et rayon");
+        replayButton.Text = LanguageManager.Get("▶ Nghe thuyết minh", "▶ Listen", "▶ 收听讲解",
+            "▶ 안내 듣기", "▶ 解説を聞く", "▶ Écouter");
+        stopButton.Text = LanguageManager.Get("■ Dừng", "■ Stop", "■ 停止", "■ 중지", "■ 停止", "■ Arrêter");
+        audioLanguageLabel.Text = LanguageManager.Get("Ngôn ngữ thuyết minh", "Narration language", "讲解语言",
+            "안내 언어", "解説言語", "Langue du commentaire");
+        UpdateLanguageOptions();
     }
 
-    // Công dụng: dùng cache ảnh remote để tránh tải lại ảnh lớn khi mở lại chi tiết POI.
-    private static ImageSource? CreateCachedImageSource(string? imageUrl)
+    private void UpdateLanguageOptions()
     {
-        if (!Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        var languages = (poi.Translations ?? []).Where(t => !string.IsNullOrWhiteSpace(t.Text) && !string.IsNullOrWhiteSpace(t.Language))
+            .Select(t => t.Language.Trim().ToLowerInvariant()).Distinct().ToList();
+        audioLanguages.Children.Clear();
+        audioLanguages.IsVisible = audioLanguageLabel.IsVisible = languages.Count > 0;
+
+        var styles = Application.Current!.Resources;
+        foreach (var language in languages)
         {
-            return null;
+            var selected = language == narrationLanguage;
+            var button = new Button
+            {
+                Text = LanguageManager.GetLanguageName(language),
+                Style = (Style)styles["SecondaryButton"],
+                BackgroundColor = (Color)styles[selected ? "Ink" : "Surface"],
+                TextColor = (Color)styles[selected ? "Surface" : "Ink"],
+                Margin = new Thickness(0, 0, 8, 6),
+                Padding = new Thickness(10, 4),
+                IsEnabled = playback is null
+            };
+            button.Clicked += (_, _) =>
+            {
+                narrationLanguage = language;
+                SetReadyStatus();
+                UpdateLanguageOptions();
+            };
+            audioLanguages.Children.Add(button);
         }
 
-        return new UriImageSource
-        {
-            Uri = uri,
-            CachingEnabled = true,
-            CacheValidity = TimeSpan.FromDays(7)
-        };
+        poiDescriptionLabel.Text = PoiNavigationService.GetPoiTextByLanguage(poi, narrationLanguage);
+        descriptionSection.IsVisible = !string.IsNullOrWhiteSpace(poiDescriptionLabel.Text);
     }
 
-    // Công dụng: phát nội dung thuyết minh hiện tại bằng Text To Speech theo ngôn ngữ đã chọn.
-    private async Task SpeakCurrentPoiAsync()
-    {
-        string text = Preferences.Get("poi_description", "");
-        string language = Preferences.Get("app_language", "vi");
+    private void SetReadyStatus() => audioStatusLabel.Text = LanguageManager.Get(
+        "SẴN SÀNG", "READY", "就绪", "준비됨", "準備完了", "PRÊT");
 
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            audioStatusLabel.Text = LanguageManager.Get(
-                "Không có nội dung để phát", "No content to play", "没有可播放内容",
-                "재생할 내용이 없습니다", "再生する内容がありません", "Aucun contenu à lire");
+    private async void OnReplayClicked(object sender, EventArgs e)
+    {
+        if (playback is not null)
             return;
-        }
 
-        if (isSpeaking) return;
-
-        // --- BƯỚC 1: KHAI BÁO BIẾN ĐO THỜI GIAN ---
-        var startTime = DateTime.UtcNow;
+        using var request = new CancellationTokenSource();
+        playback = request;
+        var language = narrationLanguage;
+        var narration = PoiNavigationService.GetPoiTextByLanguage(poi, language);
+        replayButton.IsEnabled = false;
+        stopButton.IsVisible = true;
+        audioLanguages.IsEnabled = false;
+        audioStatusLabel.Text = LanguageManager.Get("ĐANG TẢI…", "LOADING…", "正在加载…", "로드 중…", "読み込み中…", "CHARGEMENT…");
 
         try
         {
-            isSpeaking = true;
+            var service = Handler?.MauiContext?.Services.GetRequiredService<NarrationPlaybackService>()
+                ?? throw new InvalidOperationException("Narration service is unavailable.");
+            var result = await service.PlayAsync(poi.Id, language, narration, _ =>
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    if (!request.IsCancellationRequested)
+                        audioStatusLabel.Text = LanguageManager.Get("ĐANG PHÁT", "PLAYING", "正在播放", "재생 중", "再生中", "LECTURE");
+                }), null, request.Token);
 
-            speechCts?.Cancel();
-            speechCts = new CancellationTokenSource();
-
-            audioStatusLabel.Text = LanguageManager.Get(
-                "Đang phát audio...", "Playing audio...", "正在播放音频...",
-                "오디오 재생 중...", "音声を再生中...", "Lecture en cours...");
-
-            var locales = await TextToSpeech.Default.GetLocalesAsync();
-            Locale? locale = locales?.FirstOrDefault(l =>
-                l.Language.StartsWith(language, StringComparison.OrdinalIgnoreCase))
-                ?? locales?.FirstOrDefault(l => l.Language.StartsWith("vi", StringComparison.OrdinalIgnoreCase));
-
-            var options = new SpeechOptions { Locale = locale, Pitch = 1.0f, Volume = 1.0f };
-
-            // --- BƯỚC 2: PHÁT ÂM THANH VÀ CHỜ ĐỢI ---
-            // TTS sẽ chạy cho đến khi hết bài hoặc bị Cancel
-            await TextToSpeech.Default.SpeakAsync(text, options, speechCts.Token);
-
-            audioStatusLabel.Text = LanguageManager.Get(
-                "Đã phát xong", "Finished playing", "播放完成",
-                "재생 완료", "再生完了", "Lecture terminée");
-        }
-        catch (OperationCanceledException)
-        {
-            audioStatusLabel.Text = LanguageManager.Get("Đã dừng audio", "Audio stopped", "音频已停止", "오디오 중지됨", "音声停止", "Audio arrêté");
+            audioStatusLabel.Text = result.Status switch
+            {
+                NarrationStatus.Completed => LanguageManager.Get("ĐÃ PHÁT XONG", "FINISHED", "播放完成", "재생 완료", "再生完了", "TERMINÉ"),
+                NarrationStatus.Stopped => LanguageManager.Get("ĐÃ DỪNG", "STOPPED", "已停止", "중지됨", "停止", "ARRÊTÉ"),
+                NarrationStatus.Unavailable => LanguageManager.Get("CHƯA CÓ BÀI ĐỌC", "NO NARRATION", "暂无讲解", "안내 없음", "解説なし", "SANS COMMENTAIRE"),
+                _ => AudioErrorText()
+            };
+            var seconds = (int)result.Played.TotalSeconds;
+            if (seconds >= 1)
+                _ = analytics.TrackListen(poi.Id, seconds);
         }
         catch (Exception ex)
         {
-            audioStatusLabel.Text = LanguageManager.Get("Lỗi audio", "Audio error", "音频错误", "오디오 오류", "音声エラー", "Erreur audio") + $": {ex.Message}";
+            System.Diagnostics.Debug.WriteLine($"[AUDIO] {ex}");
+            audioStatusLabel.Text = AudioErrorText();
         }
         finally
         {
-            // --- BƯỚC 3: TÍNH TOÁN VÀ GỬI LOG VỀ SERVER ---
-            // Đặt ở finally để dù đang nghe mà nhấn "Dừng" (Cancel) thì vẫn ghi nhận số giây đã nghe được
-            try
-            {
-                var endTime = DateTime.UtcNow;
-                var durationInSeconds = (int)(endTime - startTime).TotalSeconds;
-
-                // Chỉ gửi log nếu người dùng thực sự có nghe (ít nhất 1 giây)
-                if (durationInSeconds >= 1)
-                {
-                    int poiId = Preferences.Get("highlight_poi_id", 0);
-                    string sessionId = Preferences.Get("guest_session_id", "guest_user");
-
-                    var analyticsData = new
-                    {
-                        SessionId = sessionId,
-                        EventType = "poi_listen", // Dùng type chuẩn theo code Backend của ông
-                        PoiId = poiId,
-                        DurationSeconds = durationInSeconds // Gửi con số thực tế này lên
-                    };
-
-                    await _poiService.SendAnalyticsAsync(analyticsData);
-                }
-            }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine("Lỗi gửi log: " + ex.Message); }
-
-            isSpeaking = false;
+            playback = null;
+            replayButton.IsEnabled = audioLanguages.IsEnabled = true;
+            stopButton.IsVisible = false;
         }
     }
 
-    // Công dụng: hủy yêu cầu phát âm thanh hiện tại nếu còn đang chạy.
-    private void StopSpeaking()
-    {
-        if (speechCts != null && !speechCts.IsCancellationRequested)
-        {
-            speechCts.Cancel();
-        }
+    private static string AudioErrorText() => LanguageManager.Get(
+        "LỖI ÂM THANH", "AUDIO ERROR", "音频错误", "오디오 오류", "音声エラー", "ERREUR AUDIO");
 
-        isSpeaking = false;
-    }
+    private void OnStopClicked(object sender, EventArgs e) => playback?.Cancel();
 
-    // Công dụng: xử lý nút nghe lại nội dung thuyết minh POI.
-    private async void OnReplayClicked(object sender, EventArgs e)
-    {
-        StopSpeaking();
-        await SpeakCurrentPoiAsync();
-    }
-
-    // Công dụng: xử lý nút dừng phát thuyết minh POI.
-    private void OnStopClicked(object sender, EventArgs e)
-    {
-        StopSpeaking();
-        audioStatusLabel.Text = LanguageManager.Get(
-            "Đã dừng audio",
-            "Audio stopped",
-            "音频已停止",
-            "오디오 중지됨",
-            "音声停止",
-            "Audio arrêté"
-        );
-    }
-
-    // Công dụng: chuyển mã ngôn ngữ thành tên dễ đọc để hiển thị trên trang detail.
-    private string GetLanguageDisplayName(string language)
-    {
-        return (language ?? "vi").Trim().ToLowerInvariant() switch
-        {
-            "en" => "English",
-            "zh" => "中文",
-            "ko" => "한국어",
-            "ja" => "日本語",
-            "fr" => "Français",
-            _ => "Tiếng Việt"
-        };
-    }
+    private async void OnBackClicked(object sender, EventArgs e) => await Navigation.PopAsync();
 }

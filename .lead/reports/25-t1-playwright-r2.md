@@ -1,0 +1,6 @@
+## Report: 25 (T1) — Vòng 2
+
+- **Summary** — Recorded the full WebAdmin walkthrough in one 1280 × 800 video. Fixed all four axe findings and added checks for exact HTTP 200 Tour responses, POI order in the response body, and the guest login layout. [TONG-HOP.webm](D:/DoAnTMAT/feature_update/wt-codex-t1-e2e/.lead/evidence/t1/TONG-HOP.webm)
+- **Files changed** — Updated `tests/e2e/` and made scoped accessibility fixes in `Users.razor.css`, `Pois.razor.css`, and `Monitoring.razor`. The worktree lacked `PRODUCT.md`, so the UI changes followed `DESIGN.md`. Changes are ready for the lead to commit. [Vòng 2 report](D:/DoAnTMAT/feature_update/wt-codex-t1-e2e/.lead/reports/25-t1-playwright.md)
+- **Commands run and results** — `npm test` passed **31/31**, including all 22 axe audits. `dotnet build WebAdmin` had **0 errors**, and `dotnet test tests/WebAPI.Tests` passed **71/71**. `npm ci` passed in a clean temporary directory. The sandbox blocked direct evidence cleanup, so Playwright refreshed the test output and reports during the run.
+- **Open issue for the lead** — After **Thử lại**, the POI map still needed **Căn giữa** on both viewports. The report includes screenshots and the likely Leaflet lifecycle cause.

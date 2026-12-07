@@ -74,18 +74,6 @@ namespace WebAPI.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("AdminUsers");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            FullName = "Quản trị viên",
-                            IsActive = true,
-                            PasswordHash = "$2a$11$rBnqmPnFjQFnXcJZCJRfUOZjHvBNOGKcMmJJKNJaGpGcBFQ9ABCDE",
-                            Role = "Admin",
-                            Username = "admin"
-                        });
                 });
 
             modelBuilder.Entity("WebAPI.Models.Entities.AnalyticsEvent", b =>
@@ -180,11 +168,23 @@ namespace WebAPI.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Address")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DataSource")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Description")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExternalKey")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ImagePath")
@@ -192,6 +192,11 @@ namespace WebAPI.Migrations
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsVerified")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
 
                     b.Property<double>("Latitude")
                         .HasColumnType("REAL");
@@ -203,47 +208,39 @@ namespace WebAPI.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("OpeningHours")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ParentPoiId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Province")
+                        .HasColumnType("TEXT");
+
                     b.Property<double>("RadiusMeters")
                         .HasColumnType("REAL");
 
+                    b.Property<string>("SourceUrls")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("VerifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("VerifiedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Warnings")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
-                    b.ToTable("Pois");
+                    b.HasIndex("ExternalKey")
+                        .IsUnique()
+                        .HasFilter("\"ExternalKey\" IS NOT NULL");
 
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Description = "Phở bò truyền thống từ 1970",
-                            IsActive = true,
-                            Latitude = 10.776899999999999,
-                            Longitude = 106.7009,
-                            Name = "Quán Phở Bà Dậu",
-                            RadiusMeters = 30.0
-                        },
-                        new
-                        {
-                            Id = 2,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Description = "Bánh mì đặc sản nổi tiếng nhất phố",
-                            IsActive = true,
-                            Latitude = 10.7775,
-                            Longitude = 106.7015,
-                            Name = "Bánh Mì Hùng",
-                            RadiusMeters = 30.0
-                        },
-                        new
-                        {
-                            Id = 3,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Description = "Chè truyền thống Nam Bộ",
-                            IsActive = true,
-                            Latitude = 10.778,
-                            Longitude = 106.702,
-                            Name = "Chè Bà Ba",
-                            RadiusMeters = 30.0
-                        });
+                    b.HasIndex("ParentPoiId");
+
+                    b.ToTable("Pois");
                 });
 
             modelBuilder.Entity("WebAPI.Models.Entities.Tour", b =>
@@ -295,6 +292,27 @@ namespace WebAPI.Migrations
                     b.ToTable("TourPois");
                 });
 
+            modelBuilder.Entity("WebAPI.Models.Entities.TourTranslation", b =>
+                {
+                    b.Property<int>("TourId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Language")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("TourId", "Language");
+
+                    b.ToTable("TourTranslations");
+                });
+
             modelBuilder.Entity("WebAPI.Models.Entities.Translation", b =>
                 {
                     b.Property<int>("Id")
@@ -317,50 +335,6 @@ namespace WebAPI.Migrations
                     b.HasIndex("PoiId");
 
                     b.ToTable("Translations");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Language = "vi",
-                            PoiId = 1,
-                            Text = "Chào mừng đến với Quán Phở Bà Dậu. Quán được thành lập từ năm 1970 với công thức phở bò truyền thống."
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Language = "en",
-                            PoiId = 1,
-                            Text = "Welcome to Pho Ba Dau restaurant, established in 1970 with traditional beef pho recipe."
-                        },
-                        new
-                        {
-                            Id = 3,
-                            Language = "vi",
-                            PoiId = 2,
-                            Text = "Bánh Mì Hùng là địa điểm nổi tiếng nhất phố với hơn 30 năm kinh nghiệm làm bánh mì đặc sản."
-                        },
-                        new
-                        {
-                            Id = 4,
-                            Language = "en",
-                            PoiId = 2,
-                            Text = "Banh Mi Hung is the most famous spot on the street with over 30 years of experience."
-                        },
-                        new
-                        {
-                            Id = 5,
-                            Language = "vi",
-                            PoiId = 3,
-                            Text = "Chè Bà Ba phục vụ các loại chè truyền thống Nam Bộ được nấu theo công thức gia truyền."
-                        },
-                        new
-                        {
-                            Id = 6,
-                            Language = "en",
-                            PoiId = 3,
-                            Text = "Che Ba Ba serves traditional Southern Vietnamese sweet desserts cooked with family recipes."
-                        });
                 });
 
             modelBuilder.Entity("WebAPI.Models.Entities.AudioFile", b =>
@@ -372,6 +346,16 @@ namespace WebAPI.Migrations
                         .IsRequired();
 
                     b.Navigation("Poi");
+                });
+
+            modelBuilder.Entity("WebAPI.Models.Entities.Poi", b =>
+                {
+                    b.HasOne("WebAPI.Models.Entities.Poi", "ParentPoi")
+                        .WithMany("Children")
+                        .HasForeignKey("ParentPoiId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ParentPoi");
                 });
 
             modelBuilder.Entity("WebAPI.Models.Entities.TourPoi", b =>
@@ -393,6 +377,17 @@ namespace WebAPI.Migrations
                     b.Navigation("Tour");
                 });
 
+            modelBuilder.Entity("WebAPI.Models.Entities.TourTranslation", b =>
+                {
+                    b.HasOne("WebAPI.Models.Entities.Tour", "Tour")
+                        .WithMany("Translations")
+                        .HasForeignKey("TourId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tour");
+                });
+
             modelBuilder.Entity("WebAPI.Models.Entities.Translation", b =>
                 {
                     b.HasOne("WebAPI.Models.Entities.Poi", "Poi")
@@ -408,12 +403,16 @@ namespace WebAPI.Migrations
                 {
                     b.Navigation("AudioFiles");
 
+                    b.Navigation("Children");
+
                     b.Navigation("Translations");
                 });
 
             modelBuilder.Entity("WebAPI.Models.Entities.Tour", b =>
                 {
                     b.Navigation("TourPois");
+
+                    b.Navigation("Translations");
                 });
 #pragma warning restore 612, 618
         }

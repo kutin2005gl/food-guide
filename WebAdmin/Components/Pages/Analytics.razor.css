@@ -1,240 +1,323 @@
 .analytics-page {
-    color: #172033;
-    display: grid;
-    gap: 1.25rem;
-    padding-bottom: 2rem;
+    padding-bottom: var(--space-6);
 }
 
-.analytics-header {
-    align-items: center;
-    background: linear-gradient(135deg, #0f172a 0%, #2563eb 56%, #0f766e 100%);
-    border-radius: 20px;
-    box-shadow: 0 18px 48px rgba(15, 23, 42, 0.16);
-    color: #fff;
-    display: flex;
-    justify-content: space-between;
-    min-height: 190px;
-    padding: 2rem;
-}
-
-.eyebrow {
-    color: #bfdbfe;
-    font-size: 0.78rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    margin: 0 0 0.35rem;
+.analytics-eyebrow {
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    margin: 0 0 var(--space-1);
     text-transform: uppercase;
 }
 
-.analytics-header h1 {
-    font-size: 2.4rem;
-    font-weight: 900;
-    letter-spacing: 0;
-    line-height: 1.1;
-    margin: 0;
+/* ----- Khoảng thời gian ----- */
+
+.range-switch {
+    background: var(--fg-surface);
+    border: var(--fg-border);
+    border-radius: var(--fg-radius);
+    display: inline-flex;
+    overflow: hidden;
 }
 
-.analytics-header p {
-    color: rgba(255, 255, 255, 0.86);
-    margin: 0.75rem 0 0;
-    max-width: 680px;
-}
-
-.refresh-button {
-    align-items: center;
-    background: #fff;
+.range-option {
+    background: var(--fg-surface);
     border: 0;
-    border-radius: 14px;
-    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
-    color: #2563eb;
-    display: inline-flex;
-    font-weight: 800;
-    gap: 0.5rem;
-    padding: 0.85rem 1.15rem;
+    border-right: var(--fg-border);
+    color: var(--fg-ink);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    min-height: var(--control);
+    padding: 0 var(--space-4);
 }
 
-.metric-grid {
-    display: grid;
-    gap: 1rem;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+.range-option:last-child {
+    border-right: 0;
 }
 
-.metric-card {
-    background: #fff;
-    border: 1px solid #e2e8f0;
-    border-radius: 18px;
-    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.07);
-    display: grid;
-    gap: 0.45rem;
-    min-height: 150px;
-    padding: 1.1rem;
+.range-option:hover:not(:disabled):not(.is-on) {
+    background: var(--fg-surface-alt);
 }
 
-.metric-card i {
-    align-items: center;
-    background: color-mix(in srgb, var(--accent-color) 12%, #fff);
-    border-radius: 14px;
-    color: var(--accent-color);
-    display: inline-flex;
-    font-size: 1.15rem;
-    height: 42px;
-    justify-content: center;
-    width: 42px;
+.range-option.is-on {
+    background: var(--fg-ink);
+    color: var(--fg-surface);
 }
 
-.metric-card span {
-    color: #64748b;
-    font-size: 0.88rem;
-    font-weight: 800;
+.range-option:disabled {
+    cursor: progress;
 }
 
-.metric-card strong {
-    color: #0f172a;
-    font-size: 2.15rem;
-    font-weight: 900;
-    line-height: 1;
+.range-option:focus-visible {
+    outline: 3px solid var(--fg-primary);
+    outline-offset: -3px;
 }
 
-.accent-blue { --accent-color: #2563eb; }
-.accent-green { --accent-color: #16a34a; }
-.accent-orange { --accent-color: #f59e0b; }
-.accent-cyan { --accent-color: #0891b2; }
-
-.insight-grid {
-    display: grid;
-    gap: 1rem;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+.range-option.is-on:focus-visible {
+    outline-color: var(--fg-surface);
 }
 
-.panel {
-    background: #fff;
-    border: 1px solid #e2e8f0;
-    border-radius: 20px;
-    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.07);
-    padding: 1.25rem;
+/* ----- KPI ----- */
+
+.analytics-page .metric-card strong {
+    color: var(--fg-ink);
+    font-size: var(--text-xl);
+    line-height: 1.1;
 }
 
-.panel-heading {
-    align-items: start;
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1rem;
-}
-
-.panel-heading h2 {
-    color: #0f172a;
-    font-size: 1.28rem;
-    font-weight: 900;
-    margin: 0;
-}
-
-.panel-heading p {
-    color: #64748b;
-    margin: 0.25rem 0 0;
-}
-
-.rank-list {
-    display: grid;
-    gap: 1rem;
-}
-
-.rank-item {
-    display: grid;
-    gap: 0.55rem;
-}
-
-.rank-item > div:first-child {
-    align-items: center;
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-}
-
-.rank-item strong {
-    color: #0f172a;
-}
-
-.rank-item span {
-    color: #64748b;
-    font-size: 0.9rem;
+.kpi-label {
+    color: var(--fg-ink);
     font-weight: 700;
 }
 
-.rank-bar {
-    background: #e2e8f0;
-    border-radius: 999px;
-    height: 10px;
+.kpi-delta {
+    align-items: center;
+    display: inline-flex;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    gap: var(--space-1);
+}
+
+.kpi-delta.is-up {
+    color: var(--fg-primary);
+}
+
+.kpi-delta.is-down {
+    color: var(--fg-accent);
+}
+
+.kpi-delta.is-flat {
+    color: var(--fg-muted);
+}
+
+/* ----- Bố cục ----- */
+
+.analytics-row {
+    align-items: flex-start;
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.analytics-row-wide {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.analytics-panel {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.analytics-panel h2,
+.panel-title {
+    font-size: var(--text-lg);
+    font-weight: 800;
+    margin: 0;
+}
+
+.analytics-panel-flush {
+    min-width: 0;
+    padding: 0;
+}
+
+.panel-title {
+    border-bottom: var(--fg-border);
+    padding: var(--space-4);
+}
+
+.analytics-pad {
+    padding: 0 var(--space-4) var(--space-4);
+}
+
+.analytics-empty,
+.analytics-hint,
+.analytics-note,
+.analytics-foot {
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    margin: 0;
+}
+
+.analytics-note {
+    color: var(--fg-ink);
+}
+
+/* ----- Lượt nghe theo tỉnh ----- */
+
+.province-list {
+    display: grid;
+    gap: var(--space-1);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.province-row {
+    align-items: center;
+    background: transparent;
+    border: 2px solid transparent;
+    border-radius: var(--fg-radius);
+    color: var(--fg-ink);
+    cursor: pointer;
+    display: grid;
+    font: inherit;
+    font-size: var(--text-sm);
+    gap: var(--space-3);
+    grid-template-columns: minmax(7rem, 9rem) minmax(0, 1fr) 3.5rem;
+    min-height: var(--control);
+    padding: 0 var(--space-2);
+    text-align: left;
+    width: 100%;
+}
+
+.province-row:hover {
+    background: var(--fg-surface-alt);
+}
+
+.province-row.is-on {
+    background: var(--fg-primary-tint);
+    border-color: var(--fg-ink);
+}
+
+.province-row:focus-visible {
+    outline: 3px solid var(--fg-primary);
+    outline-offset: 2px;
+}
+
+.province-name {
+    font-weight: 700;
+}
+
+.province-bar {
+    background: var(--fg-line-subtle);
+    border-radius: 3px;
+    display: flex;
+    height: 1.1rem;
     overflow: hidden;
 }
 
-.rank-bar span {
-    background: linear-gradient(90deg, #5eead4 0%, #0f766e 100%);
+.province-bar > span {
+    background: var(--fg-primary);
+}
+
+.province-count {
+    font-weight: 700;
+    text-align: right;
+}
+
+/* ----- Giờ khách nghe ----- */
+
+.hour-chart {
+    align-items: flex-end;
+    border-bottom: var(--fg-border);
+    display: flex;
+    gap: 4px;
+    height: 11rem;
+    padding-top: var(--space-2);
+}
+
+.hour-bar {
+    background: color-mix(in srgb, var(--fg-primary) 35%, var(--fg-surface));
+    border-radius: 2px 2px 0 0;
+    flex: 1;
+    min-width: 0;
+}
+
+.hour-bar.is-peak {
+    background: var(--fg-primary);
+}
+
+.hour-axis {
+    color: var(--fg-muted);
+    display: flex;
+    font-size: var(--text-xs);
+    justify-content: space-between;
+}
+
+/* ----- Bảng khu ----- */
+
+.area-name {
     display: block;
-    height: 100%;
+    overflow-wrap: anywhere;
 }
 
-.analytics-table {
+.area-sub {
+    color: var(--fg-muted);
+    display: block;
+    font-size: var(--text-xs);
+}
+
+/* ----- Khu chưa ai nghe ----- */
+
+.quiet-panel {
+    background: var(--fg-accent-tint);
+}
+
+.quiet-list {
+    display: grid;
+    gap: var(--space-2);
+    list-style: none;
     margin: 0;
+    padding: 0;
 }
 
-.analytics-table th {
-    color: #64748b;
-    font-size: 0.78rem;
-    text-transform: uppercase;
+.quiet-item {
+    background: var(--fg-surface);
+    border: var(--fg-border);
+    border-radius: var(--fg-radius);
+    color: var(--fg-ink);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    justify-content: space-between;
+    padding: var(--space-3);
+    text-decoration: none;
 }
 
-.analytics-table td {
-    color: #172033;
-    vertical-align: middle;
+.quiet-item:hover {
+    background: var(--fg-surface-alt);
 }
 
-.map-panel #map {
-    border: 1px solid #dbe5f0;
-    border-radius: 18px;
-    height: 440px;
-    overflow: hidden;
+.quiet-item:focus-visible {
+    outline: 3px solid var(--fg-primary);
+    outline-offset: 2px;
 }
 
-.point-count {
-    background: #eef2ff;
-    border: 1px solid #c7d2fe;
-    border-radius: 999px;
-    color: #3730a3;
-    font-size: 0.82rem;
-    font-weight: 800;
-    padding: 0.4rem 0.7rem;
-    white-space: nowrap;
+.quiet-item strong {
+    overflow-wrap: anywhere;
 }
 
-.empty-text {
-    color: #64748b;
-    font-weight: 700;
-    margin: 0;
+.quiet-why {
+    color: #a1371a;
+    font-size: var(--text-sm);
+    font-weight: 600;
 }
 
-@media (max-width: 1100px) {
-    .metric-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+/* ----- Điện thoại ----- */
 
-    .insight-grid {
-        grid-template-columns: 1fr;
+@media (max-width: 991.98px) {
+    .analytics-row,
+    .analytics-row-wide {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
-@media (max-width: 720px) {
-    .analytics-header {
-        align-items: start;
-        flex-direction: column;
-        gap: 1rem;
+@media (max-width: 575.98px) {
+    .range-switch {
+        width: 100%;
     }
 
-    .analytics-header h1 {
-        font-size: 1.9rem;
+    .range-option {
+        flex: 1;
+        padding: 0 var(--space-2);
     }
 
-    .metric-grid {
-        grid-template-columns: 1fr;
+    .province-row {
+        grid-template-columns: minmax(5.5rem, 7rem) minmax(0, 1fr) 3rem;
+        gap: var(--space-2);
     }
 }

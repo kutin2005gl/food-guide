@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mã QR – kiểu B</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#faf6ee}
+a{color:#00704a}a:hover{color:#00573a}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1c1a16; background: #faf6ee; min-height: 1100px; box-sizing: border-box; padding: 28px 32px 40px">
+<div style="max-width: 1376px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<p style="margin: 0; font-size: 13px; font-weight: 600; color: #5d574c; letter-spacing: .04em; text-transform: uppercase">Quản lý nội dung</p>
+<h1 style="margin: 0; font-size: 32px; font-weight: 800; line-height: 1.15">Mã QR</h1>
+<p style="margin: 0; font-size: 15px; color: #5d574c">Mỗi điểm đã duyệt có 1 mã QR dẫn tới trang nghe thuyết minh</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="q-search" style="font-size: 13px; font-weight: 700">Tìm khắp cả nước</label>
+<input id="q-search" type="search" placeholder="Tên POI, tỉnh…" style="width: 300px; max-width: 100%; height: 44px; padding: 0 12px; border: 2px solid #1c1a16; border-radius: 6px; font: inherit; font-size: 14px">
+</div>
+<button type="button" style="height: 44px; padding: 0 18px; border: 2px solid #1c1a16; border-radius: 6px; background: #00704a; color: #fff; font-size: 14px; font-weight: 700; box-shadow: 3px 3px 0 #1c1a16">In 3 mã đã chọn</button>
+</div>
+</header>
+
+<div role="tablist" aria-label="Miền" style="display: flex; flex-wrap: wrap; border-bottom: 2px solid #1c1a16">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+<button type="button" role="tab" aria-selected="{{t.on}}" style="{{t.style}}">{{t.label}} <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">{{t.n}}</span></button>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between">
+<div role="group" aria-label="Tỉnh/thành" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{provs}}" as="pv" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{pv.on}}" style="{{pv.style}}">{{pv.label}} <span style="font-family: 'JetBrains Mono', monospace">{{pv.n}}</span></button>
+</sc-for>
+</div>
+<label style="display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 600"><input type="checkbox" style="width: 20px; height: 20px; accent-color: #00704a">Chọn tất cả 10 mã của Huế</label>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px">
+<sc-for list="{{qrs}}" as="q" hint-placeholder-count="8">
+<article style="{{q.style}}">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 700; line-height: 1.35">{{q.name}}</h2>
+<input type="checkbox" aria-label="Chọn {{q.name}}" checked="{{q.sel}}" style="width: 20px; height: 20px; flex: none; accent-color: #00704a">
+</div>
+<div aria-hidden="true" style="position: relative; width: 132px; height: 132px; align-self: center; border: 2px solid #1c1a16; background-color: #fff; background-image: repeating-linear-gradient(90deg, #1c1a16 0 6px, transparent 6px 14px), repeating-linear-gradient(0deg, #fff 0 5px, transparent 5px 11px); background-size: 100% 100%">
+<span style="position: absolute; left: 6px; top: 6px; width: 30px; height: 30px; border: 6px solid #1c1a16; background: #fff; box-sizing: border-box"></span>
+<span style="position: absolute; right: 6px; top: 6px; width: 30px; height: 30px; border: 6px solid #1c1a16; background: #fff; box-sizing: border-box"></span>
+<span style="position: absolute; left: 6px; bottom: 6px; width: 30px; height: 30px; border: 6px solid #1c1a16; background: #fff; box-sizing: border-box"></span>
+</div>
+<p style="margin: 0; font-size: 12px; color: #5d574c; text-align: center">#{{q.id}} · {{q.type}}</p>
+<div style="display: flex; gap: 6px">
+<button type="button" style="flex: 1; height: 36px; border: 2px solid #1c1a16; border-radius: 6px; background: #fff; font-size: 13px; font-weight: 600">Tải PNG</button>
+<button type="button" style="flex: 1; height: 36px; border: 2px solid #1c1a16; border-radius: 6px; background: #fff; font-size: 13px; font-weight: 600">Sao chép link</button>
+</div>
+</article>
+</sc-for>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tab = 'height:48px;padding:0 20px;margin-bottom:-2px;font-size:15px;font-weight:700;display:flex;gap:8px;align-items:center;border-radius:6px 6px 0 0;';
+    const tabs = [['Toàn quốc', 59, 'false'], ['Miền Bắc', 11, 'false'], ['Miền Trung', 22, 'true'], ['Miền Nam', 26, 'false']]
+      .map(([label, n, on]) => ({ label, n, on, style: tab + (on === 'true' ? 'background:#fff;border:2px solid #1c1a16;border-bottom-color:#fff;color:#1c1a16;' : 'background:transparent;border:2px solid transparent;color:#5d574c;') }));
+    const chip = 'height:40px;padding:0 14px;border-radius:999px;border:2px solid #1c1a16;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center;';
+    const provs = [['Huế', 10, 'true'], ['Đà Nẵng · Hội An', 12, 'false']]
+      .map(([label, n, on]) => ({ label, n, on, style: chip + (on === 'true' ? 'background:#1c1a16;color:#fff;' : 'background:#fff;color:#1c1a16;') }));
+    const card = 'display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:6px;border:2px solid #1c1a16;';
+    const qrs = [
+      [70, 'Phố đêm Nguyễn Văn Huyên', 'Phố ẩm thực', true], [71, 'Phố Tây Huế', 'Phố ẩm thực', true],
+      [72, 'Phố đi bộ Hai Bà Trưng', 'Phố ẩm thực', false], [74, 'Khu ẩm thực đêm Chợ Đông Ba', 'Chợ đêm', true],
+      [76, 'Phố bánh canh Hàn Thuyên', 'Phố ẩm thực', false], [77, 'Khu ẩm thực Cồn Hến', 'Khu ẩm thực', false],
+      [78, 'Khu ẩm thực Chợ An Cựu', 'Chợ', false], [79, 'Khu ẩm thực Chợ Tây Lộc', 'Chợ', false]
+    ].map(([id, name, type, sel]) => ({ id, name, type, sel, style: card + (sel ? 'background:#e0eee7;box-shadow:3px 3px 0 #1c1a16;' : 'background:#fff;') }));
+    return { tabs, provs, qrs };
+  }
+}
+</script>
+</body>
+</html>

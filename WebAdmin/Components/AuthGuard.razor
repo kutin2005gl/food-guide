@@ -1,22 +1,29 @@
-@inject WebAdmin.Services.UserSession Session
+@using WebAdmin.Components.Pages
+@inject UserSession Session
 @inject NavigationManager Nav
 
-@inject WebAdmin.Services.UserSession Session
-@inject NavigationManager Nav
-
-<RouteView RouteData="RouteData" DefaultLayout="typeof(Layout.MainLayout)"/>
+@if (Session.IsLoggedIn && !Session.IsAdmin && AdminPages.Contains(RouteData.PageType))
+{
+    <LayoutView Layout="typeof(Layout.MainLayout)">
+        <p class="alert alert-warning" role="alert">Bạn không có quyền truy cập trang này.</p>
+    </LayoutView>
+}
+else if (Session.IsLoggedIn || RouteData.PageType == typeof(Login))
+{
+    <RouteView RouteData="RouteData" DefaultLayout="typeof(Layout.MainLayout)"/>
+}
 
 @code {
+    private static readonly HashSet<Type> AdminPages =
+        [typeof(LanguageSettings), typeof(Users), typeof(Analytics), typeof(Monitoring), typeof(DataReview)];
+
     [Parameter] public RouteData RouteData { get; set; } = default!;
 
-    protected override void OnInitialized()
+    protected override void OnParametersSet()
     {
-        var page = RouteData.PageType.FullName ?? "";
-        var isLoginPage = page.Contains("Login");
-
-        if (!Session.IsLoggedIn && !isLoginPage)
+        if (!Session.IsLoggedIn && RouteData.PageType != typeof(Login))
         {
-            Nav.NavigateTo("/login", forceLoad: true);
+            Nav.NavigateTo("/login");
         }
     }
 }

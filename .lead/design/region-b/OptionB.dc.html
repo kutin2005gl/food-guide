@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Điểm đến – Phương án B</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#faf6ee}
+a{color:#00704a}a:hover{color:#00573a}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1c1a16; background: #faf6ee; min-height: 1180px; box-sizing: border-box; padding: 28px 32px 40px">
+<div style="max-width: 1376px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<p style="margin: 0; font-size: 13px; font-weight: 600; color: #5d574c; letter-spacing: .04em; text-transform: uppercase">Quản lý nội dung</p>
+<h1 style="margin: 0; font-size: 32px; font-weight: 800; line-height: 1.15">Điểm đến</h1>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="global-search" style="font-size: 13px; font-weight: 700">Tìm khắp cả nước</label>
+<input id="global-search" type="search" placeholder="Tên POI, đường, tỉnh…" style="width: 320px; max-width: 100%; height: 44px; padding: 0 12px; border: 2px solid #1c1a16; border-radius: 6px; font: inherit; font-size: 14px">
+</div>
+<button type="button" style="height: 44px; padding: 0 18px; border: 2px solid #1c1a16; border-radius: 6px; background: #00704a; color: #fff; font-size: 14px; font-weight: 700; box-shadow: 3px 3px 0 #1c1a16">+ Thêm POI</button>
+</div>
+</header>
+
+<div role="tablist" aria-label="Miền" style="display: flex; flex-wrap: wrap; gap: 0; border-bottom: 2px solid #1c1a16">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+<button type="button" role="tab" aria-selected="{{t.on}}" style="{{t.style}}">{{t.label}} <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">{{t.n}}</span></button>
+</sc-for>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="2">
+<button type="button" aria-pressed="{{c.on}}" style="{{c.style}}">
+<span style="display: flex; justify-content: space-between; align-items: baseline; width: 100%"><span style="font-size: 18px; font-weight: 800">{{c.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700">{{c.total}}</span></span>
+<span aria-hidden="true" style="display: flex; width: 100%; height: 8px; border-radius: 4px; overflow: hidden; border: 1.5px solid #1c1a16"><span style="width: {{c.okW}}; background: #00704a"></span><span style="width: {{c.waitW}}; background: #e08a5c"></span><span style="flex: 1; background: #e6e1d7"></span></span>
+<span style="font-size: 13px; color: #3b3730; text-align: left">{{c.sub}}</span>
+</button>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<section aria-label="Bản đồ Hà Nội" style="flex: 1 1 420px; position: relative; height: 640px; border: 2px solid #1c1a16; border-radius: 6px; overflow: hidden; background: #e8efe6; box-shadow: 3px 3px 0 #1c1a16">
+<div aria-hidden="true" style="position: absolute; inset: 0; background-image: linear-gradient(#d6dfd3 1px, transparent 1px), linear-gradient(90deg, #d6dfd3 1px, transparent 1px); background-size: 48px 48px"></div>
+<div aria-hidden="true" style="position: absolute; left: 60%; top: -40px; width: 80px; height: 760px; background: #c9dcea; transform: rotate(14deg)"></div>
+<sc-for list="{{pins}}" as="pin" hint-placeholder-count="8">
+<span aria-hidden="true" style="position: absolute; left: {{pin.x}}; top: {{pin.y}}; width: {{pin.s}}; height: {{pin.s}}; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 2px solid #1c1a16; background: {{pin.c}}"></span>
+</sc-for>
+<div style="position: absolute; left: 40%; top: 19%; transform: translate(-30%, -110%); background: #fff; border: 2px solid #1c1a16; border-radius: 6px; padding: 8px 10px; font-size: 13px; box-shadow: 3px 3px 0 #1c1a16; display: flex; flex-direction: column; gap: 2px"><strong>Phố bia Tạ Hiện</strong><span style="color: #5d574c">Đã duyệt · 80 m</span></div>
+<div style="position: absolute; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 600">
+<span style="background: #fff; border: 2px solid #1c1a16; border-radius: 6px; padding: 6px 10px; display: flex; gap: 6px; align-items: center"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #00704a; border: 1.5px solid #1c1a16"></span>Đã duyệt</span>
+<span style="background: #fff; border: 2px solid #1c1a16; border-radius: 6px; padding: 6px 10px; display: flex; gap: 6px; align-items: center"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #e08a5c; border: 1.5px solid #1c1a16"></span>Chờ duyệt</span>
+</div>
+</section>
+
+<section aria-labelledby="list-title" style="flex: 1 1 420px; min-width: 0; background: #fff; border: 2px solid #1c1a16; border-radius: 6px; box-shadow: 3px 3px 0 #1c1a16; display: flex; flex-direction: column">
+<div style="padding: 16px; border-bottom: 2px solid #1c1a16; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap">
+<h2 id="list-title" style="margin: 0; font-size: 20px; font-weight: 800">Hà Nội · 13 điểm</h2>
+<a href="#" style="font-size: 13px; font-weight: 600">Bỏ chọn tỉnh</a>
+</div>
+<div role="group" aria-label="Lọc" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="6">
+<button type="button" aria-pressed="{{f.on}}" style="{{f.style}}">{{f.label}}</button>
+</sc-for>
+</div>
+</div>
+<sc-for list="{{items}}" as="it" hint-placeholder-count="7">
+<div style="{{it.style}}">
+<span aria-hidden="true" style="width: 12px; height: 12px; margin-top: 5px; flex: none; border-radius: 50%; border: 1.5px solid #1c1a16; background: {{it.dot}}"></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; font-weight: 700">{{it.name}}</span>
+<span style="font-size: 13px; color: #5d574c">{{it.type}} · {{it.addr}}</span>
+</div>
+<button type="button" aria-label="Thao tác cho {{it.name}}" style="width: 40px; height: 40px; flex: none; border: 2px solid #1c1a16; border-radius: 6px; background: #fff; font-size: 18px; font-weight: 800; line-height: 1">⋯</button>
+</div>
+</sc-for>
+<div style="padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #5d574c">Hiện 7 / 13<button type="button" style="height: 40px; padding: 0 14px; border: 2px solid #1c1a16; border-radius: 6px; background: #fff; font-size: 13px; font-weight: 600; color: #1c1a16">Xem thêm</button></div>
+</section>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tab = 'height:48px;padding:0 20px;margin-bottom:-2px;font-size:15px;font-weight:700;display:flex;gap:8px;align-items:center;border-radius:6px 6px 0 0;';
+    const tabs = [
+      { label: 'Toàn quốc', n: 72, on: 'false' }, { label: 'Miền Bắc', n: 13, on: 'true' },
+      { label: 'Miền Trung', n: 27, on: 'false' }, { label: 'Miền Nam', n: 32, on: 'false' }
+    ].map(t => ({ ...t, style: tab + (t.on === 'true' ? 'background:#fff;border:2px solid #1c1a16;border-bottom-color:#fff;color:#1c1a16;' : 'background:transparent;border:2px solid transparent;color:#5d574c;') }));
+    const card = 'display:flex;flex-direction:column;gap:10px;align-items:flex-start;padding:16px;border-radius:6px;border:2px solid #1c1a16;color:#1c1a16;cursor:pointer;';
+    const cards = [
+      { name: 'Hà Nội', total: 13, okW: '85%', waitW: '8%', sub: '11 đã duyệt · 1 chờ duyệt · 1 đã loại', on: 'true', style: card + 'background:#e0eee7;box-shadow:3px 3px 0 #1c1a16;' },
+      { name: 'Thêm tỉnh mới', total: '+', okW: '0%', waitW: '0%', sub: 'Khi nhập dữ liệu Hải Phòng, Quảng Ninh… thẻ tự hiện ở đây', on: 'false', style: card + 'background:transparent;border-style:dashed;' }
+    ];
+    const chip = 'height:36px;padding:0 12px;border-radius:999px;border:2px solid #1c1a16;font-size:13px;font-weight:600;';
+    const filters = ['Tất cả', 'Đã duyệt', 'Chờ duyệt', 'Phố ẩm thực', 'Chợ', 'Chợ đêm'].map((label, i) => ({ label, on: i === 0 ? 'true' : 'false', style: chip + (i === 0 ? 'background:#1c1a16;color:#fff;' : 'background:#fff;color:#1c1a16;') }));
+    const rowBase = 'display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-bottom:1px solid #d9d4ca;';
+    const ok = '#00704a', wait = '#e08a5c';
+    const items = [
+      ['Phố bia Tạ Hiện', 'Phố ẩm thực', 'Phố Tạ Hiện', ok, true],
+      ['Phố ẩm thực Hàng Buồm', 'Phố ẩm thực', 'Phố Hàng Buồm', ok],
+      ['Chợ đêm Phố cổ Hà Nội', 'Chợ đêm', 'Hàng Đào – Đồng Xuân', ok],
+      ['Khu ẩm thực Ngõ chợ Đồng Xuân', 'Khu ẩm thực', 'Ngõ Đồng Xuân', ok],
+      ['Khu ẩm thực Chợ Thành Công', 'Chợ', 'Sân tập thể 4A Thành Công', wait],
+      ['Phố ẩm thực Tống Duy Tân', 'Phố ẩm thực', 'Phố Tống Duy Tân', ok],
+      ['Khu ẩm thực Chợ Hôm', 'Chợ', 'Số 79 Phố Huế', ok]
+    ].map(([name, type, addr, dot, sel]) => ({ name, type, addr, dot, style: rowBase + (sel ? 'background:#e0eee7;' : 'background:#fff;') }));
+    const pins = [
+      { x: '40%', y: '19%', c: ok, s: '24px' }, { x: '37%', y: '24%', c: ok, s: '18px' }, { x: '43%', y: '27%', c: ok, s: '18px' },
+      { x: '34%', y: '16%', c: ok, s: '18px' }, { x: '30%', y: '44%', c: ok, s: '18px' }, { x: '22%', y: '20%', c: ok, s: '18px' },
+      { x: '24%', y: '52%', c: wait, s: '18px' }, { x: '47%', y: '58%', c: ok, s: '18px' }, { x: '68%', y: '30%', c: ok, s: '18px' },
+      { x: '15%', y: '35%', c: ok, s: '18px' }, { x: '45%', y: '76%', c: ok, s: '18px' }
+    ];
+    return { tabs, cards, filters, items, pins };
+  }
+}
+</script>
+</body>
+</html>
