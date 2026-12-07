@@ -92,8 +92,8 @@ test('Nội dung thuyết minh: tìm quán, sửa bản gốc tiếng Việt và
   await capture(page, info, 'content-saved');
 
   // The language tabs show a state in words; a language without text explains what to do.
-  await page.getByRole('button', { name: /^Mỹ/ }).click();
-  await expect(page.getByText('Chưa có bản dịch Mỹ.')).toBeVisible();
+  await page.getByRole('button', { name: /^English/ }).click();
+  await expect(page.getByText('Chưa có bản dịch English.')).toBeVisible();
 
   // Status chips: the shop with text is "Thiếu bản dịch", the others have no text yet.
   await searchNationwide(page, area);
